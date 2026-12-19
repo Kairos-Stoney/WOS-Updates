@@ -1563,9 +1563,11 @@
        ========================================================================= */
     const GITHUB_OWNER = 'Kairos-Stoney';
     const GITHUB_REPO = 'WOS-Headshots';
-    const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v2';
+    const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v3';
     let portraitMap = {};
     let portraitCandidates = {};
+    let petPortraitMap = {};
+    let petPortraitCandidates = {};
 
     function normalizeHeroKey(str) {
       return String(str || '')
@@ -1597,6 +1599,24 @@
       }
     };
 
+    window.handlePetPortraitError = function(img) {
+      try {
+        const petId = img.dataset.petId;
+        const idx = Number(img.dataset.candIdx || 0) + 1;
+        const cands = petPortraitCandidates[petId] || [];
+        if (idx < cands.length) {
+          img.dataset.candIdx = String(idx);
+          img.src = cands[idx];
+        } else {
+          img.onerror = null;
+          img.style.display = 'none';
+        }
+      } catch (e) {
+        img.onerror = null;
+        img.style.display = 'none';
+      }
+    };
+
     function buildHeroNormLookup() {
       const normToId = {};
       for (const h of HEROES) {
@@ -1612,21 +1632,71 @@
       return normToId;
     }
 
+    function buildPetNormLookup() {
+      const normToId = {};
+      for (const p of PETS) {
+        normToId[normalizeHeroKey(p.name)] = p.id;
+      }
+      // Common shorthand / alternate spelling aliases
+      normToId.hyena = 'cave_hyena';
+      normToId.wolf = 'arctic_wolf';
+      normToId.ox = 'musk_ox';
+      normToId.tapir = 'giant_tapir';
+      normToId.roc = 'titan_roc';
+      normToId.elk = 'giant_elk';
+      normToId.leopard = 'snow_leopard';
+      normToId.lion = 'cave_lion';
+      normToId.ape = 'snow_ape';
+      normToId.rhino = 'iron_rhino';
+      normToId.sabertooth = 'saber_tooth';
+      normToId.sabretooth = 'saber_tooth';
+      normToId.sabretoothtiger = 'saber_tooth';
+      normToId.tiger = 'saber_tooth';
+      normToId.woollymammoth = 'mammoth';
+      normToId.gorilla = 'frost_gorilla';
+      normToId.chameleon = 'frostscale_chameleon';
+      normToId.frostscale = 'frostscale_chameleon';
+      return normToId;
+    }
+
     function mapPathsToPortraits(paths, baseUrl) {
-      const normToId = buildHeroNormLookup();
-      const mapped = {};
+      const heroLookup = buildHeroNormLookup();
+      const petLookup = buildPetNormLookup();
+      const heroes = {};
+      const pets = {};
       const imgExt = /\.(png|jpe?g|webp|gif)$/i;
+
       for (const rawPath of paths) {
         const cleanPath = String(rawPath || '').replace(/^\/+/, '');
         if (!imgExt.test(cleanPath)) continue;
         const filename = cleanPath.split('/').pop();
-        const heroId = normToId[normalizeHeroKey(filename)];
-        if (heroId && !mapped[heroId]) {
-          const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
-          mapped[heroId] = `${baseUrl}/${encodedPath}`;
+        const norm = normalizeHeroKey(filename);
+        const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+        const fullUrl = `${baseUrl}/${encodedPath}`;
+
+        const heroId = heroLookup[norm];
+        if (heroId && !heroes[heroId]) {
+          heroes[heroId] = fullUrl;
+        }
+
+        const petId = petLookup[norm]
+          || petLookup[norm.replace(/^pet/, '')]
+          || petLookup[norm.replace(/pet$/, '')];
+        if (petId && !pets[petId]) {
+          pets[petId] = fullUrl;
         }
       }
-      return mapped;
+      return { heroes, pets };
+    }
+
+    function updatePortraitStatusBadge() {
+      const hCount = Object.keys(portraitMap).length;
+      const pCount = Object.keys(petPortraitMap).length;
+      setPortraitStatus(
+        pCount > 0
+          ? `Portraits: ${hCount}/${HEROES.length} • Pets: ${pCount}/${PETS.length}`
+          : `Portraits: ${hCount}/${HEROES.length}`
+      );
     }
 
     async function loadGitHubPortraits() {
@@ -1634,16 +1704,17 @@
         const cached = window.sessionStorage.getItem(PORTRAIT_CACHE_KEY);
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
-            portraitMap = parsed;
-            setPortraitStatus(`Portraits: ${Object.keys(parsed).length}/${HEROES.length}`);
+          if (parsed && typeof parsed === 'object' && parsed.heroes && Object.keys(parsed.heroes).length > 0) {
+            portraitMap = parsed.heroes || {};
+            petPortraitMap = parsed.pets || {};
+            updatePortraitStatusBadge();
             renderActiveTab();
             return;
           }
         }
       } catch (e) {}
 
-      let mapped = {};
+      let mapped = { heroes: {}, pets: {} };
       const branches = ['main', 'master'];
 
       for (const branch of branches) {
@@ -1654,12 +1725,12 @@
           if (data && Array.isArray(data.files) && data.files.length > 0) {
             const paths = data.files.map(f => f.name);
             mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
-            if (Object.keys(mapped).length > 0) break;
+            if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
           }
         } catch (e) {}
       }
 
-      if (Object.keys(mapped).length === 0) {
+      if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
         for (const branch of branches) {
           try {
             const treeRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${branch}?recursive=1`);
@@ -1668,13 +1739,13 @@
             if (treeData && Array.isArray(treeData.tree)) {
               const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
               mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
-              if (Object.keys(mapped).length > 0) break;
+              if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
             }
           } catch (e) {}
         }
       }
 
-      if (Object.keys(mapped).length === 0) {
+      if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
         const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
         for (const h of HEROES) {
           const rawName = h.name;
@@ -1686,19 +1757,33 @@
             `${base}/${encodeURIComponent(lowerName)}.jpg`
           ];
           portraitCandidates[h.id] = cands;
-          mapped[h.id] = cands[0];
+          mapped.heroes[h.id] = cands[0];
         }
-        portraitMap = mapped;
+        for (const pet of PETS) {
+          const rawName = pet.name;
+          const lowerName = rawName.toLowerCase();
+          const cands = [
+            `${base}/Pets/${encodeURIComponent(rawName)}.png`,
+            `${base}/Pets/${encodeURIComponent(rawName)}.jpg`,
+            `${base}/${encodeURIComponent(rawName)}.png`,
+            `${base}/${encodeURIComponent(lowerName)}.png`,
+            `${base}/${encodeURIComponent(rawName)}.jpg`
+          ];
+          petPortraitCandidates[pet.id] = cands;
+          mapped.pets[pet.id] = cands[0];
+        }
+        portraitMap = mapped.heroes;
+        petPortraitMap = mapped.pets;
         setPortraitStatus('Portraits: Direct');
         renderActiveTab();
         return;
       }
 
-      portraitMap = mapped;
-      const count = Object.keys(mapped).length;
-      setPortraitStatus(`Portraits: ${count}/${HEROES.length}`);
+      portraitMap = mapped.heroes;
+      petPortraitMap = mapped.pets;
+      updatePortraitStatusBadge();
       try {
-        window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify(mapped));
+        window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap }));
       } catch (e) {}
       renderActiveTab();
     }
@@ -1718,6 +1803,28 @@
             <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
           </svg>
           ${url ? `<img src="${url}" alt="${escapeHtml(hero.name)}" loading="lazy" data-hero-id="${hero.id}" data-cand-idx="0" onerror="window.handlePortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+        </div>
+      `;
+    }
+
+    function renderPetAvatar(pet) {
+      const palette = {
+        Common: { border: '#475569', bg: '#334155' },
+        Uncommon: { border: '#0f766e', bg: '#115e59' },
+        Rare: { border: '#1d4ed8', bg: '#1e3a8a' },
+        Epic: { border: '#6d28d9', bg: '#4c1d95' },
+        Mythic: { border: '#d97706', bg: '#78350f' }
+      }[pet.rarity] || { border: '#475569', bg: '#334155' };
+      const initials = pet.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const url = petPortraitMap[pet.id] || '';
+
+      return `
+        <div class="relative shrink-0 overflow-hidden" style="width:52px;height:52px;border:2px solid ${palette.border};background:${palette.bg};">
+          <svg viewBox="0 0 64 64" class="w-full h-full block" aria-hidden="true">
+            <rect width="64" height="64" fill="${palette.bg}" />
+            <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
+          </svg>
+          ${url ? `<img src="${url}" alt="${escapeHtml(pet.name)}" loading="lazy" data-pet-id="${pet.id}" data-cand-idx="0" onerror="window.handlePetPortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
         </div>
       `;
     }
@@ -4140,14 +4247,15 @@
               const lvOpts = cur => Array.from({ length: cfg.maxLv + 1 }, (_, lv) => `<option value="${lv}" ${cur === lv ? 'selected' : ''}>${lv === 0 ? 'Locked' : `Lv. ${lv}`}</option>`).join('');
               return `
                 <div class="t-sub p-3.5 space-y-2.5">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-sm font-extrabold t-text">${escapeHtml(pet.name)}</span>
+                  <div class="flex items-start gap-3">
+                    ${renderPetAvatar(pet)}
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(pet.name)}</span>
                         <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${cfg.badgeCls}">${pet.rarity}</span>
                       </div>
                       <div class="text-[11px] font-semibold t-muted mt-0.5">${escapeHtml(pet.skill)} (${pet.skillType})</div>
-                      <div class="text-[10px] t-muted">${escapeHtml(pet.effect)}</div>
+                      <div class="text-[10px] t-muted leading-snug">${escapeHtml(pet.effect)}</div>
                     </div>
                   </div>
                   <div class="grid grid-cols-2 gap-2">
