@@ -162,7 +162,7 @@
     }
   </style>
 </head>
-<body class="antialiased">
+<body class="antialiased overflow-x-hidden">
   <div class="max-w-7xl mx-auto px-1.5 sm:px-5 py-2 sm:py-6 space-y-3 sm:space-y-5">
     <!-- =======================================================================
          TOP HEADER BAR
@@ -195,22 +195,22 @@
       </div>
 
       <!-- Compact Controls Row: Season + Export JSON + Import JSON -->
-      <div class="flex items-stretch gap-1.5 sm:gap-2">
-        <div class="flex items-center gap-1 t-sub px-2 sm:px-2.5 py-1 sm:py-1.5 shrink-0">
-          <label for="season-cap-select" class="text-[9px] sm:text-[11px] font-extrabold uppercase tracking-tight sm:tracking-wider t-muted whitespace-nowrap">Season</label>
-          <select id="season-cap-select" class="px-1 sm:px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs font-bold t-select"></select>
+      <div class="grid grid-cols-2 sm:flex sm:items-stretch gap-1.5 sm:gap-2">
+        <div class="col-span-2 sm:col-span-1 flex items-center justify-between sm:justify-start gap-2 t-sub px-2.5 py-1 sm:py-1.5 shrink-0">
+          <label for="season-cap-select" class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider t-muted whitespace-nowrap">State Season</label>
+          <select id="season-cap-select" class="px-2 py-0.5 sm:py-1 text-xs font-bold t-select"></select>
         </div>
 
-        <button id="export-btn" type="button" class="flex-1 sm:flex-none px-2 sm:px-3 py-1.5 text-[10px] sm:text-xs font-bold uppercase whitespace-nowrap text-center t-btn">Export JSON</button>
-        <button id="import-btn" type="button" class="flex-1 sm:flex-none px-2 sm:px-3 py-1.5 text-[10px] sm:text-xs font-bold uppercase whitespace-nowrap text-center t-btn">Import JSON</button>
+        <button id="export-btn" type="button" class="px-2 sm:px-3 py-1.5 text-[10px] sm:text-xs font-bold uppercase whitespace-nowrap text-center t-btn min-w-0">Export JSON</button>
+        <button id="import-btn" type="button" class="px-2 sm:px-3 py-1.5 text-[10px] sm:text-xs font-bold uppercase whitespace-nowrap text-center t-btn min-w-0">Import JSON</button>
         <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
       </div>
 
       <!-- Primary Navigation Dropdown & Storage Status -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 pt-2.5 sm:pt-3 border-t t-border">
-        <div class="flex items-center gap-2 w-full sm:w-auto">
+        <div class="flex items-center gap-2 w-full sm:w-auto min-w-0">
           <label for="tab-select" class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider t-muted whitespace-nowrap">Section</label>
-          <select id="tab-select" aria-label="Select Calculator Section" class="flex-1 sm:w-64 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold uppercase tracking-tight t-select" style="border-left:4px solid var(--accent)"></select>
+          <select id="tab-select" aria-label="Select Calculator Section" class="flex-1 min-w-0 sm:w-64 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold uppercase tracking-tight t-select" style="border-left:4px solid var(--accent)"></select>
         </div>
 
         <div class="flex items-center justify-between sm:justify-start gap-2 text-[10px] sm:text-[11px] font-semibold t-muted min-w-0">
@@ -2286,6 +2286,33 @@
       return stars === 5 ? `${filled} (Max)` : `${filled}${empty} ${tier}`;
     }
 
+    function renderStarsAndTiersVisual(stars, tier) {
+      const isLocked = stars === null || stars === undefined;
+      const filledStars = isLocked ? 0 : Math.min(5, Math.max(0, Number(stars) || 0));
+      const tierNum = isLocked ? 0 : (filledStars === 5 ? 5 : Math.min(5, Math.max(0, parseInt(String(tier || 'T0').replace(/^T/i, ''), 10) || 0)));
+
+      const starIcons = Array.from({ length: 5 }, (_, i) => {
+        const filled = i < filledStars;
+        return `<svg width="14" height="14" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="${filled ? '#eab308' : 'none'}" stroke="${filled ? '#ca8a04' : 'var(--border-strong)'}" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+      }).join('');
+
+      const tierCircles = Array.from({ length: 5 }, (_, i) => {
+        const filled = !isLocked && i < tierNum;
+        return `<svg width="10" height="10" class="w-2.5 h-2.5 shrink-0" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="${filled ? '#eab308' : 'transparent'}" stroke="${filled ? '#ca8a04' : 'var(--border-strong)'}" stroke-width="1.6"></circle></svg>`;
+      }).join('');
+
+      const statusLabel = isLocked ? 'Locked' : (filledStars === 5 ? '5★ Max' : `${filledStars}★ ${tier}`);
+      return `
+        <div class="inline-flex items-center gap-2">
+          <div class="inline-flex flex-col items-center gap-1" title="${statusLabel}">
+            <div class="inline-flex items-center gap-0.5">${starIcons}</div>
+            <div class="inline-flex items-center gap-1">${tierCircles}</div>
+          </div>
+          <span class="text-[10px] sm:text-[11px] font-bold t-muted">${statusLabel}</span>
+        </div>
+      `;
+    }
+
     function calcHeroStats(hero, p) {
       const curXp = HERO_XP_CUM[p.level - 1];
       const maxXpRem = MAX_HERO_XP - curXp;
@@ -3092,171 +3119,199 @@
       const allSkillsMax = p.expl.every(v => v === 5) && p.expd.every(v => v === 5);
 
       studio.innerHTML = `
-        <div class="t-panel p-4 sm:p-5 space-y-4">
+        <div class="t-panel p-3.5 sm:p-5 space-y-4">
+          <!-- Hero View Banner -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b t-border">
-            <div class="flex items-center gap-3.5">
+            <div class="flex items-center gap-3 min-w-0">
               ${renderHeroAvatar(hero, 'lg')}
               <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="text-xl sm:text-2xl font-extrabold t-text leading-tight">${escapeHtml(hero.name)}</h2>
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h2 class="text-lg sm:text-2xl font-extrabold t-text leading-tight">${escapeHtml(hero.name)}</h2>
                   <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase ${badgeCls}">${hero.gen}</span>
                   <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase t-sub t-text">${hero.type}</span>
                 </div>
-                <p class="text-xs font-semibold t-muted mt-1">
-                  ${p.stars === null ? 'Locked' : 'Unlocked'} • ${formatStarsSummary(p.stars, p.tier)} • Lv.${p.level}/80
-                </p>
+                <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  ${renderStarsAndTiersVisual(p.stars, p.tier)}
+                  <span class="text-[11px] sm:text-xs font-semibold t-muted">• Lv.${p.level}/80</span>
+                </div>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button id="studio-max-hero" type="button" class="px-3.5 py-2 text-xs font-extrabold uppercase t-btn-primary">Max Hero</button>
-              <button id="studio-reset-hero" type="button" class="px-3.5 py-2 text-xs font-extrabold uppercase t-btn-danger">Reset</button>
+              <button id="studio-max-hero" type="button" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold uppercase t-btn-primary">Max Hero</button>
+              <button id="studio-reset-hero" type="button" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">Reset</button>
             </div>
           </div>
 
+          <!-- Max Progress Bar -->
           <div class="t-sub p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs font-extrabold uppercase">
               <span class="t-muted">Max Progress</span>
               <span class="t-text">${st.progressPct}%</span>
             </div>
-            <div class="w-full h-2.5" style="background:var(--bar-track)">
+            <div class="w-full h-2" style="background:var(--bar-track)">
               <div class="h-full" style="width:${st.progressPct}%;background:var(--accent)"></div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <!-- Spreadsheet-Style Stacked Hero View: Level + Stars & Tier -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <!-- Hero Level -->
-            <div class="t-sub p-3.5 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold uppercase t-text">Hero Level</span>
-                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
-                  <input id="studio-max-lvl" type="checkbox" ${p.level === 80 ? 'checked' : ''} class="accent-current" /> Max Lvl
-                </label>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[10px] font-bold uppercase t-muted mb-1">Current (1–80)</label>
-                  <input id="studio-lvl" type="number" min="1" max="80" value="${p.level}" class="w-full px-2.5 py-1.5 text-sm font-bold t-input" />
+            <div class="t-sub p-3.5 space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between pb-2 border-b t-border">
+                  <span class="text-xs font-extrabold uppercase t-text">Hero Level</span>
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
+                    <input id="studio-max-lvl" type="checkbox" ${p.level === 80 ? 'checked' : ''} class="accent-current" /> Max Lvl
+                  </label>
                 </div>
-                <div>
-                  <label class="block text-[10px] font-bold uppercase t-muted mb-1">Target</label>
-                  <select id="studio-lvl-tgt" class="w-full px-2 py-1.5 text-sm font-bold t-select">${lvlOpts}</select>
+                <div class="space-y-2">
+                  <div class="grid grid-cols-12 items-center gap-2">
+                    <label for="studio-lvl" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Current (1–80)</label>
+                    <input id="studio-lvl" type="number" min="1" max="80" value="${p.level}" class="col-span-7 w-full px-2.5 py-1.5 text-xs sm:text-sm font-bold t-input" />
+                  </div>
+                  <div class="grid grid-cols-12 items-center gap-2">
+                    <label for="studio-lvl-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target Level</label>
+                    <select id="studio-lvl-tgt" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${lvlOpts}</select>
+                  </div>
                 </div>
               </div>
-              <div class="text-[11px] font-semibold t-muted">
-                XP Needed: <span class="font-extrabold t-text">${fmtCompact(st.planXp)}</span> • To Max: <span class="font-extrabold t-text">${fmtCompact(st.maxXpRem)}</span>
+              <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
+                <span>XP Needed: <strong class="t-text">${fmtCompact(st.planXp)}</strong></span>
+                <span>To Max: <strong class="t-text">${fmtCompact(st.maxXpRem)}</strong></span>
               </div>
             </div>
 
-            <!-- Stars & Tier -->
-            <div class="t-sub p-3.5 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold uppercase t-text">Stars & Tier</span>
-                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
-                  <input id="studio-max-stars" type="checkbox" ${p.stars === 5 ? 'checked' : ''} class="accent-current" /> Max Stars
-                </label>
+            <!-- Stars & Tier (Stacked Rows + Visual Tier Circles) -->
+            <div class="t-sub p-3.5 space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between pb-2 border-b t-border">
+                  <span class="text-xs font-extrabold uppercase t-text">Stars & Tier</span>
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
+                    <input id="studio-max-stars" type="checkbox" ${p.stars === 5 ? 'checked' : ''} class="accent-current" /> Max Stars
+                  </label>
+                </div>
+                <div class="px-2.5 py-2 border t-border flex items-center justify-between" style="background:var(--bg-panel)">
+                  ${renderStarsAndTiersVisual(p.stars, p.tier)}
+                  <span class="text-[10px] font-extrabold uppercase t-muted">${p.stars === null ? '0 / 1,075' : `${fmtNum(st.curShards)} / 1,075`}</span>
+                </div>
+                <div class="space-y-2">
+                  <div class="grid grid-cols-12 items-center gap-2">
+                    <label for="studio-stars" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Stars</label>
+                    <select id="studio-stars" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${starOpts}</select>
+                  </div>
+                  <div class="grid grid-cols-12 items-center gap-2">
+                    <label for="studio-tier" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Tier</label>
+                    <select id="studio-tier" ${p.stars === null || p.stars === 5 ? 'disabled' : ''} class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select ${p.stars === null || p.stars === 5 ? 'opacity-50' : ''}">${tierOpts}</select>
+                  </div>
+                  <div class="grid grid-cols-12 items-center gap-2">
+                    <label for="studio-shard-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target</label>
+                    <select id="studio-shard-tgt" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${shardTgtOpts}</select>
+                  </div>
+                </div>
               </div>
-              <div class="grid grid-cols-12 gap-1.5">
-                <div class="col-span-5">
-                  <label class="block text-[10px] font-bold uppercase t-muted mb-1">Stars</label>
-                  <select id="studio-stars" class="w-full px-1.5 py-1.5 text-xs font-bold t-select">${starOpts}</select>
-                </div>
-                <div class="col-span-3">
-                  <label class="block text-[10px] font-bold uppercase t-muted mb-1">Tier</label>
-                  <select id="studio-tier" ${p.stars === null || p.stars === 5 ? 'disabled' : ''} class="w-full px-1.5 py-1.5 text-xs font-bold t-select">${tierOpts}</select>
-                </div>
-                <div class="col-span-4">
-                  <label class="block text-[10px] font-bold uppercase t-muted mb-1">Target</label>
-                  <select id="studio-shard-tgt" class="w-full px-1.5 py-1.5 text-xs font-bold t-select">${shardTgtOpts}</select>
-                </div>
-              </div>
-              <div class="text-[11px] font-semibold t-muted">
-                Shards Needed: <span class="font-extrabold t-text">${fmtNum(st.planShards)}</span> • To Max: <span class="font-extrabold t-text">${fmtNum(st.maxShardsRem)}</span>
+              <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
+                <span>Shards Needed: <strong class="t-text">${fmtNum(st.planShards)}</strong></span>
+                <span>To Max: <strong class="t-text">${fmtNum(st.maxShardsRem)}</strong></span>
               </div>
             </div>
           </div>
 
-          <!-- Skills -->
+          <!-- Skills (Spreadsheet-Style Exploration & Expedition Columns) -->
           <div class="t-sub p-3.5 space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between pb-2 border-b t-border">
               <span class="text-xs font-extrabold uppercase t-text">Skills (${hero.skillSlots} Expl / ${hero.skillSlots} Expd)</span>
               <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
                 <input id="studio-max-skills" type="checkbox" ${allSkillsMax ? 'checked' : ''} class="accent-current" /> Max All Skills
               </label>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="space-y-1.5">
+              <!-- Exploration -->
+              <div class="space-y-2">
                 <div class="flex items-center justify-between text-[10px] font-extrabold uppercase t-muted">
                   <span>Exploration</span>
-                  <span>Manuals: <strong class="t-text">${fmtNum(st.planExpl)}</strong> / Max: <strong class="t-text">${fmtNum(st.maxExplRem)}</strong></span>
+                  <span>Plan: <strong class="t-text">${fmtNum(st.planExpl)}</strong> / Max: ${fmtNum(st.maxExplRem)}</span>
                 </div>
-                <div class="grid grid-cols-4 gap-1.5">
-                  ${[0,1,2].map(i => i < hero.skillSlots ? `
-                    <div>
-                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">S${i + 1}</label>
-                      <select data-skill-type="expl" data-skill-idx="${i}" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skillLvOpts(p.expl[i])}</select>
-                    </div>
-                  ` : `
-                    <div>
-                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">S${i + 1}</label>
-                      <div class="px-1.5 py-1 text-xs font-bold t-muted text-center border t-border">N/A</div>
-                    </div>
-                  `).join('')}
-                  <div>
-                    <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Target</label>
-                    <select id="studio-expl-tgt" class="w-full px-1 py-1 text-xs font-bold t-select">${skillTgtOpts(p.explTgt)}</select>
+                ${Array.from({ length: hero.skillSlots }, (_, idx) => `
+                  <div class="grid grid-cols-12 items-center gap-2">
+                    <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
+                    <select data-skill-type="expl" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expl[idx])}</select>
                   </div>
+                `).join('')}
+                <div class="grid grid-cols-12 items-center gap-2 pt-1 border-t t-border">
+                  <label for="studio-expl-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target All</label>
+                  <select id="studio-expl-tgt" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillTgtOpts(p.explTgt)}</select>
                 </div>
               </div>
 
-              <div class="space-y-1.5">
+              <!-- Expedition -->
+              <div class="space-y-2">
                 <div class="flex items-center justify-between text-[10px] font-extrabold uppercase t-muted">
                   <span>Expedition</span>
-                  <span>Manuals: <strong class="t-text">${fmtNum(st.planExpd)}</strong> / Max: <strong class="t-text">${fmtNum(st.maxExpdRem)}</strong></span>
+                  <span>Plan: <strong class="t-text">${fmtNum(st.planExpd)}</strong> / Max: ${fmtNum(st.maxExpdRem)}</span>
                 </div>
-                <div class="grid grid-cols-4 gap-1.5">
-                  ${[0,1,2].map(i => i < hero.skillSlots ? `
-                    <div>
-                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">S${i + 1}</label>
-                      <select data-skill-type="expd" data-skill-idx="${i}" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skillLvOpts(p.expd[i])}</select>
-                    </div>
-                  ` : `
-                    <div>
-                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">S${i + 1}</label>
-                      <div class="px-1.5 py-1 text-xs font-bold t-muted text-center border t-border">N/A</div>
-                    </div>
-                  `).join('')}
-                  <div>
-                    <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Target</label>
-                    <select id="studio-expd-tgt" class="w-full px-1 py-1 text-xs font-bold t-select">${skillTgtOpts(p.expdTgt)}</select>
+                ${Array.from({ length: hero.skillSlots }, (_, idx) => `
+                  <div class="grid grid-cols-12 items-center gap-2">
+                    <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
+                    <select data-skill-type="expd" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expd[idx])}</select>
                   </div>
+                `).join('')}
+                <div class="grid grid-cols-12 items-center gap-2 pt-1 border-t t-border">
+                  <label for="studio-expd-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target All</label>
+                  <select id="studio-expd-tgt" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillTgtOpts(p.expdTgt)}</select>
                 </div>
               </div>
             </div>
           </div>
 
           ${hero.hasWidget ? `
+            <!-- Exclusive Gear Widget (Stacked Rows) -->
             <div class="t-sub p-3.5 space-y-2.5">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between pb-2 border-b t-border">
                 <span class="text-xs font-extrabold uppercase t-text">Exclusive Gear Widget (Lv. 0–10)</span>
                 <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
                   <input id="studio-max-wid" type="checkbox" ${p.widget === 10 ? 'checked' : ''} class="accent-current" /> Max Widget
                 </label>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[10px] font-bold uppercase t-muted mb-1">Current Widget</label>
-                  <select id="studio-wid" class="w-full px-2 py-1.5 text-sm font-bold t-select">${widOpts(p.widget || 0)}</select>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-12 items-center gap-2">
+                  <label for="studio-wid" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Current</label>
+                  <select id="studio-wid" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${widOpts(p.widget || 0)}</select>
                 </div>
-                <div>
-                  <label class="block text-[10px] font-bold uppercase t-muted mb-1">Target Widget</label>
-                  <select id="studio-wid-tgt" class="w-full px-2 py-1.5 text-sm font-bold t-select">${widTgtOpts(p.widgetTgt)}</select>
+                <div class="grid grid-cols-12 items-center gap-2">
+                  <label for="studio-wid-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target</label>
+                  <select id="studio-wid-tgt" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${widTgtOpts(p.widgetTgt)}</select>
                 </div>
               </div>
-              <div class="text-[11px] font-semibold t-muted">
-                Widgets Needed: <span class="font-extrabold t-text">${fmtNum(st.planWid)}</span> • To Max: <span class="font-extrabold t-text">${fmtNum(st.maxWidRem)}</span>
+              <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
+                <span>Widgets Needed: <strong class="t-text">${fmtNum(st.planWid)}</strong></span>
+                <span>To Max: <strong class="t-text">${fmtNum(st.maxWidRem)}</strong></span>
               </div>
             </div>
           ` : ''}
+
+          <!-- Compact Hero View Upgrade Summary Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-center">
+            <div class="t-sub p-2">
+              <div class="text-[9px] font-extrabold uppercase t-muted">Plan XP</div>
+              <div class="text-xs font-extrabold t-text">${fmtCompact(st.planXp)}</div>
+            </div>
+            <div class="t-sub p-2">
+              <div class="text-[9px] font-extrabold uppercase t-muted">Plan Shards</div>
+              <div class="text-xs font-extrabold t-text">${fmtNum(st.planShards)}</div>
+            </div>
+            <div class="t-sub p-2">
+              <div class="text-[9px] font-extrabold uppercase t-muted">Plan Expl</div>
+              <div class="text-xs font-extrabold t-text">${fmtNum(st.planExpl)}</div>
+            </div>
+            <div class="t-sub p-2">
+              <div class="text-[9px] font-extrabold uppercase t-muted">Plan Expd</div>
+              <div class="text-xs font-extrabold t-text">${fmtNum(st.planExpd)}</div>
+            </div>
+            <div class="t-sub p-2 col-span-2 sm:col-span-1">
+              <div class="text-[9px] font-extrabold uppercase t-muted">Plan Widget</div>
+              <div class="text-xs font-extrabold t-text">${hero.hasWidget ? fmtNum(st.planWid) : '—'}</div>
+            </div>
+          </div>
         </div>
       `;
 
@@ -3974,7 +4029,7 @@
         <div class="t-panel p-4 space-y-3">
           <div class="flex items-center justify-between pb-2 border-b t-border">
             <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${grp.troop} Chief Charms</h3>
-            <span class="text-[11px] font-bold t-muted">Lethality & Health: +${troopBonusCur[grp.troop].toFixed(1)}% → +${troopBonusTgt[grp.troop].toFixed(1)}%</span>
+            <span class="text-[11px] font-bold t-muted">Lethality & Health</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             ${grp.slots.map(s => `
