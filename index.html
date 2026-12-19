@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WOS Heroes — Whiteout Survival Hero Upgrade Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       THEME TOKENS — LIGHT (ICY BLUE & GREY) & DARK (DARK GREY & YELLOW)
+       ========================================================================= */
+    :root,
+    html[data-theme="light"] {
+      --bg-page: #e6eff8;
+      --bg-panel: #ffffff;
+      --bg-sub: #f1f5f9;
+      --bg-hover: #e2ecf6;
+      --bg-input: #ffffff;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --accent: #1e4e8c;
+      --accent-hover: #163b6b;
+      --accent-text: #ffffff;
+      --accent-soft: #dbeafe;
+      --bar-track: #cbd5e1;
+      --danger: #b91c1c;
+      --danger-hover: #991b1b;
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #121417;
+      --bg-panel: #1b1e23;
+      --bg-sub: #252930;
+      --bg-hover: #2f353e;
+      --bg-input: #14171a;
+      --border: #333942;
+      --border-strong: #525b68;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #eab308;
+      --accent-hover: #ca8a04;
+      --accent-text: #111315;
+      --accent-soft: #3a3214;
+      --bar-track: #333942;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+    }
+
+    /* Enforce hard square geometry everywhere */
+    *, *::before, *::after {
+      border-radius: 0 !important;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .t-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border);
+    }
+
+    .t-sub {
+      background-color: var(--bg-sub);
+      border: 1px solid var(--border);
+    }
+
+    .t-border { border-color: var(--border); }
+    .t-border-strong { border-color: var(--border-strong); }
+    .t-text { color: var(--text-main); }
+    .t-muted { color: var(--text-muted); }
+
+    .t-input,
+    .t-select {
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      outline: none;
+    }
+
+    .t-input:focus,
+    .t-select:focus {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .t-btn {
+      background-color: var(--bg-sub);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .t-btn:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .t-btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      border: 1px solid var(--accent);
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .t-btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .t-btn-danger {
+      background-color: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .t-btn-danger:hover {
+      background-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .t-row:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .t-row-active {
+      background-color: var(--accent-soft);
+      border-left: 4px solid var(--accent) !important;
+    }
+
+    /* Rarity badges */
+    .badge-rare { background-color: #1d4ed8; color: #ffffff; }
+    .badge-epic { background-color: #6d28d9; color: #ffffff; }
+    .badge-mythic { background-color: #b45309; color: #ffffff; }
+
+    /* Custom scrollbars */
+    .custom-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .custom-scroll::-webkit-scrollbar-track { background: var(--bg-sub); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-5">
+    <!-- =======================================================================
+         TOP HEADER BAR
+         ======================================================================= -->
+    <header class="t-panel p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight t-text">WOS Heroes</h1>
+          <p class="text-xs sm:text-sm font-medium t-muted mt-0.5">Whiteout Survival Hero Upgrade Planner</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- State Season Cap -->
+          <div class="flex items-center gap-2 t-sub px-2.5 py-1.5">
+            <label for="season-cap-select" class="text-[11px] font-extrabold uppercase tracking-wider t-muted whitespace-nowrap">State Season</label>
+            <select id="season-cap-select" class="px-2 py-1 text-xs font-bold t-select"></select>
+          </div>
+
+          <!-- Theme Toggle -->
+          <button id="theme-toggle-btn" type="button" class="px-3 py-2 text-xs font-bold uppercase t-btn">
+            Dark Mode
+          </button>
+
+          <!-- Export / Import / Clear -->
+          <button id="export-btn" type="button" class="px-3 py-2 text-xs font-bold uppercase t-btn">Export JSON</button>
+          <button id="import-btn" type="button" class="px-3 py-2 text-xs font-bold uppercase t-btn">Import JSON</button>
+          <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+          <button id="clear-all-btn" type="button" class="px-3 py-2 text-xs font-bold uppercase t-btn-danger">Clear All Data</button>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs & Storage Status -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t t-border">
+        <nav class="flex flex-wrap items-center gap-2" aria-label="Main Sections">
+          <button id="tab-roster" type="button" class="px-4 py-2 text-xs font-extrabold uppercase tracking-wider t-btn-primary">
+            1. Hero Roster
+          </button>
+          <button id="tab-upgrades" type="button" class="px-4 py-2 text-xs font-extrabold uppercase tracking-wider t-btn">
+            2. Hero Upgrades
+          </button>
+          <button id="tab-gear" type="button" class="px-4 py-2 text-xs font-extrabold uppercase tracking-wider t-btn">
+            3. Hero Gear
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-2 text-[11px] font-semibold t-muted">
+          <span class="inline-block w-2 h-2" style="background:var(--accent)"></span>
+          <span id="save-status-text">Private Local Save Active • Game Data Locked</span>
+          <span id="portrait-status-badge" class="px-1.5 py-0.5 text-[10px] font-bold uppercase t-sub t-muted">Portraits: Loading...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         TAB 1: HERO ROSTER WORKSPACE (STUDIO LEFT/TOP, ROSTER RIGHT/BOTTOM)
+         ======================================================================= -->
+    <section id="view-roster" class="space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left (Desktop) / Top (Mobile): Selected Hero Studio -->
+        <div id="hero-studio" class="lg:col-span-7 space-y-4"></div>
+
+        <!-- Right (Desktop) / Bottom (Mobile): Available Roster -->
+        <aside class="lg:col-span-5 t-panel flex flex-col lg:max-h-[calc(100vh-2rem)] lg:sticky lg:top-4">
+          <div class="p-4 border-b t-border space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-extrabold uppercase tracking-wider t-muted">Available Roster</h2>
+              <span id="roster-count-badge" class="text-xs font-bold px-2 py-0.5 t-sub t-text">68 / 68</span>
+            </div>
+
+            <input id="roster-search" type="text" placeholder="Search hero name or gen..." class="w-full px-3 py-2 text-sm t-input" />
+
+            <!-- Generation Filter Chips -->
+            <div id="roster-gen-chips" class="flex items-center gap-1 overflow-x-auto custom-scroll pb-1"></div>
+
+            <!-- Troop Filter Chips -->
+            <div id="roster-troop-chips" class="grid grid-cols-4 gap-1"></div>
+
+            <!-- Sort Selector -->
+            <div class="flex items-center gap-2">
+              <label for="roster-sort" class="text-[11px] font-bold uppercase t-muted shrink-0">Sort</label>
+              <select id="roster-sort" class="w-full px-2.5 py-1.5 text-xs font-semibold t-select">
+                <option value="gen_asc">Gen Order (Rare → S18) + M→L→I</option>
+                <option value="gen_desc">Newest First (S18 → Rare)</option>
+                <option value="name_asc">Name (A – Z)</option>
+                <option value="progress_desc">Progress % (High → Low)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="roster-list" class="p-3 space-y-4 overflow-y-auto custom-scroll flex-1 max-h-[60vh] lg:max-h-none"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 2: HERO UPGRADES WORKSPACE (ORIGINAL FULL-WIDTH GRID)
+         ======================================================================= -->
+    <section id="view-upgrades" class="hidden space-y-5">
+      <!-- Top KPI Summary Bar -->
+      <div class="t-panel p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold uppercase tracking-wide t-text">Hero Upgrade Totals</h2>
+            <p id="upgrades-kpi-sub" class="text-xs t-muted mt-0.5">Totals across all visible heroes in your selected State Season.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex border t-border-strong">
+              <button id="upg-mode-planned" type="button" class="px-3 py-1.5 text-xs font-bold uppercase">Planned Upgrades</button>
+              <button id="upg-mode-max" type="button" class="px-3 py-1.5 text-xs font-bold uppercase">Remaining to Max</button>
+            </div>
+            <button id="clear-wanted-btn" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">
+              Clear Wanted Targets
+            </button>
+          </div>
+        </div>
+
+        <div id="upgrades-kpi-cards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+      </div>
+
+      <!-- Filter Strip -->
+      <div class="t-panel p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <input id="upg-search" type="text" placeholder="Filter heroes..." class="w-full sm:w-52 px-3 py-1.5 text-xs t-input" />
+          <select id="upg-gen-filter" class="px-2.5 py-1.5 text-xs font-semibold t-select"></select>
+          <select id="upg-troop-filter" class="px-2.5 py-1.5 text-xs font-semibold t-select">
+            <option value="All">All Troops</option>
+            <option value="Marksman">Marksman</option>
+            <option value="Lancer">Lancer</option>
+            <option value="Infantry">Infantry</option>
+          </select>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold t-muted cursor-pointer ml-1">
+            <input id="upg-only-planned" type="checkbox" class="accent-current" />
+            Planned Only
+          </label>
+        </div>
+        <span id="upg-count-label" class="text-xs font-bold t-muted">0 Heroes</span>
+      </div>
+
+      <!-- Upgrade Cards Grouped by Generation -->
+      <div id="upgrades-list" class="space-y-6"></div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 3: HERO GEAR CALCULATOR (MULTI-SET)
+         ======================================================================= -->
+    <section id="view-gear" class="hidden space-y-5">
+      <!-- Set Manager & Totals -->
+      <div class="t-panel p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold uppercase tracking-wide t-text">Hero Gear Calculator</h2>
+            <p class="text-xs t-muted mt-0.5">Track Infantry, Lancer & Marksman gear sets (Mythic Lv. 0–100, Red +1–+100, Mastery 0–20).</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="gear-set-select" class="px-3 py-1.5 text-xs font-bold t-select"></select>
+            <button id="gear-add-set" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-primary">+ New Set</button>
+            <button id="gear-dup-set" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Duplicate</button>
+            <button id="gear-rename-set" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Rename</button>
+            <button id="gear-del-set" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">Delete Set</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t t-border">
+          <div class="inline-flex border t-border-strong">
+            <button id="gear-scope-active" type="button" class="px-3 py-1.5 text-xs font-bold uppercase">Active Set Only</button>
+            <button id="gear-scope-all" type="button" class="px-3 py-1.5 text-xs font-bold uppercase">All Sets Combined</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="gear-max-set" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Target All Red +100 / M20</button>
+            <button id="gear-reset-set" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">Reset Active Set</button>
+          </div>
+        </div>
+
+        <div id="gear-kpi-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- 3 Troop Gear Grids -->
+      <div id="gear-troop-sections" class="space-y-5"></div>
+    </section>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: TWO-STEP CLEAR ALL DATA CONFIRMATION
+       ========================================================================= -->
+  <div id="clear-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="t-panel w-full max-w-md p-5 space-y-4">
+      <div class="border-b t-border pb-2.5">
+        <h3 class="text-base font-extrabold uppercase tracking-wide t-text">Clear All User Data?</h3>
+      </div>
+      <p class="text-sm t-muted leading-relaxed">
+        Are you sure you want to permanently wipe all of your entered hero levels, stars, skills, upgrade targets, and hero gear sets? Locked game reference data will remain intact.
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="clear-cancel-btn" type="button" class="px-4 py-2 text-xs font-bold uppercase t-btn">Cancel</button>
+        <button id="clear-confirm-btn" type="button" class="px-4 py-2 text-xs font-bold uppercase bg-red-600 hover:bg-red-700 text-white border border-red-600 cursor-pointer">
+          Yes, Clear Everything
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: RENAME GEAR SET
+       ========================================================================= -->
+  <div id="rename-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+    <div class="t-panel w-full max-w-sm p-5 space-y-4">
+      <div class="border-b t-border pb-2.5">
+        <h3 class="text-sm font-extrabold uppercase tracking-wide t-text">Rename Gear Set</h3>
+      </div>
+      <input id="rename-input" type="text" maxlength="40" class="w-full px-3 py-2 text-sm t-input" placeholder="e.g., Main March, Arena Set..." />
+      <div class="flex items-center justify-end gap-2">
+        <button id="rename-cancel-btn" type="button" class="px-3.5 py-2 text-xs font-bold uppercase t-btn">Cancel</button>
+        <button id="rename-save-btn" type="button" class="px-3.5 py-2 text-xs font-bold uppercase t-btn-primary">Save Name</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       TOAST NOTIFICATION
+       ========================================================================= -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 text-xs font-bold uppercase tracking-wide t-btn-primary shadow-lg"></div>
+
+  <script>
+    'use strict';
+
+    /* =========================================================================
+       1. LOCKED GAME REFERENCE DATA (READ-ONLY)
+       ========================================================================= */
+    const SHARD_STEPS = Object.freeze([
+      ["0T0",0,"T0",10],["0T1",0,"T1",1],["0T2",0,"T2",1],["0T3",0,"T3",2],["0T4",0,"T4",2],["0T5",0,"T5",2],
+      ["1T0",1,"T0",2],["1T1",1,"T1",5],["1T2",1,"T2",5],["1T3",1,"T3",5],["1T4",1,"T4",5],["1T5",1,"T5",5],
+      ["2T0",2,"T0",15],["2T1",2,"T1",15],["2T2",2,"T2",15],["2T3",2,"T3",15],["2T4",2,"T4",15],["2T5",2,"T5",15],
+      ["3T0",3,"T0",40],["3T1",3,"T1",40],["3T2",3,"T2",40],["3T3",3,"T3",40],["3T4",3,"T4",40],["3T5",3,"T5",40],
+      ["4T0",4,"T0",100],["4T1",4,"T1",100],["4T2",4,"T2",100],["4T3",4,"T3",100],["4T4",4,"T4",100],["4T5",4,"T5",100],
+      ["5T0",5,"T0",100]
+    ]);
+    const SHARD_INDEX = Object.freeze(Object.fromEntries(SHARD_STEPS.map((s, i) => [s[0], i])));
+    const SHARD_CUMULATIVE = Object.freeze(SHARD_STEPS.reduce((acc, s, i) => {
+      acc.push((i === 0 ? 0 : acc[i - 1]) + s[3]);
+      return acc;
+    }, []));
+    const MAX_SHARDS = 1075;
+
+    // Hero XP per level (Lv 1 to 80, total = 23,641,790)
+    const HERO_XP = Object.freeze([
+      0,480,690,920,1200,1500,1800,2200,2600,3100,
+      3800,4200,5100,5700,6800,7800,8900,10000,12000,13000,
+      14000,15000,16000,17000,18000,19000,20000,21000,22000,24000,
+      26000,28000,30000,32000,36000,40000,44000,48000,52000,58000,
+      64000,70000,76000,82000,90000,98000,100000,110000,120000,130000,
+      140000,150000,160000,170000,190000,210000,230000,250000,270000,300000,
+      330000,360000,390000,420000,470000,520000,570000,620000,670000,770000,
+      870000,970000,1000000,1100000,1300000,1500000,1700000,1900000,2100000,2400000
+    ]);
+    const HERO_XP_CUM = Object.freeze(HERO_XP.reduce((acc, v, i) => {
+      acc.push((i === 0 ? 0 : acc[i - 1]) + v);
+      return acc;
+    }, []));
+    const MAX_HERO_XP = HERO_XP_CUM[79];
+
+    // Skill Manuals per skill (Lv 1 to 5, total = 165)
+    const SKILL_BOOKS = Object.freeze([0, 10, 30, 50, 75]);
+    const SKILL_BOOKS_CUM = Object.freeze([0, 10, 40, 90, 165]);
+
+    // Widgets (Lv 0 to 10, total = 275)
+    const WIDGET_COSTS = Object.freeze([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50]);
+    const WIDGET_CUM = Object.freeze(WIDGET_COSTS.reduce((acc, v, i) => {
+      acc.push((i === 0 ? 0 : acc[i - 1]) + v);
+      return acc;
+    }, []));
+    const MAX_WIDGETS = 275;
+
+    // Hero Gear Enhancement XP: Mythic Lv 1–100 (73,320) + Red +1–+100 (501,050) = 574,370
+    const MYTHIC_GEAR_XP = Object.freeze([
+      10,15,20,25,30,35,40,45,50,55,
+      60,65,70,75,80,85,90,95,100,105,
+      110,115,120,125,130,135,140,145,150,160,
+      170,180,190,200,210,220,230,240,250,270,
+      290,310,330,350,370,390,410,430,450,470,
+      490,510,530,550,570,590,610,630,650,680,
+      710,740,770,800,830,860,890,920,950,990,
+      1030,1070,1110,1150,1190,1230,1270,1310,1350,1400,
+      1450,1500,1550,1600,1650,1700,1750,1800,1850,1900,
+      1950,2000,2050,2100,2150,2200,2250,2300,2350,2400
+    ]);
+    const LEGENDARY_GEAR_XP = Object.freeze([
+      2450,2510,2570,2630,2690,2750,2810,2870,2930,2990,
+      3050,3110,3170,3230,3290,3350,3410,3470,3530,0,
+      3590,3650,3710,3770,3830,3890,3950,4010,4070,4130,
+      4190,4250,4310,4370,4430,4490,4550,4610,4670,0,
+      4730,4790,4850,4910,4970,5030,5090,5150,5210,5270,
+      5330,5390,5450,5510,5570,5630,5690,5760,5820,0,
+      5880,5940,6000,6060,6120,6180,6240,6300,6360,6420,
+      6480,6540,6600,6660,6720,6780,6840,6900,6960,0,
+      7020,7080,7140,7200,7260,7320,7380,7440,7500,7560,
+      7620,7680,7740,7800,7860,7920,7980,8040,8100,0
+    ]);
+    // Level 0..200 where 0..100 = Mythic, 101..200 = Legendary Red +1..+100
+    const GEAR_XP_BY_LEVEL = Object.freeze([0, ...MYTHIC_GEAR_XP, ...LEGENDARY_GEAR_XP]);
+    const GEAR_XP_CUM = Object.freeze(GEAR_XP_BY_LEVEL.reduce((acc, v, i) => {
+      acc.push((i === 0 ? 0 : acc[i - 1]) + v);
+      return acc;
+    }, []));
+
+    // Hero Gear Mastery Lv 0..20 (2,100 Stones, 55 Mythic Gear)
+    const MASTERY_STONES = Object.freeze([0,10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200]);
+    const MASTERY_STONES_CUM = Object.freeze(MASTERY_STONES.reduce((acc, v, i) => {
+      acc.push((i === 0 ? 0 : acc[i - 1]) + v);
+      return acc;
+    }, []));
+    const MASTERY_GEAR = Object.freeze([0,0,0,0,0,0,0,0,0,0,0,1,2,3,4,5,6,7,8,9,10]);
+    const MASTERY_GEAR_CUM = Object.freeze(MASTERY_GEAR.reduce((acc, v, i) => {
+      acc.push((i === 0 ? 0 : acc[i - 1]) + v);
+      return acc;
+    }, []));
+
+    // Red Empowerment Gates
+    const RED_GATES = Object.freeze([
+      { level: 120, label: 'Red +20', mithril: 10, mythicGear: 3, reqMastery: 11 },
+      { level: 140, label: 'Red +40', mithril: 20, mythicGear: 5, reqMastery: 12 },
+      { level: 160, label: 'Red +60', mithril: 30, mythicGear: 5, reqMastery: 13 },
+      { level: 180, label: 'Red +80', mithril: 40, mythicGear: 10, reqMastery: 14 },
+      { level: 200, label: 'Red +100', mithril: 50, mythicGear: 10, reqMastery: 15 }
+    ]);
+
+    const TROOP_ORDER = Object.freeze({ Marksman: 1, Lancer: 2, Infantry: 3 });
+    const GEAR_TROOPS = Object.freeze(['Infantry', 'Lancer', 'Marksman']);
+    const GEAR_SLOTS = Object.freeze([
+      { id: 'goggles', name: 'Goggles', stat: 'Lethality' },
+      { id: 'gauntlets', name: 'Gauntlets', stat: 'Health' },
+      { id: 'belt', name: 'Belt', stat: 'Health' },
+      { id: 'boots', name: 'Boots', stat: 'Lethality' }
+    ]);
+
+    // 68 Locked Heroes: [gen, genOrder, name, type]
+    const RAW_HEROES = Object.freeze([
+      ["Rare",1,"Cloris","Marksman"],["Rare",1,"Charlie","Lancer"],["Rare",1,"Smith","Infantry"],["Rare",1,"Eugene","Infantry"],
+      ["Epic",2,"Gina","Marksman"],["Epic",2,"Bahiti","Marksman"],["Epic",2,"Jasser","Marksman"],["Epic",2,"Seo-yoon","Marksman"],
+      ["Epic",2,"Jessie","Lancer"],["Epic",2,"Patrick","Lancer"],["Epic",2,"Lumak Bokan","Lancer"],["Epic",2,"Ling Xue","Lancer"],["Epic",2,"Sergey","Infantry"],
+      ["VIP",3,"Natalia","Infantry"],["VIP",3,"Jeronimo","Infantry"],
+      ["S1",4,"Zinman","Marksman"],["S1",4,"Molly","Lancer"],
+      ["S2",5,"Alonso","Marksman"],["S2",5,"Philly","Lancer"],["S2",5,"Flint","Infantry"],
+      ["S3",6,"Greg","Marksman"],["S3",6,"Mia","Lancer"],["S3",6,"Logan","Infantry"],
+      ["S4",7,"Lynn","Marksman"],["S4",7,"Reina","Lancer"],["S4",7,"Ahmose","Infantry"],
+      ["S5",8,"Gwen","Marksman"],["S5",8,"Norah","Lancer"],["S5",8,"Hector","Infantry"],
+      ["S6",9,"Wayne","Marksman"],["S6",9,"Renee","Lancer"],["S6",9,"Wu Ming","Infantry"],
+      ["S7",10,"Bradley","Marksman"],["S7",10,"Gordon","Lancer"],["S7",10,"Edith","Infantry"],
+      ["S8",11,"Hendrik","Marksman"],["S8",11,"Sonya","Lancer"],["S8",11,"Gatot","Infantry"],
+      ["S9",12,"Xura","Marksman"],["S9",12,"Fred","Lancer"],["S9",12,"Magnus","Infantry"],
+      ["S10",13,"Blanchette","Marksman"],["S10",13,"Freya","Lancer"],["S10",13,"Gregory","Infantry"],
+      ["S11",14,"Rufus","Marksman"],["S11",14,"Lloyd","Lancer"],["S11",14,"Eleonora","Infantry"],
+      ["S12",15,"Ligeia","Marksman"],["S12",15,"Karol","Lancer"],["S12",15,"Hervor","Infantry"],
+      ["S13",16,"Vulcanus","Marksman"],["S13",16,"Flora","Lancer"],["S13",16,"Gisela","Infantry"],
+      ["S14",17,"Cara","Marksman"],["S14",17,"Dominic","Lancer"],["S14",17,"Elif","Infantry"],
+      ["S15",18,"Viveca","Marksman"],["S15",18,"Estrella","Lancer"],["S15",18,"Hank","Infantry"],
+      ["S16",19,"Aisling","Marksman"],["S16",19,"Ursar","Lancer"],["S16",19,"Seigel","Infantry"],
+      ["S17",20,"Eleanor","Marksman"],["S17",20,"Bertha","Lancer"],["S17",20,"Aiden","Infantry"],
+      ["S18",21,"Aisha","Marksman"],["S18",21,"Nikola","Lancer"],["S18",21,"Jordan","Infantry"]
+    ]);
+
+    const HEROES = Object.freeze(RAW_HEROES.map(([gen, genOrder, name, type]) => {
+      const rarity = gen === 'Rare' ? 'Rare' : (gen === 'Epic' ? 'Epic' : 'Mythic');
+      const seasonNum = gen.startsWith('S') ? parseInt(gen.slice(1), 10) : 0;
+      const skillSlots = rarity === 'Rare' ? 2 : 3;
+      const hasWidget = rarity === 'Mythic';
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      return Object.freeze({ id, gen, genOrder, seasonNum, name, type, rarity, skillSlots, hasWidget });
+    }));
+    const HERO_MAP = Object.freeze(Object.fromEntries(HEROES.map(h => [h.id, h])));
+
+    // GitHub Portrait Repository Loader (auto-matches hero names regardless of casing/extension)
+    const GITHUB_OWNER = 'Kairos-Stoney';
+    const GITHUB_REPO = 'WOS-Headshots';
+    const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v2';
+    let portraitMap = {};
+    let portraitCandidates = {};
+
+    function normalizeHeroKey(str) {
+      return String(str || '')
+        .replace(/\.[^.]+$/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    }
+
+    function setPortraitStatus(text) {
+      const el = document.getElementById('portrait-status-badge');
+      if (el) el.textContent = text;
+    }
+
+    window.handlePortraitError = function(img) {
+      try {
+        const heroId = img.dataset.heroId;
+        const idx = Number(img.dataset.candIdx || 0) + 1;
+        const cands = portraitCandidates[heroId] || [];
+        if (idx < cands.length) {
+          img.dataset.candIdx = String(idx);
+          img.src = cands[idx];
+        } else {
+          img.onerror = null;
+          img.style.display = 'none';
+        }
+      } catch (e) {
+        img.onerror = null;
+        img.style.display = 'none';
+      }
+    };
+
+    function buildHeroNormLookup() {
+      const normToId = {};
+      for (const h of HEROES) {
+        normToId[normalizeHeroKey(h.name)] = h.id;
+      }
+      // Common filename aliases
+      normToId.ahmos = 'ahmose';
+      normToId.rene = 'renee';
+      normToId.siegel = 'seigel';
+      normToId.seoyoon = 'seo_yoon';
+      normToId.lumakbokan = 'lumak_bokan';
+      normToId.lingxue = 'ling_xue';
+      normToId.wuming = 'wu_ming';
+      return normToId;
+    }
+
+    function mapPathsToPortraits(paths, baseUrl) {
+      const normToId = buildHeroNormLookup();
+      const mapped = {};
+      const imgExt = /\.(png|jpe?g|webp|gif)$/i;
+      for (const rawPath of paths) {
+        const cleanPath = String(rawPath || '').replace(/^\/+/, '');
+        if (!imgExt.test(cleanPath)) continue;
+        const filename = cleanPath.split('/').pop();
+        const heroId = normToId[normalizeHeroKey(filename)];
+        if (heroId && !mapped[heroId]) {
+          const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+          mapped[heroId] = `${baseUrl}/${encodedPath}`;
+        }
+      }
+      return mapped;
+    }
+
+    async function loadGitHubPortraits() {
+      try {
+        const cached = window.sessionStorage.getItem(PORTRAIT_CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+            portraitMap = parsed;
+            setPortraitStatus(`Portraits: ${Object.keys(mappedOr(parsed)).length}/${HEROES.length}`);
+            renderActiveTab();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      let mapped = {};
+      const branches = ['main', 'master'];
+
+      // Strategy 1: jsDelivr GitHub file-list API (no 60/hr rate limit, CORS-friendly)
+      for (const branch of branches) {
+        try {
+          const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (data && Array.isArray(data.files) && data.files.length > 0) {
+            const paths = data.files.map(f => f.name);
+            mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
+            if (Object.keys(mapped).length > 0) break;
+          }
+        } catch (e) {}
+      }
+
+      // Strategy 2: GitHub Tree API fallback
+      if (Object.keys(mapped).length === 0) {
+        for (const branch of branches) {
+          try {
+            const treeRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${branch}?recursive=1`);
+            if (!treeRes.ok) continue;
+            const treeData = await treeRes.json();
+            if (treeData && Array.isArray(treeData.tree)) {
+              const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
+              mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
+              if (Object.keys(mapped).length > 0) break;
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (Object.keys(mapped).length > 0) {
+        portraitMap = mapped;
+        setPortraitStatus(`Portraits: ${Object.keys(mapped).length}/${HEROES.length}`);
+        try {
+          window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify(mapped));
+        } catch (e) {}
+        renderActiveTab();
+        return;
+      }
+
+      // Strategy 3: Direct raw.githubusercontent.com filename probing (works even if API fetch is blocked)
+      const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
+      for (const h of HEROES) {
+        const cap = encodeURIComponent(h.name);
+        const low = encodeURIComponent(h.name.toLowerCase());
+        portraitCandidates[h.id] = [
+          `${base}/${cap}.png`,
+          `${base}/${low}.png`,
+          `${base}/${cap}.jpg`,
+          `${base}/${low}.jpg`
+        ];
+        portraitMap[h.id] = portraitCandidates[h.id][0];
+      }
+      setPortraitStatus('Portraits: Direct Mode');
+      renderActiveTab();
+    }
+
+    function mappedOr(obj) {
+      return obj && typeof obj === 'object' ? obj : {};
+    }
+
+    async function loadGitHubPortraits() {
+      try {
+        const cached = window.sessionStorage.getItem(PORTRAIT_CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+            portraitMap = parsed;
+            renderActiveTab();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const repoRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}`);
+        if (!repoRes.ok) return;
+        const repoData = await repoRes.json();
+        const branch = repoData.default_branch || 'main';
+
+        const treeRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+        if (!treeRes.ok) return;
+        const treeData = await treeRes.json();
+        if (!treeData || !Array.isArray(treeData.tree)) return;
+
+        const normToId = {};
+        for (const h of HEROES) {
+          normToId[normalizeHeroKey(h.name)] = h.id;
+        }
+        // Common filename aliases
+        normToId.ahmos = 'ahmose';
+        normToId.rene = 'renee';
+
+        const mapped = {};
+        const imgExt = /\.(png|jpe?g|webp|gif)$/i;
+        for (const item of treeData.tree) {
+          if (item.type !== 'blob' || !imgExt.test(item.path)) continue;
+          const filename = item.path.split('/').pop();
+          const heroId = normToId[normalizeHeroKey(filename)];
+          if (heroId) {
+            const encodedPath = item.path.split('/').map(encodeURIComponent).join('/');
+            mapped[heroId] = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${encodeURIComponent(branch)}/${encodedPath}`;
+          }
+        }
+
+        if (Object.keys(mapped).length > 0) {
+          portraitMap = mapped;
+          try {
+            window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify(mapped));
+          } catch (e) {}
+          renderActiveTab();
+        }
+      } catch (e) {
+        // Fallback silently to SVG emblems if offline or rate-limited
+      }
+    }
+
+    /* =========================================================================
+       2. STATE MANAGEMENT (PRIVATE PER-USER LOCALSTORAGE WITH SAFE FALLBACK)
+       ========================================================================= */
+    const STORAGE_KEY = 'wos_heroes_planner_v2';
+
+    function createEmptyGearSet(id, name) {
+      const pieces = {};
+      for (const troop of GEAR_TROOPS) {
+        pieces[troop] = {};
+        for (const slot of GEAR_SLOTS) {
+          pieces[troop][slot.id] = { curLvl: 0, tgtLvl: 0, curMastery: 0, tgtMastery: 0 };
+        }
+      }
+      return { id, name, pieces };
+    }
+
+    function createDefaultState() {
+      return {
+        theme: 'light',
+        seasonCap: 18,
+        activeTab: 'roster',
+        heroes: {},
+        gearSets: [createEmptyGearSet('set_1', 'Set 1: Main March')],
+        activeGearSetId: 'set_1',
+        gearScope: 'active',
+        ui: {
+          selectedHeroId: HEROES[0].id,
+          rosterSearch: '',
+          rosterGen: 'All',
+          rosterTroop: 'All',
+          rosterSort: 'gen_asc',
+          upgMode: 'planned',
+          upgSearch: '',
+          upgGen: 'All',
+          upgTroop: 'All',
+          upgOnlyPlanned: false
+        }
+      };
+    }
+
+    function loadState() {
+      const def = createDefaultState();
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return def;
+        return {
+          ...def,
+          ...parsed,
+          ui: { ...def.ui, ...(parsed.ui || {}) },
+          heroes: parsed.heroes && typeof parsed.heroes === 'object' ? parsed.heroes : {},
+          gearSets: Array.isArray(parsed.gearSets) && parsed.gearSets.length > 0 ? parsed.gearSets : def.gearSets
+        };
+      } catch (e) {
+        return def;
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    function getHeroProgress(hero) {
+      const saved = state.heroes[hero.id] || {};
+      const slots = hero.skillSlots;
+      return {
+        shardCur: saved.shardCur || null,
+        shardTgt: saved.shardTgt || null,
+        lvlCur: typeof saved.lvlCur === 'number' ? saved.lvlCur : 1,
+        lvlTgt: typeof saved.lvlTgt === 'number' ? saved.lvlTgt : null,
+        explCur: Array.isArray(saved.explCur) ? saved.explCur.slice(0, slots) : Array(slots).fill(1),
+        explTgt: typeof saved.explTgt === 'number' ? saved.explTgt : null,
+        expdCur: Array.isArray(saved.expdCur) ? saved.expdCur.slice(0, slots) : Array(slots).fill(1),
+        expdTgt: typeof saved.expdTgt === 'number' ? saved.expdTgt : null,
+        widgetCur: hero.hasWidget ? (typeof saved.widgetCur === 'number' ? saved.widgetCur : 0) : null,
+        widgetTgt: hero.hasWidget ? (typeof saved.widgetTgt === 'number' ? saved.widgetTgt : null) : null
+      };
+    }
+
+    function updateHeroProgress(heroId, updater) {
+      const hero = HERO_MAP[heroId];
+      if (!hero) return;
+      const cur = getHeroProgress(hero);
+      const next = updater(cur);
+      state.heroes[heroId] = next;
+      saveState();
+      renderActiveTab();
+    }
+
+    /* =========================================================================
+       3. COST & PROGRESS CALCULATIONS
+       ========================================================================= */
+    function shardCumulative(code) {
+      if (!code || !(code in SHARD_INDEX)) return 0;
+      return SHARD_CUMULATIVE[SHARD_INDEX[code]];
+    }
+
+    function computeHeroMetrics(hero) {
+      const p = getHeroProgress(hero);
+
+      // Shards
+      const curShardsSpent = shardCumulative(p.shardCur);
+      const toMaxShards = Math.max(0, MAX_SHARDS - curShardsSpent);
+      const tgtShardsSpent = p.shardTgt ? shardCumulative(p.shardTgt) : curShardsSpent;
+      const plannedShards = Math.max(0, tgtShardsSpent - curShardsSpent);
+
+      // Hero XP
+      const curXpSpent = HERO_XP_CUM[Math.max(0, Math.min(79, (p.lvlCur || 1) - 1))];
+      const toMaxXp = Math.max(0, MAX_HERO_XP - curXpSpent);
+      const tgtXpSpent = p.lvlTgt ? HERO_XP_CUM[Math.max(0, Math.min(79, p.lvlTgt - 1))] : curXpSpent;
+      const plannedXp = Math.max(0, tgtXpSpent - curXpSpent);
+
+      // Skills
+      let toMaxExpl = 0, plannedExpl = 0;
+      let toMaxExpd = 0, plannedExpd = 0;
+      for (let i = 0; i < hero.skillSlots; i++) {
+        const c1 = Math.max(1, Math.min(5, p.explCur[i] || 1));
+        const c2 = Math.max(1, Math.min(5, p.expdCur[i] || 1));
+        toMaxExpl += 165 - SKILL_BOOKS_CUM[c1 - 1];
+        toMaxExpd += 165 - SKILL_BOOKS_CUM[c2 - 1];
+        if (p.explTgt && p.explTgt > c1) plannedExpl += SKILL_BOOKS_CUM[p.explTgt - 1] - SKILL_BOOKS_CUM[c1 - 1];
+        if (p.expdTgt && p.expdTgt > c2) plannedExpd += SKILL_BOOKS_CUM[p.expdTgt - 1] - SKILL_BOOKS_CUM[c2 - 1];
+      }
+
+      // Widgets
+      let toMaxWidgets = 0, plannedWidgets = 0;
+      if (hero.hasWidget) {
+        const wc = Math.max(0, Math.min(10, p.widgetCur || 0));
+        toMaxWidgets = MAX_WIDGETS - WIDGET_CUM[wc];
+        if (p.widgetTgt !== null && p.widgetTgt > wc) {
+          plannedWidgets = WIDGET_CUM[p.widgetTgt] - WIDGET_CUM[wc];
+        }
+      }
+
+      // Overall Max Progress % (weighted average across active categories)
+      const parts = [
+        curShardsSpent / MAX_SHARDS,
+        curXpSpent / MAX_HERO_XP,
+        ((hero.skillSlots * 165) - toMaxExpl) / (hero.skillSlots * 165),
+        ((hero.skillSlots * 165) - toMaxExpd) / (hero.skillSlots * 165)
+      ];
+      if (hero.hasWidget) parts.push((MAX_WIDGETS - toMaxWidgets) / MAX_WIDGETS);
+      const progressPct = Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100);
+
+      const isFullyMaxed = toMaxShards === 0 && toMaxXp === 0 && toMaxExpl === 0 && toMaxExpd === 0 && toMaxWidgets === 0;
+      const hasPlanned = (plannedShards + plannedXp + plannedExpl + plannedExpd + plannedWidgets) > 0;
+
+      return {
+        p,
+        progressPct,
+        isFullyMaxed,
+        hasPlanned,
+        planned: { shards: plannedShards, xp: plannedXp, expl: plannedExpl, expd: plannedExpd, widgets: plannedWidgets },
+        toMax: { shards: toMaxShards, xp: toMaxXp, expl: toMaxExpl, expd: toMaxExpd, widgets: toMaxWidgets }
+      };
+    }
+
+    function computeGearPieceCost(piece) {
+      const curL = Math.max(0, Math.min(200, Number(piece.curLvl) || 0));
+      const tgtL = Math.max(curL, Math.min(200, Number(piece.tgtLvl) || curL));
+      const curM = Math.max(0, Math.min(20, Number(piece.curMastery) || 0));
+      const tgtM = Math.max(curM, Math.min(20, Number(piece.tgtMastery) || curM));
+
+      // Required mastery for target enhancement level
+      let reqMastery = 0;
+      if (tgtL > 100) reqMastery = 10;
+      for (const g of RED_GATES) {
+        if (tgtL >= g.level) reqMastery = g.reqMastery;
+      }
+
+      // Enhancement XP
+      const xp = Math.max(0, GEAR_XP_CUM[tgtL] - GEAR_XP_CUM[curL]);
+
+      // Mastery Stones & Mastery Mythic Gear
+      const stones = Math.max(0, MASTERY_STONES_CUM[tgtM] - MASTERY_STONES_CUM[curM]);
+      let mythicGear = Math.max(0, MASTERY_GEAR_CUM[tgtM] - MASTERY_GEAR_CUM[curM]);
+
+      // Red Ascension cost (crossing from <=100 to >100)
+      if (curL <= 100 && tgtL > 100) {
+        mythicGear += 2;
+      }
+
+      // Red Empowerment Gate costs
+      let mithril = 0;
+      for (const g of RED_GATES) {
+        if (curL < g.level && tgtL >= g.level) {
+          mithril += g.mithril;
+          mythicGear += g.mythicGear;
+        }
+      }
+
+      return { xp, stones, mithril, mythicGear, reqMastery, masteryShort: tgtM < reqMastery };
+    }
+
+    /* =========================================================================
+       4. HELPERS & SVG EMBLEMS
+       ========================================================================= */
+    function fmtNum(n) {
+      return Number(n || 0).toLocaleString('en-US');
+    }
+
+    function fmtCompact(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(n || 0);
+    }
+
+    function fmtGearLevel(lv) {
+      if (lv <= 100) return `Mythic ${lv}`;
+      return `Red +${lv - 100}`;
+    }
+
+    function rarityBadgeClass(rarity) {
+      if (rarity === 'Rare') return 'badge-rare';
+      if (rarity === 'Epic') return 'badge-epic';
+      return 'badge-mythic';
+    }
+
+    function getInitials(name) {
+      const parts = name.trim().split(/[\s-]+/);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return name.slice(0, 2).toUpperCase();
+    }
+
+    function getTroopSvgPath(type) {
+      if (type === 'Infantry') {
+        return '<path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z" fill="currentColor"/>';
+      }
+      if (type === 'Lancer') {
+        return '<path d="M19.5 3.5l-5.5 2 1.6 1.6-9.6 9.6-2 3.8 3.8-2 9.6-9.6 1.6 1.6 2-5.5-1.5-1.5z" fill="currentColor"/>';
+      }
+      // Marksman
+      return '<path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 16a6 6 0 116-6 6 6 0 01-6 6zm0-9a3 3 0 103 3 3 3 0 00-3-3z" fill="currentColor"/>';
+    }
+
+    function renderHeroEmblem(hero, size = 44) {
+      const colors = {
+        Rare:   { stroke: '#2563eb', bg: '#1e3a8a', fg: '#dbeafe' },
+        Epic:   { stroke: '#7c3aed', bg: '#4c1d95', fg: '#ede9fe' },
+        Mythic: { stroke: '#d97706', bg: '#78350f', fg: '#fef3c7' }
+      }[hero.rarity];
+      const initials = getInitials(hero.name);
+      const imgUrl = portraitMap[hero.id] || '';
+      const imgTag = imgUrl
+        ? `<img src="${imgUrl}" alt="${hero.name}" loading="lazy" data-hero-id="${hero.id}" data-cand-idx="0" class="absolute inset-0 w-full h-full object-cover" style="border:2px solid ${colors.stroke}" onerror="window.handlePortraitError(this)" />`
+        : '';
+      return `
+        <div class="relative shrink-0 overflow-hidden" style="width:${size}px;height:${size}px">
+          <svg width="${size}" height="${size}" viewBox="0 0 48 48" class="block w-full h-full" aria-hidden="true">
+            <rect x="1" y="1" width="46" height="46" fill="${colors.bg}" stroke="${colors.stroke}" stroke-width="2"/>
+            <rect x="4" y="4" width="40" height="40" fill="none" stroke="${colors.stroke}" stroke-opacity="0.4" stroke-width="1"/>
+            <text x="24" y="29" text-anchor="middle" fill="${colors.fg}" font-family="Inter,sans-serif" font-weight="800" font-size="16">${initials}</text>
+            <rect x="30" y="30" width="16" height="16" fill="#0f172a" stroke="${colors.stroke}" stroke-width="1"/>
+            <g transform="translate(31,31) scale(0.58)" style="color:${colors.fg}">${getTroopSvgPath(hero.type)}</g>
+          </svg>
+          ${imgTag}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       5. THEME, TOAST, SEASON CAP & HEADER CONTROLS
+       ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function applyTheme() {
+      const theme = state.theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      const btn = document.getElementById('theme-toggle-btn');
+      if (btn) btn.textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+    }
+
+    function getAvailableHeroes() {
+      const cap = Number(state.seasonCap) || 18;
+      return HEROES.filter(h => h.seasonNum === 0 || h.seasonNum <= cap);
+    }
+
+    function getAvailableGenerations() {
+      const seen = new Set();
+      const gens = [];
+      for (const h of getAvailableHeroes()) {
+        if (!seen.has(h.gen)) {
+          seen.add(h.gen);
+          gens.push(h.gen);
+        }
+      }
+      return gens;
+    }
+
+    function renderStarDisplay(shardCur) {
+      if (!shardCur || !(shardCur in SHARD_INDEX)) {
+        return { stars: 'Locked', tier: '○○○○○ (Locked)' };
+      }
+      const [, stars, tier] = SHARD_STEPS[SHARD_INDEX[shardCur]];
+      const starStr = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+      if (stars === 5) return { stars: '★★★★★', tier: 'MAX (5T0)' };
+      const tNum = parseInt(tier.slice(1), 10) || 0;
+      return { stars: starStr, tier: '●'.repeat(tNum) + '○'.repeat(5 - tNum) + ` (${tier})` };
+    }
+
+    function initHeaderControls() {
+      // State Season Cap Dropdown (S1–S18)
+      const capSel = document.getElementById('season-cap-select');
+      capSel.innerHTML = Array.from({ length: 18 }, (_, i) => {
+        const s = i + 1;
+        return `<option value="${s}" ${Number(state.seasonCap) === s ? 'selected' : ''}>S${s}</option>`;
+      }).join('');
+      capSel.addEventListener('change', e => {
+        state.seasonCap = Number(e.target.value) || 18;
+        const avail = getAvailableHeroes();
+        if (!avail.some(h => h.id === state.ui.selectedHeroId)) {
+          state.ui.selectedHeroId = avail[0].id;
+        }
+        const availGens = getAvailableGenerations();
+        if (state.ui.rosterGen !== 'All' && !availGens.includes(state.ui.rosterGen)) state.ui.rosterGen = 'All';
+        if (state.ui.upgGen !== 'All' && !availGens.includes(state.ui.upgGen)) state.ui.upgGen = 'All';
+        saveState();
+        renderActiveTab();
+        showToast(`State Season set to S${state.seasonCap}`);
+      });
+
+      // Theme Toggle
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+      // Primary Tabs
+      ['roster', 'upgrades', 'gear'].forEach(tab => {
+        document.getElementById(`tab-${tab}`).addEventListener('click', () => {
+          state.activeTab = tab;
+          saveState();
+          renderActiveTab();
+        });
+      });
+
+      // Export JSON
+      document.getElementById('export-btn').addEventListener('click', () => {
+        try {
+          const payload = JSON.stringify(state, null, 2);
+          const blob = new Blob([payload], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `wos-heroes-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Backup JSON exported');
+        } catch (err) {
+          showToast('Export failed');
+        }
+      });
+
+      // Import JSON
+      const importInput = document.getElementById('import-file-input');
+      document.getElementById('import-btn').addEventListener('click', () => importInput.click());
+      importInput.addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(String(ev.target.result || ''));
+            if (!parsed || typeof parsed !== 'object') throw new Error('Invalid');
+            const def = createDefaultState();
+            state = {
+              ...def,
+              ...parsed,
+              ui: { ...def.ui, ...(parsed.ui || {}) },
+              heroes: parsed.heroes && typeof parsed.heroes === 'object' ? parsed.heroes : {},
+              gearSets: Array.isArray(parsed.gearSets) && parsed.gearSets.length > 0 ? parsed.gearSets : def.gearSets
+            };
+            saveState();
+            applyTheme();
+            capSel.value = String(state.seasonCap || 18);
+            renderActiveTab();
+            showToast('Backup JSON imported');
+          } catch (err) {
+            showToast('Invalid JSON backup file');
+          }
+          importInput.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Clear All Data Two-Step Modal
+      const clearModal = document.getElementById('clear-modal');
+      document.getElementById('clear-all-btn').addEventListener('click', () => {
+        clearModal.classList.remove('hidden');
+        clearModal.classList.add('flex');
+      });
+      document.getElementById('clear-cancel-btn').addEventListener('click', () => {
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+      });
+      document.getElementById('clear-confirm-btn').addEventListener('click', () => {
+        const keepTheme = state.theme;
+        const keepSeason = state.seasonCap;
+        state = createDefaultState();
+        state.theme = keepTheme;
+        state.seasonCap = keepSeason;
+        saveState();
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+        renderActiveTab();
+        showToast('All user data cleared');
+      });
+
+      // Roster Filter Controls
+      const rosterSearch = document.getElementById('roster-search');
+      rosterSearch.value = state.ui.rosterSearch || '';
+      rosterSearch.addEventListener('input', e => {
+        state.ui.rosterSearch = e.target.value;
+        renderRosterListOnly();
+      });
+
+      const rosterSort = document.getElementById('roster-sort');
+      rosterSort.value = state.ui.rosterSort || 'gen_asc';
+      rosterSort.addEventListener('change', e => {
+        state.ui.rosterSort = e.target.value;
+        saveState();
+        renderRosterListOnly();
+      });
+
+      // Upgrades Tab Controls
+      document.getElementById('upg-mode-planned').addEventListener('click', () => {
+        state.ui.upgMode = 'planned';
+        saveState();
+        renderUpgradesTab();
+      });
+      document.getElementById('upg-mode-max').addEventListener('click', () => {
+        state.ui.upgMode = 'max';
+        saveState();
+        renderUpgradesTab();
+      });
+      document.getElementById('clear-wanted-btn').addEventListener('click', () => {
+        for (const id of Object.keys(state.heroes)) {
+          const h = state.heroes[id];
+          if (!h) continue;
+          h.shardTgt = null;
+          h.lvlTgt = null;
+          h.explTgt = null;
+          h.expdTgt = null;
+          h.widgetTgt = null;
+        }
+        saveState();
+        renderUpgradesTab();
+        showToast('All wanted upgrade targets cleared');
+      });
+
+      const upgSearch = document.getElementById('upg-search');
+      upgSearch.value = state.ui.upgSearch || '';
+      upgSearch.addEventListener('input', e => {
+        state.ui.upgSearch = e.target.value;
+        renderUpgradesTab();
+      });
+      document.getElementById('upg-gen-filter').addEventListener('change', e => {
+        state.ui.upgGen = e.target.value;
+        saveState();
+        renderUpgradesTab();
+      });
+      const upgTroop = document.getElementById('upg-troop-filter');
+      upgTroop.value = state.ui.upgTroop || 'All';
+      upgTroop.addEventListener('change', e => {
+        state.ui.upgTroop = e.target.value;
+        saveState();
+        renderUpgradesTab();
+      });
+      const upgOnly = document.getElementById('upg-only-planned');
+      upgOnly.checked = Boolean(state.ui.upgOnlyPlanned);
+      upgOnly.addEventListener('change', e => {
+        state.ui.upgOnlyPlanned = e.target.checked;
+        saveState();
+        renderUpgradesTab();
+      });
+
+      // Gear Set Controls
+      document.getElementById('gear-set-select').addEventListener('change', e => {
+        state.activeGearSetId = e.target.value;
+        saveState();
+        renderGearTab();
+      });
+      document.getElementById('gear-add-set').addEventListener('click', () => {
+        const nextNum = state.gearSets.length + 1;
+        const id = 'set_' + Date.now();
+        state.gearSets.push(createEmptyGearSet(id, `Set ${nextNum}`));
+        state.activeGearSetId = id;
+        saveState();
+        renderGearTab();
+        showToast(`Created Set ${nextNum}`);
+      });
+      document.getElementById('gear-dup-set').addEventListener('click', () => {
+        const cur = state.gearSets.find(s => s.id === state.activeGearSetId);
+        if (!cur) return;
+        const id = 'set_' + Date.now();
+        const copy = JSON.parse(JSON.stringify(cur));
+        copy.id = id;
+        copy.name = `${cur.name} (Copy)`;
+        state.gearSets.push(copy);
+        state.activeGearSetId = id;
+        saveState();
+        renderGearTab();
+        showToast('Gear set duplicated');
+      });
+
+      const renameModal = document.getElementById('rename-modal');
+      const renameInput = document.getElementById('rename-input');
+      document.getElementById('gear-rename-set').addEventListener('click', () => {
+        const cur = state.gearSets.find(s => s.id === state.activeGearSetId);
+        if (!cur) return;
+        renameInput.value = cur.name;
+        renameModal.classList.remove('hidden');
+        renameModal.classList.add('flex');
+        renameInput.focus();
+      });
+      document.getElementById('rename-cancel-btn').addEventListener('click', () => {
+        renameModal.classList.add('hidden');
+        renameModal.classList.remove('flex');
+      });
+      document.getElementById('rename-save-btn').addEventListener('click', () => {
+        const cur = state.gearSets.find(s => s.id === state.activeGearSetId);
+        const val = renameInput.value.trim();
+        if (cur && val) {
+          cur.name = val;
+          saveState();
+          renderGearTab();
+          showToast('Gear set renamed');
+        }
+        renameModal.classList.add('hidden');
+        renameModal.classList.remove('flex');
+      });
+
+      document.getElementById('gear-del-set').addEventListener('click', () => {
+        if (state.gearSets.length <= 1) {
+          showToast('At least one gear set is required');
+          return;
+        }
+        state.gearSets = state.gearSets.filter(s => s.id !== state.activeGearSetId);
+        state.activeGearSetId = state.gearSets[0].id;
+        saveState();
+        renderGearTab();
+        showToast('Gear set deleted');
+      });
+
+      document.getElementById('gear-scope-active').addEventListener('click', () => {
+        state.gearScope = 'active';
+        saveState();
+        renderGearTab();
+      });
+      document.getElementById('gear-scope-all').addEventListener('click', () => {
+        state.gearScope = 'all';
+        saveState();
+        renderGearTab();
+      });
+      document.getElementById('gear-max-set').addEventListener('click', () => {
+        const cur = state.gearSets.find(s => s.id === state.activeGearSetId);
+        if (!cur) return;
+        for (const troop of GEAR_TROOPS) {
+          for (const sl of GEAR_SLOTS) {
+            cur.pieces[troop][sl.id].tgtLvl = 200;
+            cur.pieces[troop][sl.id].tgtMastery = 20;
+          }
+        }
+        saveState();
+        renderGearTab();
+        showToast('All targets set to Red +100 / M20');
+      });
+      document.getElementById('gear-reset-set').addEventListener('click', () => {
+        const idx = state.gearSets.findIndex(s => s.id === state.activeGearSetId);
+        if (idx === -1) return;
+        const old = state.gearSets[idx];
+        state.gearSets[idx] = createEmptyGearSet(old.id, old.name);
+        saveState();
+        renderGearTab();
+        showToast('Active gear set reset');
+      });
+    }
+
+    /* =========================================================================
+       6. TAB 1: HERO ROSTER & SELECTED HERO STUDIO
+       ========================================================================= */
+    function renderRosterTab() {
+      const avail = getAvailableHeroes();
+      if (!avail.some(h => h.id === state.ui.selectedHeroId)) {
+        state.ui.selectedHeroId = avail[0].id;
+      }
+
+      // Generation Filter Chips
+      const gens = ['All', ...getAvailableGenerations()];
+      const genChipsEl = document.getElementById('roster-gen-chips');
+      genChipsEl.innerHTML = gens.map(g => {
+        const active = state.ui.rosterGen === g;
+        return `<button type="button" data-rgen="${g}" class="px-2.5 py-1 text-[11px] font-bold uppercase shrink-0 ${active ? 't-btn-primary' : 't-btn'}">${g}</button>`;
+      }).join('');
+      genChipsEl.querySelectorAll('[data-rgen]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.ui.rosterGen = btn.dataset.rgen;
+          saveState();
+          renderRosterTab();
+        });
+      });
+
+      // Troop Filter Chips
+      const troops = ['All', 'Marksman', 'Lancer', 'Infantry'];
+      const troopChipsEl = document.getElementById('roster-troop-chips');
+      troopChipsEl.innerHTML = troops.map(t => {
+        const active = state.ui.rosterTroop === t;
+        return `<button type="button" data-rtroop="${t}" class="px-2 py-1 text-[11px] font-bold uppercase ${active ? 't-btn-primary' : 't-btn'}">${t}</button>`;
+      }).join('');
+      troopChipsEl.querySelectorAll('[data-rtroop]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.ui.rosterTroop = btn.dataset.rtroop;
+          saveState();
+          renderRosterTab();
+        });
+      });
+
+      renderRosterListOnly();
+      renderHeroStudio();
+    }
+
+    function renderRosterListOnly() {
+      const avail = getAvailableHeroes();
+      const q = (state.ui.rosterSearch || '').trim().toLowerCase();
+      let list = avail.filter(h => {
+        if (state.ui.rosterGen !== 'All' && h.gen !== state.ui.rosterGen) return false;
+        if (state.ui.rosterTroop !== 'All' && h.type !== state.ui.rosterTroop) return false;
+        if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const sortMode = state.ui.rosterSort || 'gen_asc';
+      list.sort((a, b) => {
+        if (sortMode === 'gen_asc') {
+          return (a.genOrder - b.genOrder) || (TROOP_ORDER[a.type] - TROOP_ORDER[b.type]) || a.name.localeCompare(b.name);
+        }
+        if (sortMode === 'gen_desc') {
+          return (b.genOrder - a.genOrder) || (TROOP_ORDER[a.type] - TROOP_ORDER[b.type]) || a.name.localeCompare(b.name);
+        }
+        if (sortMode === 'name_asc') return a.name.localeCompare(b.name);
+        if (sortMode === 'progress_desc') {
+          return (computeHeroMetrics(b).progressPct - computeHeroMetrics(a).progressPct) || (a.genOrder - b.genOrder);
+        }
+        return 0;
+      });
+
+      document.getElementById('roster-count-badge').textContent = `${list.length} / ${avail.length}`;
+      const listEl = document.getElementById('roster-list');
+
+      if (list.length === 0) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs font-semibold t-muted">No heroes match your current filters.</div>`;
+        return;
+      }
+
+      // Group by Generation when sorted by generation
+      const groupByGen = sortMode === 'gen_asc' || sortMode === 'gen_desc';
+      if (groupByGen) {
+        const groups = [];
+        const map = new Map();
+        for (const h of list) {
+          if (!map.has(h.gen)) {
+            const arr = [];
+            map.set(h.gen, arr);
+            groups.push([h.gen, arr]);
+          }
+          map.get(h.gen).push(h);
+        }
+
+        listEl.innerHTML = groups.map(([gen, heroes]) => `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between px-2 py-1 t-sub border-b-2 t-border-strong">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider t-text">${gen}</span>
+              <span class="text-[10px] font-bold t-muted">${heroes.length}</span>
+            </div>
+            <div class="space-y-1">
+              ${heroes.map(renderRosterRow).join('')}
+            </div>
+          </div>
+        `).join('');
+      } else {
+        listEl.innerHTML = `<div class="space-y-1">${list.map(renderRosterRow).join('')}</div>`;
+      }
+
+      listEl.querySelectorAll('[data-select-hero]').forEach(row => {
+        row.addEventListener('click', () => {
+          state.ui.selectedHeroId = row.dataset.selectHero;
+          saveState();
+          renderRosterListOnly();
+          renderHeroStudio();
+        });
+      });
+    }
+
+    function renderRosterRow(hero) {
+      const m = computeHeroMetrics(hero);
+      const active = state.ui.selectedHeroId === hero.id;
+      const starLabel = m.p.shardCur ? m.p.shardCur : 'Locked';
+      return `
+        <button type="button" data-select-hero="${hero.id}"
+          class="w-full text-left p-2 flex items-center gap-3 border t-border t-row cursor-pointer ${active ? 't-row-active' : 't-panel'}">
+          ${renderHeroEmblem(hero, 40)}
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-bold t-text truncate">${hero.name}</span>
+              <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 ${rarityBadgeClass(hero.rarity)}">${hero.gen}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] t-muted mt-0.5">
+              <span>${hero.type} • Lv.${m.p.lvlCur} • ${starLabel}</span>
+              <span class="font-bold t-text">${m.progressPct}%</span>
+            </div>
+            <div class="w-full h-1.5 mt-1" style="background:var(--bar-track)">
+              <div class="h-full" style="width:${m.progressPct}%;background:var(--accent)"></div>
+            </div>
+          </div>
+        </button>
+      `;
+    }
+
+    function renderHeroStudio() {
+      const hero = HERO_MAP[state.ui.selectedHeroId] || getAvailableHeroes()[0];
+      if (!hero) return;
+      const m = computeHeroMetrics(hero);
+      const p = m.p;
+      const starInfo = renderStarDisplay(p.shardCur);
+
+      const isMaxLvl = p.lvlCur >= 80;
+      const isMaxStars = p.shardCur === '5T0';
+      const isMaxSkills = m.toMax.expl === 0 && m.toMax.expd === 0;
+      const isMaxWidget = hero.hasWidget && p.widgetCur >= 10;
+
+      const curStars = p.shardCur ? SHARD_STEPS[SHARD_INDEX[p.shardCur]][1] : '';
+      const curTier = p.shardCur ? SHARD_STEPS[SHARD_INDEX[p.shardCur]][2] : 'T0';
+
+      const studioEl = document.getElementById('hero-studio');
+      studioEl.innerHTML = `
+        <div class="t-panel p-4 sm:p-5 space-y-5">
+          <!-- Hero Identity Header -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-2 t-border-strong">
+            <div class="flex items-center gap-4">
+              ${renderHeroEmblem(hero, 72)}
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="text-xl sm:text-2xl font-extrabold t-text">${hero.name}</h2>
+                  <span class="px-2 py-0.5 text-[11px] font-extrabold uppercase ${rarityBadgeClass(hero.rarity)}">${hero.gen}</span>
+                  <span class="px-2 py-0.5 text-[11px] font-bold uppercase t-sub t-text">${hero.type}</span>
+                </div>
+                <div class="text-xs font-semibold t-muted mt-1.5">
+                  <span class="font-bold t-text">${starInfo.stars}</span> &nbsp;•&nbsp; ${starInfo.tier} &nbsp;•&nbsp; Lv.${p.lvlCur}/80${hero.hasWidget ? ` &nbsp;•&nbsp; Widget Lv.${p.widgetCur}/10` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="studio-max-all" class="px-3 py-2 text-xs font-extrabold uppercase t-btn-primary">Max Hero</button>
+              <button type="button" id="studio-reset-hero" class="px-3 py-2 text-xs font-bold uppercase t-btn-danger">Reset</button>
+            </div>
+          </div>
+
+          <!-- Overall Max Progress Bar -->
+          <div class="t-sub p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="uppercase tracking-wider t-muted">Max Progress</span>
+              <span class="t-text font-extrabold">${m.progressPct}%</span>
+            </div>
+            <div class="w-full h-2.5" style="background:var(--bar-track)">
+              <div class="h-full" style="width:${m.progressPct}%;background:var(--accent)"></div>
+            </div>
+          </div>
+
+          <!-- Level & Stars/Tier Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Hero Level -->
+            <div class="t-sub p-3.5 space-y-3">
+              <div class="flex items-center justify-between border-b t-border pb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider t-text">Hero Level</span>
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold t-muted cursor-pointer">
+                  <input type="checkbox" id="st-max-lvl" ${isMaxLvl ? 'checked' : ''} class="accent-current" />
+                  Max Lvl
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-bold t-muted mb-1">Current (1–80)</label>
+                  <input id="st-lvl-cur" type="number" min="1" max="80" value="${p.lvlCur}" class="w-full px-2.5 py-1.5 text-sm font-bold t-input" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold t-muted mb-1">Target</label>
+                  <select id="st-lvl-tgt" class="w-full px-2.5 py-1.5 text-sm font-bold t-select" ${isMaxLvl ? 'disabled' : ''}>
+                    ${isMaxLvl
+                      ? '<option value="80" selected>80 (Max)</option>'
+                      : `<option value="">— None —</option>${Array.from({ length: 80 }, (_, i) => i + 1)
+                          .filter(lv => lv > p.lvlCur)
+                          .map(lv => `<option value="${lv}" ${p.lvlTgt === lv ? 'selected' : ''}>Lv. ${lv}</option>`).join('')}`}
+                  </select>
+                </div>
+              </div>
+              <div class="text-[11px] t-muted">
+                XP Needed: <strong class="t-text">${fmtNum(m.planned.xp)}</strong> • To Max: <strong class="t-text">${fmtCompact(m.toMax.xp)}</strong>
+              </div>
+            </div>
+
+            <!-- Stars & Tier (0T0–5T0) -->
+            <div class="t-sub p-3.5 space-y-3">
+              <div class="flex items-center justify-between border-b t-border pb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider t-text">Stars & Tier</span>
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold t-muted cursor-pointer">
+                  <input type="checkbox" id="st-max-stars" ${isMaxStars ? 'checked' : ''} class="accent-current" />
+                  Max Stars
+                </label>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-bold t-muted mb-1">Stars</label>
+                  <select id="st-stars-cur" class="w-full px-2 py-1.5 text-xs font-bold t-select">
+                    <option value="" ${curStars === '' ? 'selected' : ''}>Locked</option>
+                    ${[0, 1, 2, 3, 4, 5].map(s => `<option value="${s}" ${curStars === s ? 'selected' : ''}>${s} ★</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold t-muted mb-1">Tier</label>
+                  <select id="st-tier-cur" class="w-full px-2 py-1.5 text-xs font-bold t-select" ${curStars === '' || curStars === 5 ? 'disabled' : ''}>
+                    ${curStars === 5
+                      ? '<option value="T0" selected>T0</option>'
+                      : ['T0', 'T1', 'T2', 'T3', 'T4', 'T5'].map(t => `<option value="${t}" ${curTier === t ? 'selected' : ''}>${t}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold t-muted mb-1">Target</label>
+                  <select id="st-shard-tgt" class="w-full px-2 py-1.5 text-xs font-bold t-select" ${isMaxStars ? 'disabled' : ''}>
+                    ${isMaxStars
+                      ? '<option value="5T0" selected>5T0 (Max)</option>'
+                      : `<option value="">—</option>${SHARD_STEPS
+                          .filter(([code]) => !p.shardCur || SHARD_INDEX[code] > SHARD_INDEX[p.shardCur])
+                          .map(([code]) => `<option value="${code}" ${p.shardTgt === code ? 'selected' : ''}>${code}</option>`).join('')}`}
+                  </select>
+                </div>
+              </div>
+              <div class="text-[11px] t-muted">
+                Shards Needed: <strong class="t-text">${fmtNum(m.planned.shards)}</strong> • To Max: <strong class="t-text">${fmtNum(m.toMax.shards)}</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exploration & Expedition Skills -->
+          <div class="t-sub p-3.5 space-y-3">
+            <div class="flex items-center justify-between border-b t-border pb-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider t-text">Skills (${hero.skillSlots} Expl / ${hero.skillSlots} Expd)</span>
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold t-muted cursor-pointer">
+                <input type="checkbox" id="st-max-skills" ${isMaxSkills ? 'checked' : ''} class="accent-current" />
+                Max All Skills
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Exploration -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold t-muted">
+                  <span class="uppercase">Exploration</span>
+                  <span>Manuals: <strong class="t-text">${fmtNum(m.planned.expl)}</strong> / Max: <strong class="t-text">${fmtNum(m.toMax.expl)}</strong></span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  ${[0, 1, 2].map(i => {
+                    if (i >= hero.skillSlots) {
+                      return `<div class="px-2 py-1.5 text-center text-xs font-bold t-panel t-muted opacity-60">N/A</div>`;
+                    }
+                    return `
+                      <select data-st-expl="${i}" class="px-2 py-1.5 text-xs font-bold t-select">
+                        ${[1, 2, 3, 4, 5].map(v => `<option value="${v}" ${p.explCur[i] === v ? 'selected' : ''}>S${i + 1}: ${v}</option>`).join('')}
+                      </select>
+                    `;
+                  }).join('')}
+                  <select id="st-expl-tgt" class="px-2 py-1.5 text-xs font-bold t-select" ${m.toMax.expl === 0 ? 'disabled' : ''}>
+                    ${m.toMax.expl === 0
+                      ? '<option value="5" selected>Tgt: 5</option>'
+                      : `<option value="">Tgt</option>${[2, 3, 4, 5].map(v => `<option value="${v}" ${p.explTgt === v ? 'selected' : ''}>→ ${v}</option>`).join('')}`}
+                  </select>
+                </div>
+              </div>
+
+              <!-- Expedition -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold t-muted">
+                  <span class="uppercase">Expedition</span>
+                  <span>Manuals: <strong class="t-text">${fmtNum(m.planned.expd)}</strong> / Max: <strong class="t-text">${fmtNum(m.toMax.expd)}</strong></span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  ${[0, 1, 2].map(i => {
+                    if (i >= hero.skillSlots) {
+                      return `<div class="px-2 py-1.5 text-center text-xs font-bold t-panel t-muted opacity-60">N/A</div>`;
+                    }
+                    return `
+                      <select data-st-expd="${i}" class="px-2 py-1.5 text-xs font-bold t-select">
+                        ${[1, 2, 3, 4, 5].map(v => `<option value="${v}" ${p.expdCur[i] === v ? 'selected' : ''}>S${i + 1}: ${v}</option>`).join('')}
+                      </select>
+                    `;
+                  }).join('')}
+                  <select id="st-expd-tgt" class="px-2 py-1.5 text-xs font-bold t-select" ${m.toMax.expd === 0 ? 'disabled' : ''}>
+                    ${m.toMax.expd === 0
+                      ? '<option value="5" selected>Tgt: 5</option>'
+                      : `<option value="">Tgt</option>${[2, 3, 4, 5].map(v => `<option value="${v}" ${p.expdTgt === v ? 'selected' : ''}>→ ${v}</option>`).join('')}`}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exclusive Gear Widget -->
+          <div class="t-sub p-3.5 space-y-3">
+            <div class="flex items-center justify-between border-b t-border pb-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider t-text">Exclusive Gear (Widget)</span>
+              ${hero.hasWidget ? `
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold t-muted cursor-pointer">
+                  <input type="checkbox" id="st-max-widget" ${isMaxWidget ? 'checked' : ''} class="accent-current" />
+                  Max Widget
+                </label>
+              ` : '<span class="text-[11px] font-bold uppercase t-muted">Mythic Only</span>'}
+            </div>
+            ${hero.hasWidget ? `
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold t-muted mb-1">Current (0–10)</label>
+                  <select id="st-widget-cur" class="w-full px-2.5 py-1.5 text-sm font-bold t-select">
+                    ${Array.from({ length: 11 }, (_, i) => `<option value="${i}" ${p.widgetCur === i ? 'selected' : ''}>Lv. ${i}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold t-muted mb-1">Target</label>
+                  <select id="st-widget-tgt" class="w-full px-2.5 py-1.5 text-sm font-bold t-select" ${isMaxWidget ? 'disabled' : ''}>
+                    ${isMaxWidget
+                      ? '<option value="10" selected>Lv. 10 (Max)</option>'
+                      : `<option value="">— None —</option>${Array.from({ length: 11 }, (_, i) => i)
+                          .filter(lv => lv > p.widgetCur)
+                          .map(lv => `<option value="${lv}" ${p.widgetTgt === lv ? 'selected' : ''}>Lv. ${lv}</option>`).join('')}`}
+                  </select>
+                </div>
+              </div>
+              <div class="text-[11px] t-muted">
+                Widgets Needed: <strong class="t-text">${fmtNum(m.planned.widgets)}</strong> • To Max: <strong class="t-text">${fmtNum(m.toMax.widgets)}</strong>
+              </div>
+            ` : `
+              <div class="text-xs t-muted">Rare and Epic heroes do not have Exclusive Gear widgets.</div>
+            `}
+          </div>
+        </div>
+      `;
+
+      // Bind Studio Events
+      document.getElementById('studio-max-all').addEventListener('click', () => {
+        updateHeroProgress(hero.id, cur => ({
+          ...cur,
+          lvlCur: 80,
+          lvlTgt: null,
+          shardCur: '5T0',
+          shardTgt: null,
+          explCur: Array(hero.skillSlots).fill(5),
+          explTgt: null,
+          expdCur: Array(hero.skillSlots).fill(5),
+          expdTgt: null,
+          widgetCur: hero.hasWidget ? 10 : null,
+          widgetTgt: null
+        }));
+      });
+
+      document.getElementById('studio-reset-hero').addEventListener('click', () => {
+        delete state.heroes[hero.id];
+        saveState();
+        renderActiveTab();
+      });
+
+      document.getElementById('st-max-lvl').addEventListener('change', e => {
+        updateHeroProgress(hero.id, cur => ({ ...cur, lvlCur: e.target.checked ? 80 : 1, lvlTgt: null }));
+      });
+      document.getElementById('st-lvl-cur').addEventListener('change', e => {
+        const val = Math.max(1, Math.min(80, Number(e.target.value) || 1));
+        updateHeroProgress(hero.id, cur => ({ ...cur, lvlCur: val, lvlTgt: cur.lvlTgt && cur.lvlTgt <= val ? null : cur.lvlTgt }));
+      });
+      document.getElementById('st-lvl-tgt').addEventListener('change', e => {
+        const val = e.target.value ? Number(e.target.value) : null;
+        updateHeroProgress(hero.id, cur => ({ ...cur, lvlTgt: val }));
+      });
+
+      document.getElementById('st-max-stars').addEventListener('change', e => {
+        updateHeroProgress(hero.id, cur => ({ ...cur, shardCur: e.target.checked ? '5T0' : null, shardTgt: null }));
+      });
+      document.getElementById('st-stars-cur').addEventListener('change', e => {
+        const val = e.target.value;
+        updateHeroProgress(hero.id, cur => {
+          if (val === '') return { ...cur, shardCur: null };
+          const s = Number(val);
+          const prevTier = cur.shardCur ? SHARD_STEPS[SHARD_INDEX[cur.shardCur]][2] : 'T0';
+          const code = s === 5 ? '5T0' : `${s}${prevTier}`;
+          const nextTgt = cur.shardTgt && SHARD_INDEX[cur.shardTgt] <= SHARD_INDEX[code] ? null : cur.shardTgt;
+          return { ...cur, shardCur: code, shardTgt: nextTgt };
+        });
+      });
+      document.getElementById('st-tier-cur').addEventListener('change', e => {
+        const tier = e.target.value;
+        updateHeroProgress(hero.id, cur => {
+          if (!cur.shardCur) return cur;
+          const s = SHARD_STEPS[SHARD_INDEX[cur.shardCur]][1];
+          const code = s === 5 ? '5T0' : `${s}${tier}`;
+          const nextTgt = cur.shardTgt && SHARD_INDEX[cur.shardTgt] <= SHARD_INDEX[code] ? null : cur.shardTgt;
+          return { ...cur, shardCur: code, shardTgt: nextTgt };
+        });
+      });
+      document.getElementById('st-shard-tgt').addEventListener('change', e => {
+        const val = e.target.value || null;
+        updateHeroProgress(hero.id, cur => ({ ...cur, shardTgt: val }));
+      });
+
+      document.getElementById('st-max-skills').addEventListener('change', e => {
+        const v = e.target.checked ? 5 : 1;
+        updateHeroProgress(hero.id, cur => ({
+          ...cur,
+          explCur: Array(hero.skillSlots).fill(v),
+          expdCur: Array(hero.skillSlots).fill(v),
+          explTgt: null,
+          expdTgt: null
+        }));
+      });
+      studioEl.querySelectorAll('[data-st-expl]').forEach(sel => {
+        sel.addEventListener('change', e => {
+          const idx = Number(sel.dataset.stExpl);
+          const v = Number(e.target.value) || 1;
+          updateHeroProgress(hero.id, cur => {
+            const arr = [...cur.explCur];
+            arr[idx] = v;
+            return { ...cur, explCur: arr };
+          });
+        });
+      });
+      studioEl.querySelectorAll('[data-st-expd]').forEach(sel => {
+        sel.addEventListener('change', e => {
+          const idx = Number(sel.dataset.stExpd);
+          const v = Number(e.target.value) || 1;
+          updateHeroProgress(hero.id, cur => {
+            const arr = [...cur.expdCur];
+            arr[idx] = v;
+            return { ...cur, expdCur: arr };
+          });
+        });
+      });
+      document.getElementById('st-expl-tgt').addEventListener('change', e => {
+        const val = e.target.value ? Number(e.target.value) : null;
+        updateHeroProgress(hero.id, cur => ({ ...cur, explTgt: val }));
+      });
+      document.getElementById('st-expd-tgt').addEventListener('change', e => {
+        const val = e.target.value ? Number(e.target.value) : null;
+        updateHeroProgress(hero.id, cur => ({ ...cur, expdTgt: val }));
+      });
+
+      if (hero.hasWidget) {
+        document.getElementById('st-max-widget').addEventListener('change', e => {
+          updateHeroProgress(hero.id, cur => ({ ...cur, widgetCur: e.target.checked ? 10 : 0, widgetTgt: null }));
+        });
+        document.getElementById('st-widget-cur').addEventListener('change', e => {
+          const v = Number(e.target.value) || 0;
+          updateHeroProgress(hero.id, cur => ({ ...cur, widgetCur: v, widgetTgt: cur.widgetTgt !== null && cur.widgetTgt <= v ? null : cur.widgetTgt }));
+        });
+        document.getElementById('st-widget-tgt').addEventListener('change', e => {
+          const val = e.target.value !== '' ? Number(e.target.value) : null;
+          updateHeroProgress(hero.id, cur => ({ ...cur, widgetTgt: val }));
+        });
+      }
+    }
+
+    /* =========================================================================
+       7. TAB 2: HERO UPGRADES PLANNER
+       ========================================================================= */
+    function renderUpgradesTab() {
+      const avail = getAvailableHeroes();
+      const mode = state.ui.upgMode === 'max' ? 'max' : 'planned';
+
+      document.getElementById('upg-mode-planned').className = `px-3 py-1.5 text-xs font-bold uppercase ${mode === 'planned' ? 't-btn-primary' : 't-btn'}`;
+      document.getElementById('upg-mode-max').className = `px-3 py-1.5 text-xs font-bold uppercase ${mode === 'max' ? 't-btn-primary' : 't-btn'}`;
+
+      // Populate Gen Filter
+      const gens = ['All', ...getAvailableGenerations()];
+      const genSel = document.getElementById('upg-gen-filter');
+      genSel.innerHTML = gens.map(g => `<option value="${g}" ${state.ui.upgGen === g ? 'selected' : ''}>${g === 'All' ? 'All Generations' : g}</option>`).join('');
+
+      // Global Totals Across All Visible Season Heroes
+      const totals = { shards: 0, xp: 0, expl: 0, expd: 0, widgets: 0 };
+      const metricsMap = new Map();
+      for (const h of avail) {
+        const m = computeHeroMetrics(h);
+        metricsMap.set(h.id, m);
+        const src = mode === 'planned' ? m.planned : m.toMax;
+        totals.shards += src.shards;
+        totals.xp += src.xp;
+        totals.expl += src.expl;
+        totals.expd += src.expd;
+        totals.widgets += src.widgets;
+      }
+
+      document.getElementById('upgrades-kpi-cards').innerHTML = [
+        { label: 'Shards Needed', val: fmtNum(totals.shards) },
+        { label: 'Hero XP Needed', val: fmtCompact(totals.xp) },
+        { label: 'Expl. Manuals', val: fmtNum(totals.expl) },
+        { label: 'Expd. Manuals', val: fmtNum(totals.expd) },
+        { label: 'Widgets Needed', val: fmtNum(totals.widgets) }
+      ].map(k => `
+        <div class="t-sub p-3.5 border-l-4" style="border-left-color:var(--accent)">
+          <div class="text-[11px] font-bold uppercase tracking-wider t-muted">${k.label}</div>
+          <div class="text-xl font-extrabold t-text mt-1">${k.val}</div>
+        </div>
+      `).join('');
+
+      // Filter list
+      const q = (state.ui.upgSearch || '').trim().toLowerCase();
+      const filtered = avail.filter(h => {
+        if (state.ui.upgGen !== 'All' && h.gen !== state.ui.upgGen) return false;
+        if (state.ui.upgTroop !== 'All' && h.type !== state.ui.upgTroop) return false;
+        if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q)) return false;
+        if (state.ui.upgOnlyPlanned && !metricsMap.get(h.id).hasPlanned) return false;
+        return true;
+      }).sort((a, b) => (a.genOrder - b.genOrder) || (TROOP_ORDER[a.type] - TROOP_ORDER[b.type]) || a.name.localeCompare(b.name));
+
+      document.getElementById('upg-count-label').textContent = `${filtered.length} Heroes`;
+      const listEl = document.getElementById('upgrades-list');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="t-panel p-8 text-center text-xs font-semibold t-muted">No heroes match your current filter.</div>`;
+        return;
+      }
+
+      // Group by Generation
+      const groups = [];
+      const gMap = new Map();
+      for (const h of filtered) {
+        if (!gMap.has(h.gen)) {
+          const arr = [];
+          gMap.set(h.gen, arr);
+          groups.push([h.gen, arr]);
+        }
+        gMap.get(h.gen).push(h);
+      }
+
+      listEl.innerHTML = groups.map(([gen, heroes]) => `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-3 py-1.5 t-sub border-b-2 t-border-strong">
+            <span class="text-xs font-extrabold uppercase tracking-wider t-text">${gen}</span>
+            <span class="text-[11px] font-bold t-muted">${heroes.length} Heroes</span>
+          </div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            ${heroes.map(h => renderUpgradeCard(h, metricsMap.get(h.id))).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      // Bind Upgrade Card Events
+      listEl.querySelectorAll('[data-upg-field]').forEach(el => {
+        el.addEventListener('change', e => {
+          const heroId = el.dataset.heroId;
+          const field = el.dataset.upgField;
+          const raw = e.target.value;
+          updateHeroProgress(heroId, cur => {
+            if (field === 'shardTgt') return { ...cur, shardTgt: raw || null };
+            if (field === 'lvlTgt') return { ...cur, lvlTgt: raw ? Number(raw) : null };
+            if (field === 'explTgt') return { ...cur, explTgt: raw ? Number(raw) : null };
+            if (field === 'expdTgt') return { ...cur, expdTgt: raw ? Number(raw) : null };
+            if (field === 'widgetTgt') return { ...cur, widgetTgt: raw !== '' ? Number(raw) : null };
+            return cur;
+          });
+        });
+      });
+
+      listEl.querySelectorAll('[data-upg-max-btn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const heroId = btn.dataset.upgMaxBtn;
+          const hero = HERO_MAP[heroId];
+          updateHeroProgress(heroId, cur => ({
+            ...cur,
+            shardTgt: cur.shardCur === '5T0' ? null : '5T0',
+            lvlTgt: cur.lvlCur >= 80 ? null : 80,
+            explTgt: cur.explCur.every(v => v >= 5) ? null : 5,
+            expdTgt: cur.expdCur.every(v => v >= 5) ? null : 5,
+            widgetTgt: hero.hasWidget && (cur.widgetCur || 0) < 10 ? 10 : null
+          }));
+        });
+      });
+    }
+
+    function renderUpgradeCard(hero, m) {
+      const p = m.p;
+      const isMaxShards = m.toMax.shards === 0;
+      const isMaxXp = m.toMax.xp === 0;
+      const isMaxExpl = m.toMax.expl === 0;
+      const isMaxExpd = m.toMax.expd === 0;
+      const isMaxWidget = hero.hasWidget && m.toMax.widgets === 0;
+
+      return `
+        <div class="t-panel p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3 pb-2.5 border-b t-border">
+            <div class="flex items-center gap-3 min-w-0">
+              ${renderHeroEmblem(hero, 40)}
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-extrabold t-text truncate">${hero.name}</span>
+                  <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 ${rarityBadgeClass(hero.rarity)}">${hero.gen}</span>
+                </div>
+                <div class="text-[11px] t-muted">${hero.type} • Progress: <strong class="t-text">${m.progressPct}%</strong></div>
+              </div>
+            </div>
+            <button type="button" data-upg-max-btn="${hero.id}" class="px-2.5 py-1 text-[11px] font-bold uppercase t-btn shrink-0">Target Max</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <!-- Shards -->
+            <div class="t-sub p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between font-bold">
+                <span class="uppercase text-[10px] t-muted">Shards (${p.shardCur || 'Locked'})</span>
+                <span class="t-text">${fmtNum(m.planned.shards)} <span class="t-muted font-normal">/ ${fmtNum(m.toMax.shards)}</span></span>
+              </div>
+              <select data-hero-id="${hero.id}" data-upg-field="shardTgt" class="w-full px-2 py-1 text-xs font-bold t-select" ${isMaxShards ? 'disabled' : ''}>
+                ${isMaxShards
+                  ? '<option value="5T0" selected>5T0 (Max)</option>'
+                  : `<option value="">Target Shards...</option>${SHARD_STEPS
+                      .filter(([code]) => !p.shardCur || SHARD_INDEX[code] > SHARD_INDEX[p.shardCur])
+                      .map(([code]) => `<option value="${code}" ${p.shardTgt === code ? 'selected' : ''}>${code}</option>`).join('')}`}
+              </select>
+            </div>
+
+            <!-- Hero XP -->
+            <div class="t-sub p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between font-bold">
+                <span class="uppercase text-[10px] t-muted">Hero XP (Lv.${p.lvlCur})</span>
+                <span class="t-text">${fmtCompact(m.planned.xp)} <span class="t-muted font-normal">/ ${fmtCompact(m.toMax.xp)}</span></span>
+              </div>
+              <select data-hero-id="${hero.id}" data-upg-field="lvlTgt" class="w-full px-2 py-1 text-xs font-bold t-select" ${isMaxXp ? 'disabled' : ''}>
+                ${isMaxXp
+                  ? '<option value="80" selected>80 (Max)</option>'
+                  : `<option value="">Target Level...</option>${Array.from({ length: 80 }, (_, i) => i + 1)
+                      .filter(lv => lv > p.lvlCur)
+                      .map(lv => `<option value="${lv}" ${p.lvlTgt === lv ? 'selected' : ''}>Lv. ${lv}</option>`).join('')}`}
+              </select>
+            </div>
+
+            <!-- Exploration Skills -->
+            <div class="t-sub p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between font-bold">
+                <span class="uppercase text-[10px] t-muted">Expl (${p.explCur.join('/')})</span>
+                <span class="t-text">${fmtNum(m.planned.expl)} <span class="t-muted font-normal">/ ${fmtNum(m.toMax.expl)}</span></span>
+              </div>
+              <select data-hero-id="${hero.id}" data-upg-field="explTgt" class="w-full px-2 py-1 text-xs font-bold t-select" ${isMaxExpl ? 'disabled' : ''}>
+                ${isMaxExpl
+                  ? '<option value="5" selected>5 (Max)</option>'
+                  : `<option value="">Target Skill...</option>${[2, 3, 4, 5].map(v => `<option value="${v}" ${p.explTgt === v ? 'selected' : ''}>All Lv. ${v}</option>`).join('')}`}
+              </select>
+            </div>
+
+            <!-- Expedition Skills -->
+            <div class="t-sub p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between font-bold">
+                <span class="uppercase text-[10px] t-muted">Expd (${p.expdCur.join('/')})</span>
+                <span class="t-text">${fmtNum(m.planned.expd)} <span class="t-muted font-normal">/ ${fmtNum(m.toMax.expd)}</span></span>
+              </div>
+              <select data-hero-id="${hero.id}" data-upg-field="expdTgt" class="w-full px-2 py-1 text-xs font-bold t-select" ${isMaxExpd ? 'disabled' : ''}>
+                ${isMaxExpd
+                  ? '<option value="5" selected>5 (Max)</option>'
+                  : `<option value="">Target Skill...</option>${[2, 3, 4, 5].map(v => `<option value="${v}" ${p.expdTgt === v ? 'selected' : ''}>All Lv. ${v}</option>`).join('')}`}
+              </select>
+            </div>
+
+            <!-- Widgets (Mythic Only) -->
+            ${hero.hasWidget ? `
+              <div class="t-sub p-2.5 space-y-1.5 sm:col-span-2">
+                <div class="flex items-center justify-between font-bold">
+                  <span class="uppercase text-[10px] t-muted">Widget (Lv.${p.widgetCur})</span>
+                  <span class="t-text">${fmtNum(m.planned.widgets)} <span class="t-muted font-normal">/ ${fmtNum(m.toMax.widgets)}</span></span>
+                </div>
+                <select data-hero-id="${hero.id}" data-upg-field="widgetTgt" class="w-full px-2 py-1 text-xs font-bold t-select" ${isMaxWidget ? 'disabled' : ''}>
+                  ${isMaxWidget
+                    ? '<option value="10" selected>10 (Max)</option>'
+                    : `<option value="">Target Widget...</option>${Array.from({ length: 11 }, (_, i) => i)
+                        .filter(lv => lv > p.widgetCur)
+                        .map(lv => `<option value="${lv}" ${p.widgetTgt === lv ? 'selected' : ''}>Lv. ${lv}</option>`).join('')}`}
+                </select>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. TAB 3: MULTI-SET HERO GEAR CALCULATOR
+       ========================================================================= */
+    function renderGearTab() {
+      if (!state.gearSets.some(s => s.id === state.activeGearSetId)) {
+        state.activeGearSetId = state.gearSets[0].id;
+      }
+      const activeSet = state.gearSets.find(s => s.id === state.activeGearSetId);
+
+      // Populate Set Selector
+      const setSel = document.getElementById('gear-set-select');
+      setSel.innerHTML = state.gearSets.map(s => `<option value="${s.id}" ${s.id === activeSet.id ? 'selected' : ''}>${s.name}</option>`).join('');
+
+      // Scope Buttons
+      const isAll = state.gearScope === 'all';
+      document.getElementById('gear-scope-active').className = `px-3 py-1.5 text-xs font-bold uppercase ${!isAll ? 't-btn-primary' : 't-btn'}`;
+      document.getElementById('gear-scope-all').className = `px-3 py-1.5 text-xs font-bold uppercase ${isAll ? 't-btn-primary' : 't-btn'}`;
+
+      // Aggregate KPIs
+      const setsToSum = isAll ? state.gearSets : [activeSet];
+      const tot = { xp: 0, stones: 0, mithril: 0, mythicGear: 0 };
+      for (const gs of setsToSum) {
+        for (const troop of GEAR_TROOPS) {
+          for (const slot of GEAR_SLOTS) {
+            const c = computeGearPieceCost(gs.pieces[troop][slot.id]);
+            tot.xp += c.xp;
+            tot.stones += c.stones;
+            tot.mithril += c.mithril;
+            tot.mythicGear += c.mythicGear;
+          }
+        }
+      }
+
+      document.getElementById('gear-kpi-cards').innerHTML = [
+        { label: 'Enhancement XP', val: fmtNum(tot.xp) },
+        { label: 'Essence Stones', val: fmtNum(tot.stones) },
+        { label: 'Mithril', val: fmtNum(tot.mithril) },
+        { label: 'Mythic Gear Pieces', val: fmtNum(tot.mythicGear) }
+      ].map(k => `
+        <div class="t-sub p-3.5 border-l-4" style="border-left-color:var(--accent)">
+          <div class="text-[11px] font-bold uppercase tracking-wider t-muted">${k.label}</div>
+          <div class="text-xl font-extrabold t-text mt-1">${k.val}</div>
+        </div>
+      `).join('');
+
+      // Render 3 Troop Sections
+      const container = document.getElementById('gear-troop-sections');
+      container.innerHTML = GEAR_TROOPS.map(troop => {
+        const tTot = { xp: 0, stones: 0, mithril: 0, mythicGear: 0 };
+        const pieceCards = GEAR_SLOTS.map(slot => {
+          const piece = activeSet.pieces[troop][slot.id];
+          const c = computeGearPieceCost(piece);
+          tTot.xp += c.xp;
+          tTot.stones += c.stones;
+          tTot.mithril += c.mithril;
+          tTot.mythicGear += c.mythicGear;
+
+          return `
+            <div class="t-sub p-3.5 space-y-3">
+              <div class="flex items-center justify-between border-b t-border pb-2">
+                <div>
+                  <div class="text-xs font-extrabold uppercase t-text">${slot.name}</div>
+                  <div class="text-[10px] font-semibold uppercase t-muted">${slot.stat}</div>
+                </div>
+                <button type="button" data-gear-max="${troop}:${slot.id}" class="px-2 py-1 text-[10px] font-bold uppercase t-btn">Max</button>
+              </div>
+
+              <!-- Enhancement Lv 0..200 -->
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider t-muted">Enhancement (0–100 Mythic / 101–200 Red)</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-bold t-muted mb-0.5">Current: <strong class="t-text">${fmtGearLevel(piece.curLvl)}</strong></label>
+                    <input type="number" min="0" max="200" value="${piece.curLvl}" data-gear-field="curLvl" data-gear-key="${troop}:${slot.id}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold t-muted mb-0.5">Target: <strong class="t-text">${fmtGearLevel(piece.tgtLvl)}</strong></label>
+                    <input type="number" min="0" max="200" value="${piece.tgtLvl}" data-gear-field="tgtLvl" data-gear-key="${troop}:${slot.id}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mastery Lv 0..20 -->
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider t-muted">Mastery Forging (Lv. 0–20)</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-bold t-muted mb-0.5">Current</label>
+                    <select data-gear-field="curMastery" data-gear-key="${troop}:${slot.id}" class="w-full px-2 py-1 text-xs font-bold t-select">
+                      ${Array.from({length: 21}, (_, i) => `<option value="${i}" ${piece.curMastery === i ? 'selected' : ''}>M${i}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold t-muted mb-0.5">Target</label>
+                    <select data-gear-field="tgtMastery" data-gear-key="${troop}:${slot.id}" class="w-full px-2 py-1 text-xs font-bold t-select">
+                      ${Array.from({length: 21}, (_, i) => `<option value="${i}" ${piece.tgtMastery === i ? 'selected' : ''}>M${i}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                ${c.masteryShort ? `<div class="text-[10px] font-bold text-amber-600">Requires Mastery Lv.${c.reqMastery} for ${fmtGearLevel(piece.tgtLvl)}</div>` : ''}
+              </div>
+
+              <!-- Piece Cost Summary -->
+              <div class="grid grid-cols-2 gap-1.5 pt-2 border-t t-border text-[11px]">
+                <div class="t-muted">XP: <strong class="t-text">${fmtNum(c.xp)}</strong></div>
+                <div class="t-muted">Stones: <strong class="t-text">${fmtNum(c.stones)}</strong></div>
+                <div class="t-muted">Mithril: <strong class="t-text">${fmtNum(c.mithril)}</strong></div>
+                <div class="t-muted">Mythic: <strong class="t-text">${fmtNum(c.mythicGear)}</strong></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="t-panel p-4 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b-2 t-border-strong">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 text-xs font-extrabold uppercase t-btn-primary">${troop}</span>
+                <span class="text-xs font-bold t-muted">
+                  XP: ${fmtCompact(tTot.xp)} • Stones: ${fmtNum(tTot.stones)} • Mithril: ${fmtNum(tTot.mithril)} • Mythic: ${fmtNum(tTot.mythicGear)}
+                </span>
+              </div>
+              <button type="button" data-gear-max-troop="${troop}" class="px-2.5 py-1 text-[11px] font-bold uppercase t-btn">Max ${troop} Targets</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+              ${pieceCards}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Bind Gear Input Events
+      container.querySelectorAll('[data-gear-field]').forEach(el => {
+        el.addEventListener('change', e => {
+          const [troop, slotId] = el.dataset.gearKey.split(':');
+          const field = el.dataset.gearField;
+          const maxVal = field.includes('Mastery') ? 20 : 200;
+          const val = Math.max(0, Math.min(maxVal, Number(e.target.value) || 0));
+          const p = activeSet.pieces[troop][slotId];
+          p[field] = val;
+          if (field === 'curLvl' && p.tgtLvl < val) p.tgtLvl = val;
+          if (field === 'curMastery' && p.tgtMastery < val) p.tgtMastery = val;
+          saveState();
+          renderGearTab();
+        });
+      });
+
+      container.querySelectorAll('[data-gear-max]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [troop, slotId] = btn.dataset.gearMax.split(':');
+          activeSet.pieces[troop][slotId].tgtLvl = 200;
+          activeSet.pieces[troop][slotId].tgtMastery = 20;
+          saveState();
+          renderGearTab();
+        });
+      });
+
+      container.querySelectorAll('[data-gear-max-troop]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const troop = btn.dataset.gearMaxTroop;
+          for (const sl of GEAR_SLOTS) {
+            activeSet.pieces[troop][sl.id].tgtLvl = 200;
+            activeSet.pieces[troop][sl.id].tgtMastery = 20;
+          }
+          saveState();
+          renderGearTab();
+        });
+      });
+    }
+
+    /* =========================================================================
+       9. MASTER RENDER & BOOTSTRAP
+       ========================================================================= */
+    function renderActiveTab() {
+      ['roster', 'upgrades', 'gear'].forEach(tab => {
+        const active = state.activeTab === tab;
+        document.getElementById(`view-${tab}`).classList.toggle('hidden', !active);
+        document.getElementById(`tab-${tab}`).className =
+          `px-4 py-2 text-xs font-extrabold uppercase tracking-wider ${active ? 't-btn-primary' : 't-btn'}`;
+      });
+
+      if (state.activeTab === 'roster') renderRosterTab();
+      else if (state.activeTab === 'upgrades') renderUpgradesTab();
+      else renderGearTab();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      initHeaderControls();
+      renderActiveTab();
+      loadGitHubPortraits();
+    });
+  </script>
+</body>
+</html>
