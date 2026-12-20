@@ -218,7 +218,7 @@
             <span class="inline-block w-2 h-2 shrink-0" style="background:var(--accent)"></span>
             <span id="save-status-text" class="truncate">Private Local Save Active • Game Data Locked</span>
           </div>
-          <span id="portrait-status-badge" class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold uppercase t-sub t-muted shrink-0 whitespace-nowrap">Portraits: Loading...</span>
+          <button id="portrait-status-badge" type="button" title="Click to refresh portraits from GitHub" class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold uppercase t-sub t-muted shrink-0 whitespace-nowrap cursor-pointer">Portraits: Loading...</button>
         </div>
       </div>
     </header>
@@ -1563,7 +1563,7 @@
        ========================================================================= */
     const GITHUB_OWNER = 'Kairos-Stoney';
     const GITHUB_REPO = 'WOS-Headshots';
-    const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v3';
+    const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v4';
     let portraitMap = {};
     let portraitCandidates = {};
     let petPortraitMap = {};
@@ -1665,27 +1665,48 @@
       const heroes = {};
       const pets = {};
       const imgExt = /\.(png|jpe?g|webp|gif)$/i;
+      const entries = [];
 
       for (const rawPath of paths) {
         const cleanPath = String(rawPath || '').replace(/^\/+/, '');
         if (!imgExt.test(cleanPath)) continue;
         const filename = cleanPath.split('/').pop();
         const norm = normalizeHeroKey(filename);
+        const stripped = norm
+          .replace(/^(pet|pets|wos)/, '')
+          .replace(/(pet|pets|avatar|icon|headshot|portrait|img|image)$/, '');
         const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
         const fullUrl = `${baseUrl}/${encodedPath}`;
+        entries.push({ cleanPath, norm, stripped, fullUrl, usedByHero: false });
+      }
 
-        const heroId = heroLookup[norm];
+      // Pass 1: Exact normalized matches for heroes and pets
+      for (const item of entries) {
+        const heroId = heroLookup[item.norm] || heroLookup[item.stripped];
         if (heroId && !heroes[heroId]) {
-          heroes[heroId] = fullUrl;
+          heroes[heroId] = item.fullUrl;
+          item.usedByHero = true;
         }
 
-        const petId = petLookup[norm]
-          || petLookup[norm.replace(/^pet/, '')]
-          || petLookup[norm.replace(/pet$/, '')];
+        const petId = petLookup[item.norm] || petLookup[item.stripped];
         if (petId && !pets[petId]) {
-          pets[petId] = fullUrl;
+          pets[petId] = item.fullUrl;
         }
       }
+
+      // Pass 2: Flexible substring match for any remaining unmatched pets
+      const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
+      for (const item of entries) {
+        if (item.usedByHero) continue;
+        for (const [key, petId] of petKeysSorted) {
+          if (pets[petId]) continue;
+          if (key.length >= 4 && (item.norm.includes(key) || item.stripped.includes(key))) {
+            pets[petId] = item.fullUrl;
+            break;
+          }
+        }
+      }
+
       return { heroes, pets };
     }
 
@@ -1695,56 +1716,65 @@
       setPortraitStatus(
         pCount > 0
           ? `Portraits: ${hCount}/${HEROES.length} • Pets: ${pCount}/${PETS.length}`
-          : `Portraits: ${hCount}/${HEROES.length}`
+          : `Portraits: ${hCount}/${HEROES.length} • Pets: 0/${PETS.length}`
       );
     }
 
-    async function loadGitHubPortraits() {
-      try {
-        const cached = window.sessionStorage.getItem(PORTRAIT_CACHE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed && typeof parsed === 'object' && parsed.heroes && Object.keys(parsed.heroes).length > 0) {
-            portraitMap = parsed.heroes || {};
-            petPortraitMap = parsed.pets || {};
-            updatePortraitStatusBadge();
-            renderActiveTab();
-            return;
+    async function loadGitHubPortraits(forceRefresh = false) {
+      if (!forceRefresh) {
+        try {
+          const cached = window.sessionStorage.getItem(PORTRAIT_CACHE_KEY);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (
+              parsed && typeof parsed === 'object' &&
+              parsed.heroes && Object.keys(parsed.heroes).length > 0 &&
+              parsed.pets && Object.keys(parsed.pets).length > 0
+            ) {
+              portraitMap = parsed.heroes || {};
+              petPortraitMap = parsed.pets || {};
+              updatePortraitStatusBadge();
+              renderActiveTab();
+              return;
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       let mapped = { heroes: {}, pets: {} };
       const branches = ['main', 'master'];
 
+      // 1. Check live GitHub Trees API first so newly uploaded portraits/pets appear immediately
       for (const branch of branches) {
         try {
-          const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
-          if (!res.ok) continue;
-          const data = await res.json();
-          if (data && Array.isArray(data.files) && data.files.length > 0) {
-            const paths = data.files.map(f => f.name);
-            mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
+          const treeRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${branch}?recursive=1`);
+          if (!treeRes.ok) continue;
+          const treeData = await treeRes.json();
+          if (treeData && Array.isArray(treeData.tree)) {
+            const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
+            mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
             if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
           }
         } catch (e) {}
       }
 
+      // 2. Fallback to jsDelivr CDN if GitHub API is rate-limited or unreachable
       if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
         for (const branch of branches) {
           try {
-            const treeRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${branch}?recursive=1`);
-            if (!treeRes.ok) continue;
-            const treeData = await treeRes.json();
-            if (treeData && Array.isArray(treeData.tree)) {
-              const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
-              mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
+            const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
+            if (!res.ok) continue;
+            const data = await res.json();
+            if (data && Array.isArray(data.files) && data.files.length > 0) {
+              const paths = data.files.map(f => f.name);
+              mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
               if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
             }
           } catch (e) {}
         }
       }
 
+      // 3. Final direct-URL fallback if both listing APIs are blocked
       if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
         const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
         for (const h of HEROES) {
@@ -1765,6 +1795,7 @@
           const cands = [
             `${base}/Pets/${encodeURIComponent(rawName)}.png`,
             `${base}/Pets/${encodeURIComponent(rawName)}.jpg`,
+            `${base}/Pet/${encodeURIComponent(rawName)}.png`,
             `${base}/${encodeURIComponent(rawName)}.png`,
             `${base}/${encodeURIComponent(lowerName)}.png`,
             `${base}/${encodeURIComponent(rawName)}.jpg`
@@ -1782,9 +1813,11 @@
       portraitMap = mapped.heroes;
       petPortraitMap = mapped.pets;
       updatePortraitStatusBadge();
-      try {
-        window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap }));
-      } catch (e) {}
+      if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
+        try {
+          window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap }));
+        } catch (e) {}
+      }
       renderActiveTab();
     }
 
@@ -1869,7 +1902,7 @@
     function createEmptyPets() {
       const out = {};
       for (const pet of PETS) {
-        out[pet.id] = { cur: 0, tgt: 0 };
+        out[pet.id] = { cur: 0, tgt: 0, curSkill: 0, tgtSkill: 0 };
       }
       return out;
     }
@@ -2055,16 +2088,12 @@
         base.warAcademy.steel = Math.max(0, Number(raw.warAcademy.steel) || 0);
       }
       if (raw.chests && typeof raw.chests === 'object') {
+        const validWc = ['charmGuides', 'charmDesigns', 'designPlans', 'stones', 'gearXp', 'mythicShards'];
+        const validPa = ['manuals', 'potions', 'serums'];
         base.chests.warChant = Math.max(0, Number(raw.chests.warChant) || 0);
-        const validChoices = ['charmGuides', 'charmDesigns', 'designPlans', 'stones', 'gearXp', 'mythicShards'];
-        if (validChoices.includes(raw.chests.warChantChoice)) {
-          base.chests.warChantChoice = raw.chests.warChantChoice;
-        }
+        base.chests.warChantChoice = validWc.includes(raw.chests.warChantChoice) ? raw.chests.warChantChoice : 'charmGuides';
         base.chests.petAdv = Math.max(0, Number(raw.chests.petAdv) || 0);
-        const validPetChoices = ['manuals', 'potions', 'serums'];
-        if (validPetChoices.includes(raw.chests.petAdvChoice)) {
-          base.chests.petAdvChoice = raw.chests.petAdvChoice;
-        }
+        base.chests.petAdvChoice = validPa.includes(raw.chests.petAdvChoice) ? raw.chests.petAdvChoice : 'manuals';
       }
       return base;
     }
@@ -2100,16 +2129,40 @@
       return base;
     }
 
+    function getPetLevelRange(skillLv, maxLv) {
+      const maxAdv = Math.floor(maxLv / 10);
+      const s = Math.min(maxAdv, Math.max(0, Number(skillLv) || 0));
+      if (s === 0) return { min: 0, max: 10 };
+      if (s >= maxAdv) return { min: maxLv, max: maxLv };
+      return { min: s * 10, max: (s + 1) * 10 };
+    }
+
     function normalizePets(raw) {
       const base = createEmptyPets();
       if (!raw || typeof raw !== 'object') return base;
       for (const pet of PETS) {
         const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+        const maxAdv = Math.floor(maxLv / 10);
         const item = raw[pet.id];
         if (item && typeof item === 'object') {
-          const cur = Math.min(maxLv, Math.max(0, Number(item.cur) || 0));
-          const tgt = Math.min(maxLv, Math.max(cur, Number(item.tgt) || 0));
-          base[pet.id] = { cur, tgt };
+          const rawCur = Math.min(maxLv, Math.max(0, Number(item.cur) || 0));
+          const rawTgt = Math.min(maxLv, Math.max(rawCur, Number(item.tgt) || 0));
+
+          const inferredCurSkill = rawCur === 0 ? 0 : Math.min(maxAdv - 1, Math.floor((rawCur - 1) / 10));
+          const curSkill = item.curSkill !== undefined
+            ? Math.min(maxAdv, Math.max(0, Number(item.curSkill) || 0))
+            : inferredCurSkill;
+          const curRange = getPetLevelRange(curSkill, maxLv);
+          const cur = Math.min(curRange.max, Math.max(curRange.min, rawCur));
+
+          const inferredTgtSkill = rawTgt === 0 ? curSkill : Math.max(curSkill, Math.min(maxAdv - 1, Math.floor((rawTgt - 1) / 10)));
+          const tgtSkill = item.tgtSkill !== undefined
+            ? Math.min(maxAdv, Math.max(curSkill, Number(item.tgtSkill) || 0))
+            : inferredTgtSkill;
+          const tgtRange = getPetLevelRange(tgtSkill, maxLv);
+          const tgt = Math.min(tgtRange.max, Math.max(Math.max(cur, tgtRange.min), rawTgt));
+
+          base[pet.id] = { cur, tgt, curSkill, tgtSkill };
         }
       }
       return base;
@@ -2509,37 +2562,48 @@
 
       if (n.isLegendary) {
         if (n.curLvl <= 100 && n.tgtLvl > 100) mythicGear += 2;
-        for (const gate of RED_GATES) {
-          if (n.curLvl < gate.level && n.tgtLvl >= gate.level) {
-            mithril += gate.mithril;
-            mythicGear += gate.mythicGear;
+        for (const g of RED_GATES) {
+          if (n.curLvl < g.level && n.tgtLvl >= g.level) {
+            mithril += g.mithril;
+            mythicGear += g.mythicGear;
           }
         }
       }
       return { xp, stones, mithril, mythicGear };
     }
 
-    function calcPetCost(pet, curLv, tgtLv) {
+    function calcPetCost(pet, curLv, tgtLv, curSkill, tgtSkill) {
       const cfg = PET_RARITY_DATA[pet.rarity];
+      const maxAdv = Math.floor(cfg.maxLv / 10);
       const c = Math.min(cfg.maxLv, Math.max(0, Number(curLv) || 0));
       const t = Math.min(cfg.maxLv, Math.max(c, Number(tgtLv) || 0));
-      let food = 0, manuals = 0, potions = 0, serums = 0, advScore = 0;
-      if (t <= c) return { food, manuals, potions, serums, advScore };
+      const cS = Math.min(maxAdv, Math.max(0, Number(curSkill) || 0));
+      const tS = Math.min(maxAdv, Math.max(cS, Number(tgtSkill) || 0));
 
-      for (const [bStart, bEnd, bFood, bMan, bPot, bSer, bScore] of cfg.brackets) {
-        const effStart = bStart === 1 ? 0 : bStart;
-        if (t <= effStart || c >= bEnd) continue;
-        const lo = Math.max(c, effStart);
-        const hi = Math.min(t, bEnd);
-        const span = bEnd - effStart;
-        food += Math.round(bFood * ((hi - lo) / span));
-        if (c < bEnd && t >= bEnd) {
-          manuals += bMan;
-          potions += bPot;
-          serums += bSer;
-          advScore += bScore;
+      let food = 0, manuals = 0, potions = 0, serums = 0, advScore = 0;
+
+      // 1. Pet Food depends strictly on level range (c -> t)
+      if (t > c) {
+        for (const [bStart, bEnd, bFood] of cfg.brackets) {
+          const effStart = bStart === 1 ? 0 : bStart;
+          if (t <= effStart || c >= bEnd) continue;
+          const lo = Math.max(c, effStart);
+          const hi = Math.min(t, bEnd);
+          const span = bEnd - effStart;
+          food += Math.round(bFood * ((hi - lo) / span));
         }
       }
+
+      // 2. Advancement materials depend strictly on Skill / Advancement steps (cS -> tS)
+      for (let i = cS; i < tS; i++) {
+        const bracket = cfg.brackets[i];
+        if (!bracket) continue;
+        manuals += bracket[3];
+        potions += bracket[4];
+        serums += bracket[5];
+        advScore += bracket[6];
+      }
+
       return { food, manuals, potions, serums, advScore };
     }
 
@@ -2679,6 +2743,16 @@
       document.getElementById('tab-select').addEventListener('change', e => {
         switchTab(e.target.value);
       });
+
+      // Clickable Portrait Status Badge (forces fresh GitHub scan)
+      const portraitBadge = document.getElementById('portrait-status-badge');
+      if (portraitBadge) {
+        portraitBadge.addEventListener('click', () => {
+          try { window.sessionStorage.removeItem(PORTRAIT_CACHE_KEY); } catch (e) {}
+          setPortraitStatus('Portraits: Refreshing...');
+          loadGitHubPortraits(true);
+        });
+      }
 
       // Export JSON
       document.getElementById('export-btn').addEventListener('click', () => {
@@ -2926,7 +3000,10 @@
       // Pets Controls
       document.getElementById('pets-max-all').addEventListener('click', () => {
         for (const pet of getAvailablePets()) {
-          state.pets[pet.id].tgt = PET_RARITY_DATA[pet.rarity].maxLv;
+          const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+          const maxAdv = Math.floor(maxLv / 10);
+          state.pets[pet.id].tgt = maxLv;
+          state.pets[pet.id].tgtSkill = maxAdv;
         }
         saveState();
         renderPetsTab();
@@ -4192,17 +4269,25 @@
 
       for (const pet of availPets) {
         const cfg = PET_RARITY_DATA[pet.rarity];
+        const maxAdv = Math.floor(cfg.maxLv / 10);
         const p = state.pets[pet.id];
-        const c = Math.min(cfg.maxLv, p.cur || 0);
-        const t = Math.min(cfg.maxLv, Math.max(c, p.tgt || 0));
-        const cost = calcPetCost(pet, c, t);
+        const cS = Math.min(maxAdv, Math.max(0, Number(p.curSkill) || 0));
+        const tS = Math.min(maxAdv, Math.max(cS, Number(p.tgtSkill) || 0));
+        const cRange = getPetLevelRange(cS, cfg.maxLv);
+        const tRange = getPetLevelRange(tS, cfg.maxLv);
+        const c = Math.min(cRange.max, Math.max(cRange.min, Number(p.cur) || 0));
+        const t = Math.min(tRange.max, Math.max(Math.max(c, tRange.min), Number(p.tgt) || 0));
+
+        const cost = calcPetCost(pet, c, t, cS, tS);
         totFood += cost.food;
         totMan += cost.manuals;
         totPot += cost.potions;
         totSer += cost.serums;
         totAdvScore += cost.advScore;
-        curStatPct += cfg.maxStatPct * (c / cfg.maxLv);
-        tgtStatPct += cfg.maxStatPct * (t / cfg.maxLv);
+
+        const maxUnits = cfg.maxLv + maxAdv * 5;
+        curStatPct += cfg.maxStatPct * ((c + cS * 5) / maxUnits);
+        tgtStatPct += cfg.maxStatPct * ((t + tS * 5) / maxUnits);
       }
       const pa = getPetAdvChestYield(state.inventory);
       const ownFood = getTotalOwnedPetFood(state.inventory);
@@ -4240,11 +4325,36 @@
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             ${pets.map(pet => {
               const cfg = PET_RARITY_DATA[pet.rarity];
+              const maxAdv = Math.floor(cfg.maxLv / 10);
               const p = state.pets[pet.id];
-              const c = Math.min(cfg.maxLv, p.cur || 0);
-              const t = Math.min(cfg.maxLv, Math.max(c, p.tgt || 0));
-              const cost = calcPetCost(pet, c, t);
-              const lvOpts = cur => Array.from({ length: cfg.maxLv + 1 }, (_, lv) => `<option value="${lv}" ${cur === lv ? 'selected' : ''}>${lv === 0 ? 'Locked' : `Lv. ${lv}`}</option>`).join('');
+              const cS = Math.min(maxAdv, Math.max(0, Number(p.curSkill) || 0));
+              const tS = Math.min(maxAdv, Math.max(cS, Number(p.tgtSkill) || 0));
+              const cRange = getPetLevelRange(cS, cfg.maxLv);
+              const tRange = getPetLevelRange(tS, cfg.maxLv);
+              const c = Math.min(cRange.max, Math.max(cRange.min, Number(p.cur) || 0));
+              const t = Math.min(tRange.max, Math.max(Math.max(c, tRange.min), Number(p.tgt) || 0));
+              const cost = calcPetCost(pet, c, t, cS, tS);
+
+              const skillOpts = (selected, minS) => {
+                let out = '';
+                for (let s = minS; s <= maxAdv; s++) {
+                  const r = getPetLevelRange(s, cfg.maxLv);
+                  const rangeLabel = s === 0
+                    ? 'Lv. 0–10'
+                    : (s === maxAdv ? `Lv. ${cfg.maxLv} Max` : `Lv. ${r.min}–${r.max}`);
+                  out += `<option value="${s}" ${selected === s ? 'selected' : ''}>Skill Lv. ${s} (${rangeLabel})</option>`;
+                }
+                return out;
+              };
+
+              const lvOptsRange = (selected, minLv, maxLv) => {
+                let out = '';
+                for (let lv = minLv; lv <= maxLv; lv++) {
+                  out += `<option value="${lv}" ${selected === lv ? 'selected' : ''}>${lv === 0 ? 'Locked' : `Lv. ${lv}`}</option>`;
+                }
+                return out;
+              };
+
               return `
                 <div class="t-sub p-3.5 space-y-2.5">
                   <div class="flex items-start gap-3">
@@ -4260,12 +4370,20 @@
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
-                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Current (0–${cfg.maxLv})</label>
-                      <select data-pet-id="${pet.id}" data-pet-field="cur" class="w-full px-2 py-1 text-xs font-bold t-select">${lvOpts(c)}</select>
+                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Skill (Adv)</label>
+                      <select data-pet-id="${pet.id}" data-pet-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skillOpts(cS, 0)}</select>
                     </div>
                     <div>
-                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Target (0–${cfg.maxLv})</label>
-                      <select data-pet-id="${pet.id}" data-pet-field="tgt" class="w-full px-2 py-1 text-xs font-bold t-select">${lvOpts(t)}</select>
+                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Level</label>
+                      <select data-pet-id="${pet.id}" data-pet-field="cur" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOptsRange(c, cRange.min, cRange.max)}</select>
+                    </div>
+                    <div>
+                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Skill (Adv)</label>
+                      <select data-pet-id="${pet.id}" data-pet-field="tgtSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skillOpts(tS, cS)}</select>
+                    </div>
+                    <div>
+                      <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Level</label>
+                      <select data-pet-id="${pet.id}" data-pet-field="tgt" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOptsRange(t, Math.max(c, tRange.min), tRange.max)}</select>
                     </div>
                   </div>
                   <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-2.5 gap-y-0.5">
@@ -4285,9 +4403,23 @@
       container.querySelectorAll('select[data-pet-id]').forEach(sel => {
         sel.addEventListener('change', e => {
           const { petId, petField } = sel.dataset;
+          const pet = PETS.find(x => x.id === petId);
+          if (!pet) return;
+          const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+          const maxAdv = Math.floor(maxLv / 10);
           const val = Number(e.target.value) || 0;
-          state.pets[petId][petField] = val;
-          if (petField === 'cur' && state.pets[petId].tgt < val) state.pets[petId].tgt = val;
+          const st = state.pets[petId];
+          st[petField] = val;
+
+          // Keep curSkill, cur, tgtSkill, and tgt synchronized within valid advancement caps
+          st.curSkill = Math.min(maxAdv, Math.max(0, Number(st.curSkill) || 0));
+          const cR = getPetLevelRange(st.curSkill, maxLv);
+          st.cur = Math.min(cR.max, Math.max(cR.min, Number(st.cur) || 0));
+
+          st.tgtSkill = Math.min(maxAdv, Math.max(st.curSkill, Number(st.tgtSkill) || 0));
+          const tR = getPetLevelRange(st.tgtSkill, maxLv);
+          st.tgt = Math.min(tR.max, Math.max(Math.max(st.cur, tR.min), Number(st.tgt) || 0));
+
           saveState();
           renderPetsTab();
         });
