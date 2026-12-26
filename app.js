@@ -871,7 +871,16 @@ function createEmptyFcBuildings() {
   for (const b of FC_BUILDINGS) {
     buildings[b.id] = { cur: 0, tgt: 0 };
   }
-  return { speedBonusPct: 0, buildings };
+  return {
+    speedBonusPct: 0,
+    rfcOpen: false,
+    rfcPlanner: {
+      syncNeeded: true,
+      desiredRfc: 0,
+      days: 28
+    },
+    buildings
+  };
 }
 
 function createEmptyExperts() {
@@ -1167,6 +1176,12 @@ function normalizeFcBuildings(raw) {
   const base = createEmptyFcBuildings();
   if (!raw || typeof raw !== 'object') return base;
   base.speedBonusPct = clampSpeedPct(raw.speedBonusPct);
+  base.rfcOpen = raw.rfcOpen === true;
+  if (raw.rfcPlanner && typeof raw.rfcPlanner === 'object') {
+    base.rfcPlanner.syncNeeded = raw.rfcPlanner.syncNeeded !== false;
+    base.rfcPlanner.desiredRfc = Math.max(0, Number(raw.rfcPlanner.desiredRfc) || 0);
+    base.rfcPlanner.days = Math.min(365, Math.max(1, Math.round(Number(raw.rfcPlanner.days) || 28)));
+  }
   const src = raw.buildings && typeof raw.buildings === 'object' ? raw.buildings : {};
   for (const b of FC_BUILDINGS) {
     const item = src[b.id];
@@ -2093,6 +2108,45 @@ function initHeaderControls() {
     state.fcBuildings = createEmptyFcBuildings();
     saveState();
     renderFcBuildingsTab();
+  });
+
+  // Fire Crystal Buildings — RFC Conversion & Strategy Planner Controls
+  document.getElementById('fc-rfc-toggle').addEventListener('click', () => {
+    state.fcBuildings.rfcOpen = !state.fcBuildings.rfcOpen;
+    saveState();
+    updateFcRfcPlannerUI();
+  });
+  document.getElementById('fc-rfc-sync').addEventListener('change', e => {
+    const rp = state.fcBuildings.rfcPlanner;
+    rp.syncNeeded = !!e.target.checked;
+    if (!rp.syncNeeded && rp.desiredRfc === 0) {
+      rp.desiredRfc = lastFcNetRfc;
+    }
+    saveState();
+    updateFcRfcPlannerUI(true);
+  });
+  document.getElementById('fc-rfc-target').addEventListener('input', e => {
+    const rp = state.fcBuildings.rfcPlanner;
+    rp.syncNeeded = false;
+    rp.desiredRfc = Math.max(0, Number(e.target.value) || 0);
+    document.getElementById('fc-rfc-sync').checked = false;
+    saveState();
+    updateFcRfcPlannerUI();
+  });
+  document.getElementById('fc-rfc-days').addEventListener('input', e => {
+    const rp = state.fcBuildings.rfcPlanner;
+    rp.days = Math.min(365, Math.max(1, Math.round(Number(e.target.value) || 1)));
+    saveState();
+    updateFcRfcPlannerUI();
+  });
+  document.querySelectorAll('#fc-rfc-panel [data-rfc-days]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const d = Number(btn.dataset.rfcDays) || 28;
+      state.fcBuildings.rfcPlanner.days = d;
+      document.getElementById('fc-rfc-days').value = String(d);
+      saveState();
+      updateFcRfcPlannerUI();
+    });
   });
 
   // Experts Controls
@@ -3651,6 +3705,385 @@ function getFcStepsForTier(building, tier, capIdx) {
   return out;
 }
 
+const RFC_TIERS = Object.freeze([
+  { tier: 1, range: '1–20', cost: 20, half: 10, exp: 1.45, odds: '1 (65%), 2 (25%), 3 (10%)' },
+  { tier: 2, range: '21–40', cost: 50, half: 25, exp: 2.15, odds: '2 (85%), 3 (15%)' },
+  { tier: 3, range: '41–60', cost: 100, half: 50, exp: 3.18, odds: '3 (85%), 4 (12.5%), 5 (2%), 6 (0.5%)' },
+  { tier: 4, range: '61–80', cost: 130, half: 65, exp: 3.44, odds: '3 (75%), 4 (15%), 5 (5%), 6+ (5%)' },
+  { tier: 5, range: '81–100', cost: 160, half: 80, exp: 3.71, odds: '3 (70%), 4 (12%), 5 (9%), 6+ (9%)' }
+]);
+
+const RFC_STRAT_PRESETS = Object.freeze([
+  { id: 'disc', name: 'Daily 50% Discount Only', k: 7, note: '1 discounted Tier 1 conv/day (cheapest possible)' },
+  { id: 't1', name: 'Golden Rule — Tier 1 Cap', k: 20, note: '20 conv/wk, stop before Tier 2 (best balance)' },
+  { id: 't2d', name: 'Tier 1 + Tier 2 Discounts', k: 26, note: 'Clear Tier 1 Day 1, take 6× Tier 2 half-price' },
+  { id: 't2', name: 'Tier 2 Cap', k: 40, note: 'Clear Tiers 1–2 each week' },
+  { id: 't3', name: 'Tier 3 Speed Push', k: 60, note: 'Fast RFC push (~3.18 RFC/conv in Tier 3)' },
+  { id: 'max', name: 'Max Speed — All 5 Tiers', k: 100, note: 'Weekly cap (100/wk) — highest FC cost' }
+]);
+
+let lastFcNetRfc = 0;
+let lastFcNetFc = 0;
+
+function calcRfcWeekStats(days, k) {
+  if (k <= 0 || days <= 0) return { fc: 0, rfc: 0 };
+  const d = Math.min(7, Math.max(1, days));
+  const n = Math.min(100, Math.max(0, k));
+  let baseFc = 0;
+  let expRfc = 0;
+  for (let i = 0; i < n; i++) {
+    const t = RFC_TIERS[Math.floor(i / 20)];
+    baseFc += t.cost;
+    expRfc += t.exp;
+  }
+  // Day 1's 1st conversion (index 0, Tier 1) is always 50% off; remaining daily discounts hit highest-cost tiers
+  let savings = RFC_TIERS[0].half;
+  const remDisc = Math.min(d - 1, n - 1);
+  for (let i = n - remDisc; i < n; i++) {
+    savings += RFC_TIERS[Math.floor(i / 20)].half;
+  }
+  return { fc: baseFc - savings, rfc: Math.round(expRfc * 10000) / 10000 };
+}
+
+function describeOptimalWeekPattern(days, k) {
+  if (k <= 0) return 'No conversions needed.';
+  const d = Math.min(7, Math.max(1, days));
+  if (k <= d) {
+    return `Do <strong>1 discounted Tier 1 conversion (10 FC)</strong> per day for ${k} day${k === 1 ? '' : 's'} (total ${k * 10} FC).`;
+  }
+  const remDisc = d - 1;
+  const day1Count = k - remDisc;
+  const day1Full = day1Count - 1;
+  const discTiers = {};
+  for (let i = k - remDisc; i < k; i++) {
+    const tn = Math.floor(i / 20) + 1;
+    discTiers[tn] = (discTiers[tn] || 0) + 1;
+  }
+  const discParts = Object.entries(discTiers)
+    .map(([tn, cnt]) => `${cnt}× Tier ${tn} (${RFC_TIERS[Number(tn) - 1].half} FC)`)
+    .join(' + ');
+
+  if (k <= 20 && d === 7) {
+    const perDay = Math.floor(k / 7);
+    const extra = k % 7;
+    return `All in <strong>Tier 1</strong> (7 daily 50% discounts at 10 FC + ${k - 7} full at 20 FC). Either spread evenly (${extra > 0 ? `${perDay + 1}/day for ${extra}d, ${perDay}/day for ${7 - extra}d` : `${perDay}/day`}) or front-load Day 1.`;
+  }
+  return `To place your ${remDisc} remaining daily 50% discounts on the highest tier${Object.keys(discTiers).length > 1 ? 's' : ''}: <strong>Day 1:</strong> 1× Tier 1 (10 FC) + ${day1Full} full conversion${day1Full === 1 ? '' : 's'} (reaching conv #${day1Count}), then <strong>Days 2–${d}:</strong> 1 discounted conversion/day (${discParts}).`;
+}
+
+function optimizeRfcPlan(targetRfc, days) {
+  const goal = Math.max(0, Number(targetRfc) || 0);
+  const dTotal = Math.min(365, Math.max(1, Math.round(Number(days) || 28)));
+  const fullWeeks = Math.floor(dTotal / 7);
+  const remDays = dTotal % 7;
+  const weekDays = [];
+  for (let i = 0; i < fullWeeks; i++) weekDays.push(7);
+  if (remDays > 0) weekDays.push(remDays);
+  const W = weekDays.length;
+
+  const cache = {};
+  for (const d of [7, remDays]) {
+    if (d <= 0 || cache[d]) continue;
+    cache[d] = Array.from({ length: 101 }, (_, k) => calcRfcWeekStats(d, k));
+  }
+
+  let maxRfc = 0;
+  let maxFc = 0;
+  for (const d of weekDays) {
+    maxRfc += cache[d][100].rfc;
+    maxFc += cache[d][100].fc;
+  }
+
+  if (goal <= 0) {
+    return { empty: true, feasible: true, days: dTotal, weeks: W };
+  }
+
+  if (goal > maxRfc + 1e-6) {
+    const fullWeekMax = calcRfcWeekStats(7, 100).rfc; // 278.6
+    const weeksNeeded = Math.ceil(goal / fullWeekMax);
+    const minDays = Math.max(1, (weeksNeeded - 1) * 7 + 1);
+    return {
+      empty: false,
+      feasible: false,
+      days: dTotal,
+      weeks: W,
+      maxRfc: Math.round(maxRfc * 10) / 10,
+      maxFc,
+      minDays
+    };
+  }
+
+  const counts = new Array(W).fill(0);
+  let curFc = 0;
+  let curRfc = 0;
+
+  while (curRfc + 1e-9 < goal) {
+    let bestW = -1;
+    let bestRatio = Infinity;
+    for (let w = 0; w < W; w++) {
+      const k = counts[w];
+      if (k >= 100) continue;
+      const d = weekDays[w];
+      const s0 = cache[d][k];
+      const s1 = cache[d][k + 1];
+      const dfc = s1.fc - s0.fc;
+      const drfc = s1.rfc - s0.rfc;
+      const ratio = dfc / drfc;
+      if (
+        ratio < bestRatio - 1e-9 ||
+        (Math.abs(ratio - bestRatio) <= 1e-9 &&
+          (bestW < 0 || d > weekDays[bestW] || (d === weekDays[bestW] && k < counts[bestW])))
+      ) {
+        bestRatio = ratio;
+        bestW = w;
+      }
+    }
+    if (bestW < 0) break;
+    const d = weekDays[bestW];
+    const k = counts[bestW];
+    curFc += cache[d][k + 1].fc - cache[d][k].fc;
+    curRfc += cache[d][k + 1].rfc - cache[d][k].rfc;
+    counts[bestW] = k + 1;
+  }
+
+  const maxK = Math.max(...counts);
+  let strategy = 'Daily 50% Discount Only (Ultra-Saver)';
+  if (maxK > 80) strategy = 'Tier 5 Max Speed Rush';
+  else if (maxK > 60) strategy = 'Tier 4 Heavy Speed Push';
+  else if (maxK > 40) strategy = 'Tier 3 Speed Push';
+  else if (maxK > 26) strategy = 'Tier 1–2 Balanced Push';
+  else if (maxK > 20) strategy = 'Tier 1 + Tier 2 Discounts';
+  else if (maxK > 7) strategy = 'Golden Rule — Tier 1 Only';
+
+  // Compute Max-Speed Rush baseline FC for the same RFC goal (to show FC saved)
+  const full100 = calcRfcWeekStats(7, 100);
+  const rushFullWks = Math.floor(goal / full100.rfc);
+  const rushRemRfc = Math.max(0, goal - rushFullWks * full100.rfc);
+  let rushLastFc = 0;
+  if (rushRemRfc > 1e-9) {
+    for (let k = 1; k <= 100; k++) {
+      const s = calcRfcWeekStats(7, k);
+      if (s.rfc + 1e-9 >= rushRemRfc) {
+        rushLastFc = s.fc;
+        break;
+      }
+    }
+  }
+  const rushFc = rushFullWks * full100.fc + rushLastFc;
+
+  return {
+    empty: false,
+    feasible: true,
+    days: dTotal,
+    weeks: W,
+    fullWeeks,
+    remDays,
+    weekDays,
+    counts,
+    maxK,
+    strategy,
+    totalFc: curFc,
+    expectedRfc: Math.round(curRfc * 10) / 10,
+    avgFcPerRfc: curRfc > 0 ? Math.round((curFc / curRfc) * 100) / 100 : 0,
+    totalConvs: counts.reduce((a, b) => a + b, 0),
+    rushFc,
+    savedVsRush: Math.max(0, rushFc - curFc)
+  };
+}
+
+function calcPresetForTarget(goalRfc, weeklyCap) {
+  const wk = calcRfcWeekStats(7, weeklyCap);
+  if (goalRfc <= 0) {
+    return { wk, estDays: 0, estFc: 0 };
+  }
+  const fullWks = Math.floor(goalRfc / wk.rfc);
+  const remRfc = Math.max(0, goalRfc - fullWks * wk.rfc);
+  if (remRfc <= 1e-9) {
+    return { wk, estDays: fullWks * 7, estFc: fullWks * wk.fc };
+  }
+  // Find minimum conversions k <= weeklyCap in the final week to cover remRfc
+  let lastK = weeklyCap;
+  for (let k = 1; k <= weeklyCap; k++) {
+    if (calcRfcWeekStats(7, k).rfc + 1e-9 >= remRfc) {
+      lastK = k;
+      break;
+    }
+  }
+  const lastDays = weeklyCap <= 7 ? lastK : Math.min(7, lastK);
+  const lastStats = calcRfcWeekStats(lastDays, lastK);
+  return {
+    wk,
+    estDays: fullWks * 7 + lastDays,
+    estFc: fullWks * wk.fc + lastStats.fc
+  };
+}
+
+function updateFcRfcPlannerUI(syncInputs = false) {
+  const panel = document.getElementById('fc-rfc-panel');
+  if (!panel) return;
+  const rfcUnlocked = state.seasonCap >= 5;
+  panel.classList.toggle('hidden', !rfcUnlocked);
+  if (!rfcUnlocked) return;
+
+  const rp = state.fcBuildings.rfcPlanner || { syncNeeded: true, desiredRfc: 0, days: 28 };
+  state.fcBuildings.rfcPlanner = rp;
+
+  const isOpen = state.fcBuildings.rfcOpen === true;
+  const bodyEl = document.getElementById('fc-rfc-body');
+  const toggleBtn = document.getElementById('fc-rfc-toggle');
+  const toggleLbl = document.getElementById('fc-rfc-toggle-label');
+  const chevronEl = document.getElementById('fc-rfc-chevron');
+  if (bodyEl) bodyEl.classList.toggle('hidden', !isOpen);
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  if (toggleLbl) toggleLbl.textContent = isOpen ? 'Collapse' : 'Expand';
+  if (chevronEl) chevronEl.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
+
+  const targetEl = document.getElementById('fc-rfc-target');
+  const syncEl = document.getElementById('fc-rfc-sync');
+  const syncLbl = document.getElementById('fc-rfc-sync-label');
+  const daysEl = document.getElementById('fc-rfc-days');
+  const goalRfc = rp.syncNeeded ? lastFcNetRfc : Math.max(0, Number(rp.desiredRfc) || 0);
+
+  if (syncLbl) syncLbl.textContent = `Use Needed Building RFC (${fmtNum(lastFcNetRfc)})`;
+  if (syncEl && syncInputs) syncEl.checked = !!rp.syncNeeded;
+  if (daysEl && syncInputs) daysEl.value = String(rp.days || 28);
+  if (targetEl) {
+    if (rp.syncNeeded || syncInputs) targetEl.value = String(goalRfc);
+    targetEl.disabled = !!rp.syncNeeded;
+    targetEl.classList.toggle('opacity-60', !!rp.syncNeeded);
+  }
+
+  // Highlight active day preset button
+  document.querySelectorAll('#fc-rfc-panel [data-rfc-days]').forEach(btn => {
+    const isAct = Number(btn.dataset.rfcDays) === Number(rp.days);
+    btn.className = `px-2 py-1.5 text-[9px] font-extrabold uppercase shrink-0 ${isAct ? 't-btn-primary' : 't-btn'}`;
+  });
+
+  // 1. Optimal Deadline Strategy Output
+  const opt = optimizeRfcPlan(goalRfc, rp.days);
+  const kpiEl = document.getElementById('fc-rfc-opt-kpis');
+  const planEl = document.getElementById('fc-rfc-opt-plan');
+
+  if (opt.empty) {
+    kpiEl.innerHTML = [
+      renderKpiCard('Recommended Strategy', 'No RFC Needed', 'Set FC 6–10 building targets or enter a custom RFC goal'),
+      renderKpiCard('Estimated FC for RFC', '0 FC', '0 conversions'),
+      renderKpiCard('Expected RFC Yield', '0 RFC', `Window: ${opt.days} day${opt.days === 1 ? '' : 's'}`),
+      renderKpiCard('Combined Net FC', fmtNum(lastFcNetFc), 'Buildings FC + RFC refining FC')
+    ].join('');
+    planEl.innerHTML = `<div>Select FC 6–10 building upgrade targets below (or uncheck <strong>Use Needed Building RFC</strong> to test a custom RFC target) to generate an optimal low-FC refining schedule.</div>`;
+  } else if (!opt.feasible) {
+    kpiEl.innerHTML = [
+      renderKpiCard('Deadline Status', 'Not Reachable', `Max possible in ${opt.days}d is ~${fmtNum(opt.maxRfc)} RFC`),
+      renderKpiCard('Min Days Required', `${fmtNum(opt.minDays)} Days`, 'At 100 conversions/week max cap'),
+      renderKpiCard('Max FC in Window', fmtNum(opt.maxFc), `${opt.weeks} week${opt.weeks === 1 ? '' : 's'} × 100 conv/wk`),
+      renderKpiCard('RFC Shortfall', fmtNum(Math.ceil(goalRfc - opt.maxRfc)), 'Increase days or acquire RFC from events')
+    ].join('');
+    planEl.innerHTML = `<div><strong class="t-text">Weekly Cap Reached:</strong> Crystal Lab is capped at <strong>100 conversions/week</strong> (~278.6 expected RFC/week). In <strong>${opt.days} day${opt.days === 1 ? '' : 's'}</strong> (${opt.weeks} weekly cycle${opt.weeks === 1 ? '' : 's'}), you can refine at most <strong>~${opt.maxRfc} RFC</strong>. Increase your deadline to at least <strong>${opt.minDays} days</strong> (or use event/shop RFC) to hit <strong>${fmtNum(goalRfc)} RFC</strong>.</div>`;
+  } else {
+    const combinedFc = lastFcNetFc + opt.totalFc;
+    kpiEl.innerHTML = [
+      renderKpiCard('Recommended Strategy', opt.strategy, `Peak: ${opt.maxK} conv/wk • ${fmtNum(opt.totalConvs)} total convs`),
+      renderKpiCard('Estimated FC for RFC', fmtNum(opt.totalFc), `Avg: ${opt.avgFcPerRfc.toFixed(2)} FC / RFC`),
+      renderKpiCard('Expected RFC Yield', `~${opt.expectedRfc.toFixed(1)} RFC`, `Across ${opt.weeks} wk${opt.weeks === 1 ? '' : 's'} (${opt.days}d)`),
+      renderKpiCard(
+        'FC Saved vs. Max Rush',
+        opt.savedVsRush > 0 ? fmtNum(opt.savedVsRush) : '0 FC',
+        `Total FC w/ Buildings: ${fmtNum(combinedFc)}`
+      )
+    ].join('');
+
+    // Group identical weekly counts for a clean summary
+    const fullCounts = opt.counts.slice(0, opt.fullWeeks);
+    const partCount = opt.remDays > 0 ? opt.counts[opt.counts.length - 1] : 0;
+    const wkSummaryParts = [];
+    if (fullCounts.length > 0) {
+      const minF = Math.min(...fullCounts);
+      const maxF = Math.max(...fullCounts);
+      const pace = minF === maxF ? `${maxF} conv/wk` : `${minF}–${maxF} conv/wk`;
+      wkSummaryParts.push(`<strong>${fullCounts.length} full week${fullCounts.length === 1 ? '' : 's'}</strong> at <strong>${pace}</strong>`);
+    }
+    if (opt.remDays > 0 && partCount > 0) {
+      wkSummaryParts.push(`<strong>final ${opt.remDays}-day week</strong> at <strong>${partCount} conv${partCount === 1 ? '' : 's'}</strong>`);
+    }
+    const sampleWeekDays = fullCounts.length > 0 ? 7 : opt.remDays;
+    const sampleWeekK = fullCounts.length > 0 ? Math.max(...fullCounts) : partCount;
+
+    planEl.innerHTML = `
+      <div><strong class="t-text">Optimal Schedule (${opt.days}d):</strong> ${wkSummaryParts.join(' + ')} → <strong>${fmtNum(opt.totalFc)} FC</strong> for <strong>~${opt.expectedRfc.toFixed(1)} RFC</strong> (${opt.avgFcPerRfc.toFixed(2)} FC/RFC).</div>
+      <div><strong class="t-text">Cheapest Daily Pattern (typical ${sampleWeekDays}-day week, ${sampleWeekK} convs):</strong> ${describeOptimalWeekPattern(sampleWeekDays, sampleWeekK)}</div>
+    `;
+  }
+
+  // 2. Strategy Comparison Table
+  const stratEl = document.getElementById('fc-rfc-strat-table');
+  stratEl.innerHTML = `
+    <table class="w-full text-left border-collapse text-[11px]">
+      <thead>
+        <tr class="border-b t-border text-[9px] font-extrabold uppercase t-muted">
+          <th class="py-1.5 pr-2">Strategy</th>
+          <th class="py-1.5 px-2 text-right">Conv/Wk</th>
+          <th class="py-1.5 px-2 text-right">FC/Wk</th>
+          <th class="py-1.5 px-2 text-right">Exp RFC/Wk</th>
+          <th class="py-1.5 px-2 text-right">FC / RFC</th>
+          <th class="py-1.5 px-2 text-right">Est. Days</th>
+          <th class="py-1.5 pl-2 text-right">Est. Total FC</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${RFC_STRAT_PRESETS.map(s => {
+          const res = calcPresetForTarget(goalRfc, s.k);
+          const fcPerRfc = (res.wk.fc / res.wk.rfc).toFixed(2);
+          const meets = goalRfc > 0 && res.estDays <= rp.days;
+          return `
+            <tr class="border-b t-border ${meets ? 't-row-active' : ''}">
+              <td class="py-1.5 pr-2">
+                <div class="font-extrabold t-text">${escapeHtml(s.name)}</div>
+                <div class="text-[9px] t-muted">${escapeHtml(s.note)}</div>
+              </td>
+              <td class="py-1.5 px-2 text-right font-bold t-text whitespace-nowrap">${s.k}</td>
+              <td class="py-1.5 px-2 text-right font-bold t-text whitespace-nowrap">${fmtNum(res.wk.fc)}</td>
+              <td class="py-1.5 px-2 text-right font-bold t-text whitespace-nowrap">${res.wk.rfc.toFixed(2)}</td>
+              <td class="py-1.5 px-2 text-right font-bold t-muted whitespace-nowrap">${fcPerRfc}</td>
+              <td class="py-1.5 px-2 text-right font-extrabold whitespace-nowrap ${goalRfc > 0 ? (meets ? 't-text' : 't-muted') : 't-muted'}">${goalRfc > 0 ? `${fmtNum(res.estDays)}d` : '—'}</td>
+              <td class="py-1.5 pl-2 text-right font-extrabold t-text whitespace-nowrap">${goalRfc > 0 ? fmtNum(res.estFc) : '—'}</td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+
+  // 3. Crystal Lab Tier Odds Reference Table
+  const tiersEl = document.getElementById('fc-rfc-tiers-table');
+  tiersEl.innerHTML = `
+    <table class="w-full text-left border-collapse text-[11px]">
+      <thead>
+        <tr class="border-b t-border text-[9px] font-extrabold uppercase t-muted">
+          <th class="py-1.5 pr-2">Tier</th>
+          <th class="py-1.5 px-2">Convs</th>
+          <th class="py-1.5 px-2 text-right">FC (50% Off)</th>
+          <th class="py-1.5 px-2">RFC Outcome Odds</th>
+          <th class="py-1.5 px-2 text-right">Exp RFC</th>
+          <th class="py-1.5 pl-2 text-right">FC / RFC (Full / 50%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${RFC_TIERS.map(t => `
+          <tr class="border-b t-border">
+            <td class="py-1.5 pr-2 font-extrabold t-text whitespace-nowrap">Tier ${t.tier}</td>
+            <td class="py-1.5 px-2 font-semibold t-muted whitespace-nowrap">${t.range}</td>
+            <td class="py-1.5 px-2 text-right font-bold t-text whitespace-nowrap">${t.cost} <span class="t-muted font-semibold">(${t.half})</span></td>
+            <td class="py-1.5 px-2 font-semibold t-muted">${t.odds}</td>
+            <td class="py-1.5 px-2 text-right font-extrabold t-text whitespace-nowrap">${t.exp.toFixed(2)}</td>
+            <td class="py-1.5 pl-2 text-right font-bold t-muted whitespace-nowrap">${(t.cost / t.exp).toFixed(2)} / ${(t.half / t.exp).toFixed(2)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
 function renderFcBuildingsTab() {
   const maxTier = getMaxFcTierForSeason(state.seasonCap);
   const rfcUnlocked = state.seasonCap >= 5;
@@ -3698,6 +4131,10 @@ function renderFcBuildingsTab() {
     <span>Coal: <strong class="t-text">${fmtCompact(totCoal)}</strong></span>
     <span>Iron: <strong class="t-text">${fmtCompact(totIron)}</strong></span>
   `;
+
+  lastFcNetFc = Math.max(0, totFc - ownFc);
+  lastFcNetRfc = Math.max(0, totRfc - ownRfc);
+  updateFcRfcPlannerUI(true);
 
   const groups = new Map();
   for (const b of availBuildings) {

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='zQ3BrBSPu/oufl0J+VsQkA==' src='https://contribution.usercontent.google.com/ehZQXLiurpdRDhFZb2oAYXu4LL8KDbUnHO-M1LKUcevxrZy6RJhUn9TbM8FCatwPT3sll64nL-zpgwYft3cAYCBiZDJEZrFVyPY6BM2cclw2VQ1u2cV6mzS_ahVFCNeRBkmCMe3nnT8c8z_v9rNd4-74NNGRFu9zBfu9NToVOOBOT7m_4sgyT8Olryp6Gbc6hlb9yagNByFjoSMKDj6Xt36VoDPYoImbvNcQ1mENAqWrQvyl0D3NpKLc3erZM65OPI4NwVgs5abxHFW48rlK11pTk1PPAV2jZEe961AATxS5Oup6WME-PogMm9FaSLAMNU13Tx1mcco1RQm1R50cq05s_2VNSDbxbxwBjxnOJ-GZBDJAP_TtZoVtNMI9k-LUN_uAeaoZ6LIagAOTfT_u7L49EqY8g8YnYO9uXstWCk0VAxb9G7ZMCYHneZCRwlakputrztrJwKbghqWDi8Y5b_S7dUEop1ARN5jVX7CXUpdBFBXx2OKaESbDNRUC5rI7DuPWi3XJ5tYbb6NdizTCLDtEbbDZ1dNNnFbP3xwQtchfGMqat69cZU0LqyFpGkTrNiBBOl7dvPx8fSqtVCT8uVcI_veXCuIUlGsNbOy2BWEHXjFn7CWdtMUeAUzT0RuSphOoe7kbTJHU3bvSBwpI9UFpdUDA-POcounvg02YFojgf08N7He6dUrEqMAoYIegMtQXNupcWwNQbQ1gMg'></script>
+<head><script type='text/javascript' nonce='ew1uwckOm2qgt9XnVu6s4A==' src='https://contribution.usercontent.google.com/NOC0k4VV4XIXUUYIj1Fj9-2AcHi2UkCRgbR4jDEOc3h41eT9rpNtOOcVukyF7nhf5uYMRIoQfFTBQ8jxjP8S2Gc9h9QHxvw90RHiDjg2ek2BXxhkSVX6u8ZqvDLJ4FzoUodKEqhOyO9gRpPR-AKqqHk7gdVzAmEZGvI0GiKTgThrirOq1iDVS6J6R0fE3KHF4OwXVC6hLaaSEd2oAF4Z7p9v4EJbDMEO2smNo8JpA4t4w0ccL618P4AwjTuCduF3tRcNZmSygjZE8UcW6_jYcm9tjXRJ0uskIX-06oXxM3F3UOLAtob4EjlMlsBOJz4jkNISFKH4eCeZBKQ5ZmesyEgZFQyykUloxaGjQxTPwZHVS-SR-adWpg9yQ_Ig3DbuRTN63p94Pk440YpEO26_Y3BwOZOPRoKfEg2yAr-qoICNm6nl0XcZHtIcsYWDbI_UuvvyEqtUth_ZFIv6z9NKZPmXcvatYY-M0OFiU_s_vvSZjDxo_Goshn6ZWxjicHqdYoGTCYDaVVGlW6pMlLHRa4v15fgi_G_mLnAUydPEiSwZcQdDEBshavdEGQhKHww7V5WSvKXA5oft_MzYmPowur2Q321DWYGqAzyakL3y3D1P5pKi8FiqydDccsSO7hxtVWvgc8oQ0LaXZquISx8P4v8hJUxSv-IoBgFkMcL2Kxd9MQWOGJF5EhvjjmcR4KHFj88lfZsOHatHtRXtjg'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -442,6 +442,74 @@
 
         <div id="fc-kpi-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
         <div id="fc-res-bar" class="t-sub p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold"></div>
+      </div>
+
+      <!-- Refined Fire Crystal (RFC) Conversion & Strategy Planner (Collapsible, S5+) -->
+      <div id="fc-rfc-panel" class="t-panel">
+        <button id="fc-rfc-toggle" type="button" aria-expanded="false" aria-controls="fc-rfc-body" class="w-full text-left p-3.5 sm:p-4 flex items-center justify-between gap-3 t-row cursor-pointer">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="fc-rfc-chevron" class="text-xs font-extrabold t-text inline-block transition-transform duration-150" aria-hidden="true">&#9656;</span>
+              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Refined Fire Crystal (RFC) Conversion &amp; Strategy Planner</h3>
+            </div>
+            <p class="text-[11px] t-muted mt-0.5">Estimate Fire Crystals needed for your RFC targets &amp; get the lowest-FC refining strategy for your deadline (100/wk max • 1st daily conversion 50% off).</p>
+          </div>
+          <span id="fc-rfc-toggle-label" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-sub t-text shrink-0">Expand</span>
+        </button>
+
+        <div id="fc-rfc-body" class="hidden p-4 sm:p-5 border-t t-border space-y-4">
+          <!-- Part 1: Optimal Deadline Strategy Calculator -->
+          <div class="t-sub p-3.5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b t-border">
+              <div>
+                <div class="text-xs font-extrabold uppercase t-text">Optimal Refining Strategy by Deadline</div>
+                <div class="text-[10px] t-muted">Finds the lowest-FC weekly &amp; daily conversion plan to reach your RFC goal within your chosen timeframe.</div>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold t-text cursor-pointer shrink-0">
+                <input id="fc-rfc-sync" type="checkbox" checked class="accent-current" />
+                <span id="fc-rfc-sync-label">Use Needed Building RFC (0)</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="fc-rfc-target" class="block text-[9px] font-bold uppercase t-muted mb-0.5">Refined Fire Crystals Needed</label>
+                <input id="fc-rfc-target" type="number" min="0" step="1" value="0" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+              </div>
+              <div>
+                <label for="fc-rfc-days" class="block text-[9px] font-bold uppercase t-muted mb-0.5">Days Until Needed (1–365)</label>
+                <div class="flex items-center gap-1">
+                  <input id="fc-rfc-days" type="number" min="1" max="365" step="1" value="28" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button type="button" data-rfc-days="7" class="px-2 py-1.5 text-[9px] font-extrabold uppercase t-btn shrink-0">7d</button>
+                  <button type="button" data-rfc-days="14" class="px-2 py-1.5 text-[9px] font-extrabold uppercase t-btn shrink-0">14d</button>
+                  <button type="button" data-rfc-days="28" class="px-2 py-1.5 text-[9px] font-extrabold uppercase t-btn shrink-0">28d</button>
+                  <button type="button" data-rfc-days="60" class="px-2 py-1.5 text-[9px] font-extrabold uppercase t-btn shrink-0">60d</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="fc-rfc-opt-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-1"></div>
+            <div id="fc-rfc-opt-plan" class="t-panel p-3 text-[11px] leading-relaxed t-muted space-y-1.5"></div>
+          </div>
+
+          <!-- Part 2: Strategy Comparison Table -->
+          <div class="t-sub p-3.5 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b t-border">
+              <div class="text-xs font-extrabold uppercase t-text">Refining Strategy Comparison</div>
+              <div class="text-[10px] font-semibold t-muted">Estimated days &amp; total FC for your target using each weekly pace</div>
+            </div>
+            <div id="fc-rfc-strat-table" class="overflow-x-auto custom-scroll"></div>
+          </div>
+
+          <!-- Part 3: Crystal Lab Tier Odds Reference -->
+          <div class="t-sub p-3.5 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b t-border">
+              <div class="text-xs font-extrabold uppercase t-text">Crystal Lab Tier Probabilities &amp; FC Costs</div>
+              <div class="text-[10px] font-semibold t-muted">Resets weekly (max 100/wk) • First conversion each day is 50% off</div>
+            </div>
+            <div id="fc-rfc-tiers-table" class="overflow-x-auto custom-scroll"></div>
+          </div>
+        </div>
       </div>
 
       <div id="fc-building-groups" class="space-y-5"></div>
@@ -901,6 +969,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=6"></script>
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
