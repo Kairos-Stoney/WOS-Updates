@@ -1245,6 +1245,7 @@ function createEmptyChiefCharms() {
 function createEmptyChiefCharmExchange() {
   return {
     open: false,
+    syncNeeded: true,
     g2d: 0,
     d2g: 0,
     g2s: 0,
@@ -1526,6 +1527,7 @@ function normalizeChiefCharmExchange(raw) {
   const base = createEmptyChiefCharmExchange();
   if (!raw || typeof raw !== 'object') return base;
   base.open = raw.open === true;
+  base.syncNeeded = raw.syncNeeded !== false;
   base.g2d = Math.max(0, Number(raw.g2d) || 0);
   base.d2g = Math.max(0, Number(raw.d2g) || 0);
   base.g2s = Math.max(0, Number(raw.g2s) || 0);
@@ -2478,26 +2480,42 @@ function initHeaderControls() {
     saveState();
     updateChiefCharmExchangeUI();
   });
+  document.getElementById('cc-ex-sync').addEventListener('change', e => {
+    const ex = state.chiefCharmExchange;
+    ex.syncNeeded = !!e.target.checked;
+    if (!ex.syncNeeded && ex.g2d === 0 && ex.d2g === 0 && ex.g2s === 0 && ex.d2s === 0) {
+      ex.g2d = (lastCcNeeds.designs || 0) * 2;
+      ex.d2g = (lastCcNeeds.guides || 0) * 2;
+      ex.g2s = (lastCcNeeds.secrets || 0) * 40;
+      ex.d2s = (lastCcNeeds.secrets || 0) * 40;
+    }
+    saveState();
+    updateChiefCharmExchangeUI(true);
+  });
 
   const bindCcExchange = (key, inputId, maxWkBtnId, maxWkVal, ownedBtnId, getOwnedFn) => {
     const inp = document.getElementById(inputId);
     inp.addEventListener('input', e => {
+      state.chiefCharmExchange.syncNeeded = false;
       state.chiefCharmExchange[key] = Math.max(0, Number(e.target.value) || 0);
+      document.getElementById('cc-ex-sync').checked = false;
       saveState();
       updateChiefCharmExchangeUI();
     });
     document.getElementById(maxWkBtnId).addEventListener('click', () => {
+      state.chiefCharmExchange.syncNeeded = false;
       state.chiefCharmExchange[key] = maxWkVal;
-      inp.value = String(maxWkVal);
+      document.getElementById('cc-ex-sync').checked = false;
       saveState();
-      updateChiefCharmExchangeUI();
+      updateChiefCharmExchangeUI(true);
     });
     document.getElementById(ownedBtnId).addEventListener('click', () => {
       const owned = Math.max(0, Number(getOwnedFn()) || 0);
+      state.chiefCharmExchange.syncNeeded = false;
       state.chiefCharmExchange[key] = owned;
-      inp.value = String(owned);
+      document.getElementById('cc-ex-sync').checked = false;
       saveState();
-      updateChiefCharmExchangeUI();
+      updateChiefCharmExchangeUI(true);
     });
   };
   bindCcExchange('g2d', 'cc-ex-g2d-in', 'cc-ex-g2d-maxwk', 1000, 'cc-ex-g2d-owned', () => (state.inventory.chiefCharms.guides || 0) + getWarChantYield(state.inventory).charmGuides);
@@ -3906,22 +3924,36 @@ function updateChiefCharmExchangeUI(syncInputs = false) {
   if (toggleLbl) toggleLbl.textContent = isOpen ? 'Collapse' : 'Expand';
   if (chevronEl) chevronEl.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
 
-  if (syncInputs) {
-    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v || 0); };
-    setVal('cc-ex-g2d-in', ex.g2d);
-    setVal('cc-ex-d2g-in', ex.d2g);
-    setVal('cc-ex-g2s-in', ex.g2s);
-    setVal('cc-ex-d2s-in', ex.d2s);
-  }
+  const isSync = ex.syncNeeded !== false;
+  const nG = lastCcNeeds.guides || 0;
+  const nD = lastCcNeeds.designs || 0;
+  const nS = lastCcNeeds.secrets || 0;
+
+  const effG2d = isSync ? nD * 2 : Math.max(0, Number(ex.g2d) || 0);
+  const effD2g = isSync ? nG * 2 : Math.max(0, Number(ex.d2g) || 0);
+  const effG2s = isSync ? nS * 40 : Math.max(0, Number(ex.g2s) || 0);
+  const effD2s = isSync ? nS * 40 : Math.max(0, Number(ex.d2s) || 0);
+
+  const syncChk = document.getElementById('cc-ex-sync');
+  if (syncChk && syncInputs) syncChk.checked = isSync;
+
+  const syncField = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (isSync || syncInputs) el.value = String(val || 0);
+    el.disabled = isSync;
+    el.classList.toggle('opacity-60', isSync);
+  };
+  syncField('cc-ex-g2d-in', effG2d);
+  syncField('cc-ex-d2g-in', effD2g);
+  syncField('cc-ex-g2s-in', effG2s);
+  syncField('cc-ex-d2s-in', effD2s);
 
   // Summary strip showing how many exchanges/weeks cover current net charm needs
   const sumEl = document.getElementById('cc-ex-plan-summary');
   if (sumEl) {
-    const nG = lastCcNeeds.guides || 0;
-    const nD = lastCcNeeds.designs || 0;
-    const nS = lastCcNeeds.secrets || 0;
     if (nG + nD + nS === 0) {
-      sumEl.innerHTML = `<span>Current Plan Net Needs: <strong class="t-text">0</strong> — Set charm targets below or enter amounts to simulate exchanges.</span>`;
+      sumEl.innerHTML = `<span>Current Plan Net Needs: <strong class="t-text">0</strong> — Set charm targets below or uncheck <strong>Use Materials Needed</strong> to enter custom amounts.</span>`;
     } else {
       const parts = [];
       if (nD > 0) parts.push(`Need ${fmtNum(nD)} Designs → <strong class="t-text">${fmtNum(nD * 2)} Guides</strong> (${Math.ceil(nD / 500)} wk${Math.ceil(nD / 500) === 1 ? '' : 's'})`);
@@ -3955,10 +3987,10 @@ function updateChiefCharmExchangeUI(syncInputs = false) {
     `;
   };
 
-  renderExOut('cc-ex-g2d-out', ex.g2d, 2, 500, 'designs', 'Charm Designs', 'Guides');
-  renderExOut('cc-ex-d2g-out', ex.d2g, 2, 500, 'guides', 'Charm Guides', 'Designs');
-  renderExOut('cc-ex-g2s-out', ex.g2s, 40, 50, 'secrets', 'Charm Secrets', 'Guides');
-  renderExOut('cc-ex-d2s-out', ex.d2s, 40, 50, 'secrets', 'Charm Secrets', 'Designs');
+  renderExOut('cc-ex-g2d-out', effG2d, 2, 500, 'designs', 'Charm Designs', 'Guides');
+  renderExOut('cc-ex-d2g-out', effD2g, 2, 500, 'guides', 'Charm Guides', 'Designs');
+  renderExOut('cc-ex-g2s-out', effG2s, 40, 50, 'secrets', 'Charm Secrets', 'Guides');
+  renderExOut('cc-ex-d2s-out', effD2s, 40, 50, 'secrets', 'Charm Secrets', 'Designs');
 }
 
 function renderChiefCharmsTab() {
