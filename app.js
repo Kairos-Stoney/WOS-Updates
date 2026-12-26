@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v8';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v9';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -14,6 +14,8 @@ let expertPortraitMap = {};
 let expertPortraitCandidates = {};
 let expertSkillIconMap = {};
 let expertSkillIconCandidates = {};
+let fcBuildingIconMap = {};
+let fcBuildingIconCandidates = {};
 let waIconMap = {};
 let waIconCandidates = {};
 
@@ -94,6 +96,26 @@ window.handleExpertSkillIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.exp-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleFcBuildingIconError = function(img) {
+  try {
+    const fcKey = img.dataset.fcKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = fcBuildingIconCandidates[fcKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.fc-icon-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -204,6 +226,25 @@ function buildExpertSkillLookup() {
   return { byExpert, globalExact };
 }
 
+function buildFcBuildingLookup() {
+  const normToId = {};
+  for (const b of FC_BUILDINGS) {
+    normToId[normalizeHeroKey(b.name)] = b.id;
+    normToId[normalizeHeroKey(b.id)] = b.id;
+  }
+  normToId.command = 'command_center';
+  normToId.commandcenter = 'command_center';
+  normToId.hospital = 'infirmary';
+  normToId.infantry = 'infantry_camp';
+  normToId.infantrycamp = 'infantry_camp';
+  normToId.lancer = 'lancer_camp';
+  normToId.lancercamp = 'lancer_camp';
+  normToId.marksman = 'marksman_camp';
+  normToId.marksmancamp = 'marksman_camp';
+  normToId.waracademy = 'war_academy';
+  return normToId;
+}
+
 function detectTroopFromPath(cleanPath) {
   const withoutExt = String(cleanPath || '').replace(/\.[^.]+$/, '').toLowerCase();
   const tokens = withoutExt.split(/[^a-z0-9]+/).filter(Boolean);
@@ -262,12 +303,14 @@ function mapPathsToPortraits(paths, baseUrl) {
   const heroLookup = buildHeroNormLookup();
   const petLookup = buildPetNormLookup();
   const expertLookup = buildExpertNormLookup();
+  const fcBuildingLookup = buildFcBuildingLookup();
   const { byExpert: expSkillByExpert, globalExact: expSkillGlobal } = buildExpertSkillLookup();
   const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
   const heroes = {};
   const pets = {};
   const experts = {};
   const expertSkills = {};
+  const fcBuildings = {};
   const waTech = {};
   const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
@@ -286,6 +329,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     const waStripped = stripWaDecorators(filename);
     const detectedBranch = detectTroopFromPath(cleanPath);
     const hasExpertsDir = /(^|\/)experts?\//i.test(cleanPath);
+    const inFcBuildingsFolder = /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
     let folderExpId = null;
     if (hasExpertsDir) {
       for (const seg of dirParts) {
@@ -296,17 +340,60 @@ function mapPathsToPortraits(paths, baseUrl) {
         }
       }
     }
+    let folderFcId = null;
+    if (inFcBuildingsFolder) {
+      for (const seg of dirParts) {
+        const segNorm = normalizeHeroKey(seg);
+        if (fcBuildingLookup[segNorm]) {
+          folderFcId = fcBuildingLookup[segNorm];
+          break;
+        }
+      }
+    }
     const inExpertsFolder = hasExpertsDir || !!folderExpId;
     const encodedPath = pathParts.map(encodeURIComponent).join('/');
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
-      cleanPath, filename, norm, stripped, waStripped, detectedBranch, inExpertsFolder, folderExpId, fullUrl,
-      usedByHero: false, usedByPet: false, usedByExpert: false, usedByExpSkill: false, usedByWa: false
+      cleanPath, filename, norm, stripped, waStripped, detectedBranch,
+      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, fullUrl,
+      usedByHero: false, usedByPet: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByWa: false
     });
   }
 
-  // Pass 1: Exact normalized matches for heroes, pets, experts, expert skill/talent icons, and War Academy tech icons
+  // Pass 1: Exact normalized matches
+  const fcKeysSorted = Object.entries(fcBuildingLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
+    // 1A. Fire Crystal Buildings folder (FC Buildings/)
+    if (item.inFcBuildingsFolder) {
+      const tierMatch = /(?:^|[^a-z0-9])fc[\s_-]*([1-9]|10)(?:$|[^0-9])/i.exec(item.filename.replace(/\.[^.]+$/, ''));
+      const tierNum = tierMatch ? Number(tierMatch[1]) : null;
+      const fcClean = item.norm
+        .replace(/fc(10|[1-9])/g, '')
+        .replace(/lv30/g, '')
+        .replace(/(building|icon|img|image)$/g, '');
+      let fcId = item.folderFcId || fcBuildingLookup[item.norm] || fcBuildingLookup[fcClean] || null;
+      if (!fcId) {
+        for (const [k, id] of fcKeysSorted) {
+          if (k.length >= 4 && (item.norm.includes(k) || fcClean.includes(k))) {
+            fcId = id;
+            break;
+          }
+        }
+      }
+      if (fcId) {
+        if (tierNum !== null) {
+          const tKey = `${fcId}:fc${tierNum}`;
+          if (!fcBuildings[tKey]) fcBuildings[tKey] = item.fullUrl;
+          if (!fcBuildings[fcId]) fcBuildings[fcId] = item.fullUrl;
+        } else {
+          fcBuildings[fcId] = item.fullUrl;
+        }
+        item.usedByFc = true;
+      }
+      continue;
+    }
+
+    // 1B. Experts & Expert Skill/Talent icons
     const expId = expertLookup[item.norm] || expertLookup[item.stripped];
     if (expId && (!experts[expId] || item.inExpertsFolder)) {
       experts[expId] = item.fullUrl;
@@ -407,7 +494,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -430,7 +517,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, experts, expertSkills, waTech };
+  return { heroes, pets, experts, expertSkills, fcBuildings, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -438,9 +525,11 @@ function updatePortraitStatusBadge() {
   const pCount = Object.keys(petPortraitMap).length;
   const eCount = Object.keys(expertPortraitMap).length;
   const esCount = Object.keys(expertSkillIconMap).length;
+  const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
+  if (fcCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
   setPortraitStatus(parts.join(' • '));
 }
@@ -460,6 +549,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           petPortraitMap = parsed.pets || {};
           expertPortraitMap = parsed.experts || {};
           expertSkillIconMap = parsed.expertSkills || {};
+          fcBuildingIconMap = parsed.fcBuildings || {};
           waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
@@ -469,8 +559,17 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, experts: {}, expertSkills: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, experts: {}, expertSkills: {}, fcBuildings: {}, waTech: {} };
   const branches = ['main', 'master'];
+
+  const hasAnyMapped = m => (
+    Object.keys(m.heroes).length > 0 ||
+    Object.keys(m.pets).length > 0 ||
+    Object.keys(m.experts).length > 0 ||
+    Object.keys(m.expertSkills).length > 0 ||
+    Object.keys(m.fcBuildings).length > 0 ||
+    Object.keys(m.waTech).length > 0
+  );
 
   // 1. Check live GitHub Trees API first so newly uploaded portraits/icons appear immediately
   for (const branch of branches) {
@@ -481,13 +580,13 @@ async function loadGitHubPortraits(forceRefresh = false) {
       if (treeData && Array.isArray(treeData.tree)) {
         const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
         mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
-        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.expertSkills).length > 0 || Object.keys(mapped.waTech).length > 0) break;
+        if (hasAnyMapped(mapped)) break;
       }
     } catch (e) {}
   }
 
   // 2. Fallback to jsDelivr CDN if GitHub API is rate-limited or unreachable
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.expertSkills).length === 0 && Object.keys(mapped.waTech).length === 0) {
+  if (!hasAnyMapped(mapped)) {
     for (const branch of branches) {
       try {
         const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
@@ -496,14 +595,14 @@ async function loadGitHubPortraits(forceRefresh = false) {
         if (data && Array.isArray(data.files) && data.files.length > 0) {
           const paths = data.files.map(f => f.name);
           mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
-          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.expertSkills).length > 0 || Object.keys(mapped.waTech).length > 0) break;
+          if (hasAnyMapped(mapped)) break;
         }
       } catch (e) {}
     }
   }
 
   // 3. Final direct-URL fallback if both listing APIs are blocked
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.expertSkills).length === 0 && Object.keys(mapped.waTech).length === 0) {
+  if (!hasAnyMapped(mapped)) {
     const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
     for (const h of HEROES) {
       const rawName = h.name;
@@ -571,6 +670,18 @@ async function loadGitHubPortraits(forceRefresh = false) {
         mapped.expertSkills[sKey] = sCands[0];
       });
     }
+    for (const b of FC_BUILDINGS) {
+      const rawName = b.name;
+      const lowerName = rawName.toLowerCase();
+      const cands = [
+        `${base}/FC%20Buildings/${encodeURIComponent(rawName)}.png`,
+        `${base}/FC%20Buildings/${encodeURIComponent(lowerName)}.png`,
+        `${base}/FC%20Buildings/${encodeURIComponent(rawName)}.jpg`,
+        `${base}/FC%20Buildings/${encodeURIComponent(rawName)}.webp`
+      ];
+      fcBuildingIconCandidates[b.id] = cands;
+      mapped.fcBuildings[b.id] = cands[0];
+    }
     for (const node of WA_NODE_TEMPLATES) {
       if (node.tier !== 't11') continue;
       for (const br of WA_BRANCHES) {
@@ -591,6 +702,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     petPortraitMap = mapped.pets;
     expertPortraitMap = mapped.experts;
     expertSkillIconMap = mapped.expertSkills;
+    fcBuildingIconMap = mapped.fcBuildings;
     waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
@@ -601,11 +713,19 @@ async function loadGitHubPortraits(forceRefresh = false) {
   petPortraitMap = mapped.pets;
   expertPortraitMap = mapped.experts;
   expertSkillIconMap = mapped.expertSkills;
+  fcBuildingIconMap = mapped.fcBuildings;
   waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
     try {
-      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap, experts: expertPortraitMap, expertSkills: expertSkillIconMap, waTech: waIconMap }));
+      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({
+        heroes: portraitMap,
+        pets: petPortraitMap,
+        experts: expertPortraitMap,
+        expertSkills: expertSkillIconMap,
+        fcBuildings: fcBuildingIconMap,
+        waTech: waIconMap
+      }));
     } catch (e) {}
   }
   renderActiveTab();
@@ -673,6 +793,18 @@ function renderExpertSkillIcon(iconKey, altText, size = 32) {
   return `
     <div class="exp-icon-wrap relative shrink-0 overflow-hidden" style="width:${size}px;height:${size}px;border:1px solid #d97706;background:#78350f;">
       <img src="${url}" alt="${escapeHtml(altText)}" loading="lazy" data-exp-skill-key="${iconKey}" data-cand-idx="0" onerror="window.handleExpertSkillIconError(this)" class="w-full h-full object-cover block" />
+    </div>
+  `;
+}
+
+function renderFcBuildingIcon(building, curTier) {
+  const tierKey = curTier > 0 ? `${building.id}:fc${curTier}` : null;
+  const fcKey = (tierKey && fcBuildingIconMap[tierKey]) ? tierKey : building.id;
+  const url = fcBuildingIconMap[fcKey] || '';
+  if (!url) return '';
+  return `
+    <div class="fc-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:48px;height:48px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(building.name)}" loading="lazy" data-fc-key="${fcKey}" data-cand-idx="0" onerror="window.handleFcBuildingIconError(this)" class="w-full h-full object-contain block" />
     </div>
   `;
 }
@@ -3607,9 +3739,15 @@ function renderFcBuildingsTab() {
           const sec = (b.cum[t].timeSec - b.cum[c].timeSec) / speedMult;
           return `
             <div class="t-sub p-3.5 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-extrabold t-text">${escapeHtml(b.name)}</span>
-                <span class="text-[11px] font-bold t-muted">+${fmtCompact(b.steps[t].power - b.steps[c].power)} Power</span>
+              <div class="flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${renderFcBuildingIcon(b, cTier)}
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold t-text leading-tight truncate">${escapeHtml(b.name)}</div>
+                    <div class="text-[10px] font-bold t-muted mt-0.5">${escapeHtml(b.steps[c].label)}${t > c ? ` → ${escapeHtml(b.steps[t].label)}` : ''}</div>
+                  </div>
+                </div>
+                <span class="text-[11px] font-bold t-muted shrink-0">+${fmtCompact(b.steps[t].power - b.steps[c].power)} Power</span>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
