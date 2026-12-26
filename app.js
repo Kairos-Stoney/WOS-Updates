@@ -3503,6 +3503,21 @@ function renderPetsTab() {
 /* =========================================================================
    12. TAB 7: FIRE CRYSTAL BUILDINGS CALCULATOR (S2+)
    ========================================================================= */
+function getFcStepDisplayTier(step) {
+  if (!step || step.idx === 0 || /^30-/.test(step.label)) return 0;
+  const m = /^FC\s*(\d+)/i.exec(step.label);
+  return m ? Number(m[1]) : 0;
+}
+
+function getFcStepsForTier(building, tier, capIdx) {
+  const out = [];
+  for (let i = 0; i <= capIdx; i++) {
+    const s = building.steps[i];
+    if (getFcStepDisplayTier(s) === tier) out.push(s);
+  }
+  return out;
+}
+
 function renderFcBuildingsTab() {
   const maxTier = getMaxFcTierForSeason(state.seasonCap);
   const rfcUnlocked = state.seasonCap >= 5;
@@ -3557,20 +3572,18 @@ function renderFcBuildingsTab() {
     groups.get(b.group).push(b);
   }
 
-  const buildOpts = (b, selIdx, capIdx) => {
-    const gMap = new Map();
-    for (let i = 0; i <= capIdx; i++) {
-      const st = b.steps[i];
-      if (!gMap.has(st.group)) gMap.set(st.group, []);
-      gMap.get(st.group).push(st);
-    }
+  const buildTierOpts = (b, selTier, minTier, maxT) => {
     let out = '';
-    for (const [gn, arr] of gMap.entries()) {
-      out += `<optgroup label="${escapeHtml(gn)}">` +
-        arr.map(s => `<option value="${s.idx}" ${s.idx === selIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('') +
-        `</optgroup>`;
+    for (let tr = minTier; tr <= maxT; tr++) {
+      const lbl = tr === 0 ? b.baseLabel : `FC ${tr}`;
+      out += `<option value="${tr}" ${tr === selTier ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
     }
     return out;
+  };
+
+  const buildStepOptsForTier = (b, tier, selIdx, minIdx, capIdx) => {
+    const steps = getFcStepsForTier(b, tier, capIdx).filter(s => s.idx >= minIdx);
+    return steps.map(s => `<option value="${s.idx}" ${s.idx === selIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('');
   };
 
   const container = document.getElementById('fc-building-groups');
@@ -3587,6 +3600,8 @@ function renderFcBuildingsTab() {
           const st = state.fcBuildings.buildings[b.id];
           const c = Math.min(capIdx, st.cur || 0);
           const t = Math.min(capIdx, Math.max(c, st.tgt || 0));
+          const cTier = getFcStepDisplayTier(b.steps[c]);
+          const tTier = getFcStepDisplayTier(b.steps[t]);
           const fc = b.cum[t].fc - b.cum[c].fc;
           const rfc = b.cum[t].rfc - b.cum[c].rfc;
           const sec = (b.cum[t].timeSec - b.cum[c].timeSec) / speedMult;
@@ -3598,12 +3613,20 @@ function renderFcBuildingsTab() {
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Current</label>
-                  <select data-fc-id="${b.id}" data-fc-field="cur" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildOpts(b, c, capIdx)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur FC Tier</label>
+                  <select data-fc-id="${b.id}" data-fc-field="curTier" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildTierOpts(b, cTier, 0, maxTier)}</select>
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Target</label>
-                  <select data-fc-id="${b.id}" data-fc-field="tgt" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildOpts(b, t, capIdx)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Level</label>
+                  <select data-fc-id="${b.id}" data-fc-field="cur" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildStepOptsForTier(b, cTier, c, 0, capIdx)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt FC Tier</label>
+                  <select data-fc-id="${b.id}" data-fc-field="tgtTier" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildTierOpts(b, tTier, cTier, maxTier)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Level</label>
+                  <select data-fc-id="${b.id}" data-fc-field="tgt" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildStepOptsForTier(b, tTier, t, c, capIdx)}</select>
                 </div>
               </div>
               <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
@@ -3622,9 +3645,28 @@ function renderFcBuildingsTab() {
   container.querySelectorAll('select[data-fc-id]').forEach(sel => {
     sel.addEventListener('change', e => {
       const { fcId, fcField } = sel.dataset;
+      const b = FC_BUILDINGS.find(x => x.id === fcId);
+      if (!b) return;
+      const capIdx = getMaxStepIdxForBuilding(b, state.seasonCap);
       const val = Number(e.target.value) || 0;
-      state.fcBuildings.buildings[fcId][fcField] = val;
-      if (fcField === 'cur' && state.fcBuildings.buildings[fcId].tgt < val) state.fcBuildings.buildings[fcId].tgt = val;
+      const st = state.fcBuildings.buildings[fcId];
+
+      if (fcField === 'curTier') {
+        const steps = getFcStepsForTier(b, val, capIdx);
+        if (steps.length > 0) {
+          st.cur = steps[0].idx;
+          if (st.tgt < st.cur) st.tgt = st.cur;
+        }
+      } else if (fcField === 'tgtTier') {
+        const steps = getFcStepsForTier(b, val, capIdx).filter(s => s.idx >= (st.cur || 0));
+        if (steps.length > 0) {
+          st.tgt = steps[0].idx;
+        }
+      } else {
+        st[fcField] = Math.min(capIdx, Math.max(0, val));
+        if (fcField === 'cur' && st.tgt < st.cur) st.tgt = st.cur;
+      }
+
       saveState();
       renderFcBuildingsTab();
     });
