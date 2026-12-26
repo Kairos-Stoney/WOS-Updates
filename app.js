@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v10';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v11';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -18,6 +18,10 @@ let expertSkillIconMap = {};
 let expertSkillIconCandidates = {};
 let fcBuildingIconMap = {};
 let fcBuildingIconCandidates = {};
+let chiefGearIconMap = {};
+let chiefGearIconCandidates = {};
+let chiefCharmIconMap = {};
+let chiefCharmIconCandidates = {};
 let waIconMap = {};
 let waIconCandidates = {};
 
@@ -138,6 +142,46 @@ window.handleFcBuildingIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.fc-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleChiefGearIconError = function(img) {
+  try {
+    const cgKey = img.dataset.cgKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = chiefGearIconCandidates[cgKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.cg-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleChiefCharmIconError = function(img) {
+  try {
+    const ccKey = img.dataset.ccKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = chiefCharmIconCandidates[ccKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.cc-icon-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -302,6 +346,31 @@ function buildFcBuildingLookup() {
   return normToId;
 }
 
+function buildChiefGearLookup() {
+  return {
+    cap: 'cap',
+    hat: 'cap',
+    helmet: 'cap',
+    watch: 'watch',
+    clock: 'watch',
+    pocketwatch: 'watch',
+    coat: 'coat',
+    jacket: 'coat',
+    armor: 'coat',
+    pants: 'pants',
+    trousers: 'pants',
+    leggings: 'pants',
+    ring: 'belt',
+    belt: 'belt',
+    band: 'belt',
+    staff: 'weapon',
+    weapon: 'weapon',
+    cane: 'weapon',
+    scepter: 'weapon',
+    cudgel: 'weapon'
+  };
+}
+
 function detectTroopFromPath(cleanPath) {
   const withoutExt = String(cleanPath || '').replace(/\.[^.]+$/, '').toLowerCase();
   const tokens = withoutExt.split(/[^a-z0-9]+/).filter(Boolean);
@@ -362,6 +431,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const { exact: petSkillExact, list: petSkillList } = buildPetSkillLookup();
   const expertLookup = buildExpertNormLookup();
   const fcBuildingLookup = buildFcBuildingLookup();
+  const chiefGearLookup = buildChiefGearLookup();
   const { byExpert: expSkillByExpert, globalExact: expSkillGlobal } = buildExpertSkillLookup();
   const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
   const heroes = {};
@@ -370,6 +440,8 @@ function mapPathsToPortraits(paths, baseUrl) {
   const experts = {};
   const expertSkills = {};
   const fcBuildings = {};
+  const chiefGear = {};
+  const chiefCharms = {};
   const waTech = {};
   const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
@@ -390,6 +462,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const hasExpertsDir = /(^|\/)experts?\//i.test(cleanPath);
     const inFcBuildingsFolder = /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
     const inPetSkillsFolder = /(^|\/)pets?\/pet[\s_-]*skills?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*skills?\//i.test(cleanPath);
+    const inChiefGearCharmsFolder = /(^|\/)chief[\s_-]*gear[\s_-]*(?:and|&)?[\s_-]*charms?\//i.test(cleanPath)
+      || /(^|\/)chief[\s_-]*(?:gear|charms?)\//i.test(cleanPath);
     let folderExpId = null;
     if (hasExpertsDir) {
       for (const seg of dirParts) {
@@ -415,8 +489,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByWa: false
+      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByWa: false
     });
   }
 
@@ -474,7 +548,67 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
-    // 1B. Experts & Expert Skill/Talent icons
+    // 1A3. Chief Gear and Charms folder (Chief Gear and Charms/)
+    if (item.inChiefGearCharmsFolder) {
+      const baseNoExt = item.filename.replace(/\.[^.]+$/, '');
+      const lowerNoExt = baseNoExt.toLowerCase();
+      let rarityTag = null;
+      if (/legendary|\bred\b/i.test(lowerNoExt)) rarityTag = 'Legendary';
+      else if (/mythic|\bgold\b|\borange\b/i.test(lowerNoExt)) rarityTag = 'Mythic';
+      else if (/epic|\bpurple\b/i.test(lowerNoExt)) rarityTag = 'Epic';
+      else if (/rare|\bblue\b/i.test(lowerNoExt)) rarityTag = 'Rare';
+      else if (/common|\bgreen\b/i.test(lowerNoExt)) rarityTag = 'Common';
+
+      const cgClean = item.norm
+        .replace(/(chiefgear|chief|gear|charm|charms|legendary|mythic|epic|rare|common|red|gold|orange|purple|blue|green|t[1-6]|icon|img|image)/g, '');
+      let slotId = chiefGearLookup[item.norm] || chiefGearLookup[cgClean] || null;
+      if (!slotId) {
+        for (const [k, id] of Object.entries(chiefGearLookup)) {
+          if (k.length >= 3 && (item.norm.includes(k) || cgClean.includes(k))) {
+            slotId = id;
+            break;
+          }
+        }
+      }
+      if (slotId) {
+        if (rarityTag) {
+          const rKey = `${slotId}:${rarityTag}`;
+          if (!chiefGear[rKey]) chiefGear[rKey] = item.fullUrl;
+          if (!chiefGear[slotId]) chiefGear[slotId] = item.fullUrl;
+        } else {
+          chiefGear[slotId] = item.fullUrl;
+        }
+        item.usedByCg = true;
+      }
+
+      // Also support optional Charm level / troop icons inside Chief Gear and Charms/
+      const isCharmFile = /charm|keenness|protection|vision/i.test(lowerNoExt)
+        || /^(?:lv|level)?[\s_-]*([1-9]|1[0-8])$/i.test(lowerNoExt.trim());
+      if (isCharmFile || !slotId) {
+        let charmTroop = item.detectedBranch;
+        if (!charmTroop) {
+          if (/keenness/i.test(lowerNoExt)) charmTroop = 'Lancer';
+          else if (/protection/i.test(lowerNoExt)) charmTroop = 'Infantry';
+          else if (/vision/i.test(lowerNoExt)) charmTroop = 'Marksman';
+        }
+        const lvMatch = /(?:^|[^a-z0-9])(?:lv|level|charm)?[\s_-]*([1-9]|1[0-8])(?:$|[^0-9])/i.exec(lowerNoExt);
+        const lvNum = lvMatch ? Number(lvMatch[1]) : null;
+        if (lvNum !== null && lvNum >= 1 && lvNum <= 18) {
+          if (charmTroop) {
+            const tk = `${charmTroop}:lv${lvNum}`;
+            if (!chiefCharms[tk]) chiefCharms[tk] = item.fullUrl;
+          }
+          if (!chiefCharms[`lv${lvNum}`]) chiefCharms[`lv${lvNum}`] = item.fullUrl;
+          item.usedByCg = true;
+        } else if (charmTroop) {
+          if (!chiefCharms[charmTroop]) chiefCharms[charmTroop] = item.fullUrl;
+          item.usedByCg = true;
+        }
+      }
+      continue;
+    }
+
+        // 1B. Experts & Expert Skill/Talent icons
     const expId = expertLookup[item.norm] || expertLookup[item.stripped];
     if (expId && (!experts[expId] || item.inExpertsFolder)) {
       experts[expId] = item.fullUrl;
@@ -575,7 +709,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -598,7 +732,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, waTech };
+  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -608,10 +742,14 @@ function updatePortraitStatusBadge() {
   const eCount = Object.keys(expertPortraitMap).length;
   const esCount = Object.keys(expertSkillIconMap).length;
   const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
+  const cgSlots = CHIEF_GEAR_GROUPS.flatMap(g => g.slots);
+  const cgCount = cgSlots.filter(s => !!chiefGearIconMap[s.id]).length;
+  const ccCount = Object.keys(chiefCharmIconMap).length;
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
   if (fcCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}`);
+  if (cgCount > 0 || ccCount > 0) parts.push(`CG: ${cgCount}/${cgSlots.length}${ccCount > 0 ? ` (+${ccCount})` : ''}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
   setPortraitStatus(parts.join(' • '));
 }
@@ -633,6 +771,8 @@ async function loadGitHubPortraits(forceRefresh = false) {
           expertPortraitMap = parsed.experts || {};
           expertSkillIconMap = parsed.expertSkills || {};
           fcBuildingIconMap = parsed.fcBuildings || {};
+          chiefGearIconMap = parsed.chiefGear || {};
+          chiefCharmIconMap = parsed.chiefCharms || {};
           waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
@@ -642,7 +782,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -652,6 +792,8 @@ async function loadGitHubPortraits(forceRefresh = false) {
     Object.keys(m.experts).length > 0 ||
     Object.keys(m.expertSkills).length > 0 ||
     Object.keys(m.fcBuildings).length > 0 ||
+    Object.keys(m.chiefGear).length > 0 ||
+    Object.keys(m.chiefCharms).length > 0 ||
     Object.keys(m.waTech).length > 0
   );
 
@@ -778,6 +920,20 @@ async function loadGitHubPortraits(forceRefresh = false) {
       fcBuildingIconCandidates[b.id] = cands;
       mapped.fcBuildings[b.id] = cands[0];
     }
+    for (const grp of CHIEF_GEAR_GROUPS) {
+      for (const s of grp.slots) {
+        const rawName = s.name;
+        const lowerName = rawName.toLowerCase();
+        const cands = [
+          `${base}/Chief%20Gear%20and%20Charms/${encodeURIComponent(rawName)}.png`,
+          `${base}/Chief%20Gear%20and%20Charms/${encodeURIComponent(lowerName)}.png`,
+          `${base}/Chief%20Gear%20and%20Charms/${encodeURIComponent(rawName)}.jpg`,
+          `${base}/Chief%20Gear%20and%20Charms/${encodeURIComponent(rawName)}.webp`
+        ];
+        chiefGearIconCandidates[s.id] = cands;
+        mapped.chiefGear[s.id] = cands[0];
+      }
+    }
     for (const node of WA_NODE_TEMPLATES) {
       if (node.tier !== 't11') continue;
       for (const br of WA_BRANCHES) {
@@ -800,6 +956,8 @@ async function loadGitHubPortraits(forceRefresh = false) {
     expertPortraitMap = mapped.experts;
     expertSkillIconMap = mapped.expertSkills;
     fcBuildingIconMap = mapped.fcBuildings;
+    chiefGearIconMap = mapped.chiefGear;
+    chiefCharmIconMap = mapped.chiefCharms;
     waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
@@ -812,6 +970,8 @@ async function loadGitHubPortraits(forceRefresh = false) {
   expertPortraitMap = mapped.experts;
   expertSkillIconMap = mapped.expertSkills;
   fcBuildingIconMap = mapped.fcBuildings;
+  chiefGearIconMap = mapped.chiefGear;
+  chiefCharmIconMap = mapped.chiefCharms;
   waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
@@ -823,6 +983,8 @@ async function loadGitHubPortraits(forceRefresh = false) {
         experts: expertPortraitMap,
         expertSkills: expertSkillIconMap,
         fcBuildings: fcBuildingIconMap,
+        chiefGear: chiefGearIconMap,
+        chiefCharms: chiefCharmIconMap,
         waTech: waIconMap
       }));
     } catch (e) {}
@@ -921,6 +1083,43 @@ function renderFcBuildingIcon(building, curTier) {
   return `
     <div class="fc-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:48px;height:48px;border:1px solid var(--border-strong);">
       <img src="${url}" alt="${escapeHtml(building.name)}" loading="lazy" data-fc-key="${fcKey}" data-cand-idx="0" onerror="window.handleFcBuildingIconError(this)" class="w-full h-full object-contain block" />
+    </div>
+  `;
+}
+
+function renderChiefGearIcon(slot, rarity = null, size = 40) {
+  const rKey = rarity && rarity !== 'None' ? `${slot.id}:${rarity}` : null;
+  const cgKey = (rKey && chiefGearIconMap[rKey]) ? rKey : slot.id;
+  const url = chiefGearIconMap[cgKey] || '';
+  if (!url) return '';
+  const borderColors = {
+    Common: '#15803d',
+    Rare: '#1d4ed8',
+    Epic: '#6d28d9',
+    Mythic: '#b45309',
+    Legendary: '#b91c1c'
+  };
+  const borderColor = (rarity && borderColors[rarity]) || 'var(--border-strong)';
+  return `
+    <div class="cg-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:${size}px;height:${size}px;border:1.5px solid ${borderColor};">
+      <img src="${url}" alt="${escapeHtml(slot.name)}" loading="lazy" data-cg-key="${cgKey}" data-cand-idx="0" onerror="window.handleChiefGearIconError(this)" class="w-full h-full object-contain block" />
+    </div>
+  `;
+}
+
+function renderChiefCharmIcon(troop, step, size = 22) {
+  const lvMatch = step && step.label ? /^Lv\.\s*(\d+)/i.exec(step.label) : null;
+  const lv = lvMatch ? Number(lvMatch[1]) : 0;
+  let ccKey = null;
+  if (lv > 0 && chiefCharmIconMap[`${troop}:lv${lv}`]) ccKey = `${troop}:lv${lv}`;
+  else if (lv > 0 && chiefCharmIconMap[`lv${lv}`]) ccKey = `lv${lv}`;
+  else if (chiefCharmIconMap[troop]) ccKey = troop;
+  if (!ccKey) return '';
+  const url = chiefCharmIconMap[ccKey] || '';
+  if (!url) return '';
+  return `
+    <div class="cc-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:${size}px;height:${size}px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(troop)} Charm" loading="lazy" data-cc-key="${ccKey}" data-cand-idx="0" onerror="window.handleChiefCharmIconError(this)" class="w-full h-full object-contain block" />
     </div>
   `;
 }
@@ -3486,9 +3685,15 @@ function renderChiefGearTab() {
           const am = CG_CUM[t].amber - CG_CUM[c].amber;
           return `
             <div class="t-sub p-3.5 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-extrabold uppercase t-text">${s.name}</span>
-                <span class="text-[11px] font-bold t-muted">+${cStep.bonusPct.toFixed(2)}% → +${tStep.bonusPct.toFixed(2)}%</span>
+              <div class="flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${renderChiefGearIcon(s, cStep.rarity, 40)}
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold uppercase t-text leading-tight truncate">${s.name}</div>
+                    <div class="text-[10px] font-semibold t-muted mt-0.5 truncate">${escapeHtml(cStep.label)}${t > c ? ` → ${escapeHtml(tStep.label)}` : ''}</div>
+                  </div>
+                </div>
+                <span class="text-[11px] font-bold t-muted shrink-0">+${cStep.bonusPct.toFixed(2)}% → +${tStep.bonusPct.toFixed(2)}%</span>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
@@ -3593,20 +3798,30 @@ function renderChiefCharmsTab() {
         <span class="text-[11px] font-bold t-muted">Lethality & Health</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        ${grp.slots.map(s => `
+        ${grp.slots.map(s => {
+          const cgState = state.chiefGear[s.id] || { cur: 0 };
+          const cgRarity = (CHIEF_GEAR_STEPS[Math.min(CG_MAX_IDX, cgState.cur || 0)] || {}).rarity || null;
+          return `
           <div class="t-sub p-3.5 space-y-2.5">
-            <div class="text-xs font-extrabold uppercase t-text">${s.name} (3 Charm Slots)</div>
+            <div class="flex items-center gap-2.5">
+              ${renderChiefGearIcon(s, cgRarity, 34)}
+              <div class="text-xs font-extrabold uppercase t-text">${s.name} (3 Charm Slots)</div>
+            </div>
             <div class="space-y-2">
               ${state.chiefCharms[s.id].map((slot, idx) => {
                 const c = Math.min(CC_MAX_IDX, slot.cur || 0);
                 const t = Math.min(CC_MAX_IDX, Math.max(c, slot.tgt || 0));
+                const cStep = CHIEF_CHARM_STEPS[c];
                 const g = CC_CUM[t].guides - CC_CUM[c].guides;
                 const d = CC_CUM[t].designs - CC_CUM[c].designs;
                 const sec = CC_CUM[t].secrets - CC_CUM[c].secrets;
                 return `
                   <div class="border t-border p-2 space-y-1.5" style="background:var(--bg-panel)">
                     <div class="flex items-center justify-between text-[10px] font-bold">
-                      <span class="uppercase t-text">Slot ${idx + 1}</span>
+                      <div class="flex items-center gap-1.5">
+                        ${renderChiefCharmIcon(grp.troop, cStep, 20)}
+                        <span class="uppercase t-text">Slot ${idx + 1}</span>
+                      </div>
                       <span class="t-muted">G:${fmtNum(g)} • D:${fmtNum(d)}${sec ? ` • S:${fmtNum(sec)}` : ''}</span>
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
@@ -3618,7 +3833,8 @@ function renderChiefCharmsTab() {
               }).join('')}
             </div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     </div>
   `).join('');

@@ -118,7 +118,7 @@ const CHIEF_GEAR_GROUPS = Object.freeze([
     { id: 'pants', name: 'Pants' }
   ]},
   { troop: 'Marksman', stat: 'Marksman Attack & Defense', slots: [
-    { id: 'belt', name: 'Belt' },
+    { id: 'belt', name: 'Ring' },
     { id: 'weapon', name: 'Staff' }
   ]}
 ]);
