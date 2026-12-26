@@ -781,10 +781,16 @@ function normalizePets(raw) {
   return base;
 }
 
+function clampSpeedPct(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.round(Math.min(1000, n) * 100) / 100;
+}
+
 function normalizeFcBuildings(raw) {
   const base = createEmptyFcBuildings();
   if (!raw || typeof raw !== 'object') return base;
-  base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
+  base.speedBonusPct = clampSpeedPct(raw.speedBonusPct);
   const src = raw.buildings && typeof raw.buildings === 'object' ? raw.buildings : {};
   for (const b of FC_BUILDINGS) {
     const item = src[b.id];
@@ -800,7 +806,7 @@ function normalizeFcBuildings(raw) {
 function normalizeExperts(raw) {
   const base = createEmptyExperts();
   if (!raw || typeof raw !== 'object') return base;
-  base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
+  base.speedBonusPct = clampSpeedPct(raw.speedBonusPct);
   const src = raw.items && typeof raw.items === 'object' ? raw.items : {};
   for (const e of EXPERTS) {
     const it = src[e.id];
@@ -821,7 +827,7 @@ function normalizeWarAcademy(raw) {
   base.tier = raw.tier === 't12' ? 't12' : 't11';
   base.activeBranch = WA_BRANCHES.includes(raw.activeBranch) ? raw.activeBranch : 'Infantry';
   base.scope = raw.scope === 'all' ? 'all' : 'active';
-  base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
+  base.speedBonusPct = clampSpeedPct(raw.speedBonusPct);
   base.converterOpen = raw.converterOpen === true;
   if (raw.converter && typeof raw.converter === 'object') {
     base.converter.steelAmt = Math.max(0, Number(raw.converter.steelAmt) || 0);
@@ -1649,8 +1655,15 @@ function initHeaderControls() {
   });
 
   // Fire Crystal Buildings Controls
-  document.getElementById('fc-speed-input').addEventListener('input', e => {
-    state.fcBuildings.speedBonusPct = Math.min(1000, Math.max(0, Number(e.target.value) || 0));
+  const fcSpeedInput = document.getElementById('fc-speed-input');
+  fcSpeedInput.addEventListener('input', e => {
+    state.fcBuildings.speedBonusPct = clampSpeedPct(e.target.value);
+    saveState();
+    renderFcBuildingsTab();
+  });
+  fcSpeedInput.addEventListener('change', e => {
+    state.fcBuildings.speedBonusPct = clampSpeedPct(e.target.value);
+    e.target.value = String(state.fcBuildings.speedBonusPct);
     saveState();
     renderFcBuildingsTab();
   });
@@ -1670,8 +1683,15 @@ function initHeaderControls() {
   });
 
   // Experts Controls
-  document.getElementById('exp-speed-input').addEventListener('input', e => {
-    state.experts.speedBonusPct = Math.min(1000, Math.max(0, Number(e.target.value) || 0));
+  const expSpeedInput = document.getElementById('exp-speed-input');
+  expSpeedInput.addEventListener('input', e => {
+    state.experts.speedBonusPct = clampSpeedPct(e.target.value);
+    saveState();
+    renderExpertsTab();
+  });
+  expSpeedInput.addEventListener('change', e => {
+    state.experts.speedBonusPct = clampSpeedPct(e.target.value);
+    e.target.value = String(state.experts.speedBonusPct);
     saveState();
     renderExpertsTab();
   });
@@ -1690,8 +1710,15 @@ function initHeaderControls() {
   });
 
   // War Academy Controls
-  document.getElementById('wa-speed-input').addEventListener('input', e => {
-    state.warAcademy.speedBonusPct = Math.min(1000, Math.max(0, Number(e.target.value) || 0));
+  const waSpeedInput = document.getElementById('wa-speed-input');
+  waSpeedInput.addEventListener('input', e => {
+    state.warAcademy.speedBonusPct = clampSpeedPct(e.target.value);
+    saveState();
+    renderWarAcademyTab();
+  });
+  waSpeedInput.addEventListener('change', e => {
+    state.warAcademy.speedBonusPct = clampSpeedPct(e.target.value);
+    e.target.value = String(state.warAcademy.speedBonusPct);
     saveState();
     renderWarAcademyTab();
   });
@@ -3189,7 +3216,8 @@ function renderFcBuildingsTab() {
   const rfcUnlocked = state.seasonCap >= 5;
   const speedMult = 1 + (state.fcBuildings.speedBonusPct || 0) / 100;
 
-  document.getElementById('fc-speed-input').value = String(state.fcBuildings.speedBonusPct || 0);
+  const fcSpeedEl = document.getElementById('fc-speed-input');
+  if (fcSpeedEl && document.activeElement !== fcSpeedEl) fcSpeedEl.value = String(state.fcBuildings.speedBonusPct || 0);
   document.getElementById('fc-max-all').textContent = `Target All FC ${maxTier}`;
   document.getElementById('fc-subtitle').textContent = `Current State Season S${state.seasonCap} cap: FC ${maxTier}${state.seasonCap >= 4 ? ' • War Academy Unlocked' : ''}${rfcUnlocked ? ' • Refined Fire Crystals Active' : ''}.`;
 
@@ -3220,7 +3248,7 @@ function renderFcBuildingsTab() {
     rfcUnlocked
       ? renderKpiCard('Refined Fire Crystals', fmtNum(Math.max(0, totRfc - ownRfc)), `Gross: ${fmtNum(totRfc)} • Own: ${fmtNum(ownRfc)}`)
       : renderKpiCard('Refined Fire Crystals', 'Unlocks S5', 'Required starting at FC 6 (Day 315)'),
-    renderKpiCard('Effective Build Time', fmtDuration(effTimeSec), `Base: ${fmtDuration(totTimeSec)} (+${state.fcBuildings.speedBonusPct || 0}% speed)`),
+    renderKpiCard('Effective Construction Time', fmtDuration(effTimeSec), `Base: ${fmtDuration(totTimeSec)} (+${state.fcBuildings.speedBonusPct || 0}% speed)`),
     renderKpiCard('Building Power Gain', `+${fmtCompact(powGain)}`, `Across ${availBuildings.length} available buildings`)
   ].join('');
 
@@ -3317,7 +3345,8 @@ function renderFcBuildingsTab() {
 function renderExpertsTab() {
   const availExperts = getAvailableExperts();
   const speedMult = 1 + (state.experts.speedBonusPct || 0) / 100;
-  document.getElementById('exp-speed-input').value = String(state.experts.speedBonusPct || 0);
+  const expSpeedEl = document.getElementById('exp-speed-input');
+  if (expSpeedEl && document.activeElement !== expSpeedEl) expSpeedEl.value = String(state.experts.speedBonusPct || 0);
 
   let totAffinity = 0, totSigilsGross = 0, remSigilsAfterSpecific = 0, totBooks = 0, totBaseSec = 0;
   const specSigilsInv = state.inventory.experts.specificSigils || {};
@@ -3575,7 +3604,8 @@ function renderWarAcademyTab() {
   const scope = state.warAcademy.scope;
   const speedMult = 1 + (state.warAcademy.speedBonusPct || 0) / 100;
 
-  document.getElementById('wa-speed-input').value = String(state.warAcademy.speedBonusPct || 0);
+  const waSpeedEl = document.getElementById('wa-speed-input');
+  if (waSpeedEl && document.activeElement !== waSpeedEl) waSpeedEl.value = String(state.warAcademy.speedBonusPct || 0);
   document.getElementById('wa-tier-toggle').classList.toggle('hidden', !t12Unlocked);
   document.getElementById('wa-tier-t11').className = `px-3 py-1.5 text-xs font-bold uppercase ${tier === 't11' ? 't-btn-primary' : 't-btn'}`;
   document.getElementById('wa-tier-t12').className = `px-3 py-1.5 text-xs font-bold uppercase ${tier === 't12' ? 't-btn-primary' : 't-btn'}`;

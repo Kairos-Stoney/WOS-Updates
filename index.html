@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='/wBa08KKgq6HeLTwFkmYDQ==' src='https://contribution.usercontent.google.com/XXceLtNH52_0kDO_K8G7g5z2zWBcPJf7vy_9ZXJ-X_EcupfLZkuucXZ8ROlRcX3Gv1bjvqDMiOqukNcE0Ee01FxNHkP-mZ7PBgmW1iyI5fDlM6pvl0zAcosTSnUQgfVI1gOk7XWYkLfIu_hfyq2oKYPBzBoYgpLUQKeRa3SSOhOSQ7JTcAZEKRMuCv4u_vXjqnYW8-dQwvqf733nTfY5_o-reQDtGzkVTEOp0gVXRMbA-4aJGc4j5-Q5xH_WXj4tdj2xbykXkh3YuMRmtU3k_yz3REfQA1ocx9FwE1-y7Dcx8tjrvfAgfa9qgCBUJ67YuZideYmj6rGtehILT6zWcdd3mp8V8sJzfokNXzwLNE7Be9R25uHD6Vu32rG6-zkOKsMNhwjS1yEI4AlgEnUwinMz43Z2wyrce1nO6pbLcNXs0aRaIZhBw28q7FTB_PiNzipXRnBRaStddl87NEjJv2ao0eYiDvs7hCRT3-M9aAVJXskzJJtpLMfVhtkVblonMLBHNpCh6qBUaSP3ztDLgAedKcgOvqi2NW3KW6EKU1baoGY22LnTHFeUldBAnzUf6KpRb1BA706DgvMXvtJcci6jMP-hJsDHV0XFH1NYQvSl2xX557ZuwiAx0fhemqjiLP2nCEaA-fYU4xDLL0UOqISkYbv4VriQ1Y5MXgGyGEHD3-AqfPnEpoX3K3CJf2VHIzGabmZXm5VJ5W9yYA'></script>
+<head><script type='text/javascript' nonce='motAn0JOs+lSTPiSLV9TMw==' src='https://contribution.usercontent.google.com/aO3nwOzusdqhSJS-HTt9jJhZEEkAdi8KvjEXgM_TcKJ9arcsglk5wSD0usRXlbV0CPodYvBzpaNbCckaXI2JpO8DdItu0cLm6CZpKnPIZnCXMr56t0r3HOkrWzqVbIsH5gE9Ya33-TWh-mnbb-FSy3Y2lT8gw___XqufREsEsCjXRv32mmg8fxNWOXRGUFPZGOcZd5p42H4R1jhxOFq7llbjUwtTp1ZBpd1uk9Qw_MPzp-z2O1mdBDhBRdpv2tjLANi67MFR-JrNTvVbDpyyRdapIPh5CWOdtaM6B15ZGzp60aqLdilbiRsccsLAdpPtsa1qa7t7GcFWxoTui3TQLZ3mz9c7-aIUy2rFB6Rk5zR5f3JOyeOQkdfI5IWrM211NsHtH3-Hq3ZRRQofipnAyNCNf-alrz2xdM2DzWQ8lZEIBdI95YNRpM3FqVSqpKUueZZiVks7dIZ8UjNz6gNDNroQdkPSqojnZ9hbR-9qjSl1xRyvoQq_jeYhBB6KEGVswKjQZrPu9TlEpahcNtnvfj0P4MX-1Ahvl72D-yeZ-DdxUidJftomCLvyUnTmqrdiAvagFhq7lnYHZszuQstfsBWmH8H3MqsaxDnTwkkdiRokrie_RfRH1TvkrEIuVgosHAYk8yl3is4FLQuRkqRMK3TelLkRuIkE1qyBJfxldnVXMwSGsFBJXfxMvZmJbnyo7DbPk5SpHKUElLL2jw'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -428,9 +428,12 @@
             <p id="fc-subtitle" class="text-xs t-muted mt-0.5">Track all 5 sub-stages per Fire Crystal tier. Available tiers and War Academy scale with your State Season.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 t-sub px-2.5 py-1">
-              <label for="fc-speed-input" class="text-[10px] font-extrabold uppercase t-muted whitespace-nowrap">Build Speed %</label>
-              <input id="fc-speed-input" type="number" min="0" max="1000" step="1" value="0" class="w-16 px-1.5 py-0.5 text-xs font-bold t-input text-right" />
+            <div class="t-sub px-2.5 py-1.5 space-y-0.5">
+              <div class="flex items-center gap-1.5">
+                <label for="fc-speed-input" class="text-[10px] font-extrabold uppercase t-muted whitespace-nowrap">Construction Speed %</label>
+                <input id="fc-speed-input" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="0" class="w-20 px-1.5 py-0.5 text-xs font-bold t-input text-right" />
+              </div>
+              <div class="text-[9px] font-semibold t-muted leading-tight">Find in: Power &rsaquo; Bonus Overview &rsaquo; Growth</div>
             </div>
             <button id="fc-max-all" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Target All Max FC</button>
             <button id="fc-reset-all" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">Reset Buildings</button>
@@ -455,9 +458,12 @@
             <p id="exp-subtitle" class="text-xs t-muted mt-0.5">Track Relationship Affinity (Lv. 0–100), 10-level Sigil advancements, and Skill Books of Knowledge across all available Experts.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 t-sub px-2.5 py-1">
-              <label for="exp-speed-input" class="text-[10px] font-extrabold uppercase t-muted whitespace-nowrap">Learning Speed %</label>
-              <input id="exp-speed-input" type="number" min="0" max="1000" step="1" value="0" class="w-16 px-1.5 py-0.5 text-xs font-bold t-input text-right" />
+            <div class="t-sub px-2.5 py-1.5 space-y-0.5">
+              <div class="flex items-center gap-1.5">
+                <label for="exp-speed-input" class="text-[10px] font-extrabold uppercase t-muted whitespace-nowrap">Learning Speed %</label>
+                <input id="exp-speed-input" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="0" class="w-20 px-1.5 py-0.5 text-xs font-bold t-input text-right" />
+              </div>
+              <div class="text-[9px] font-semibold t-muted leading-tight">Find in: Power &rsaquo; Bonus Overview &rsaquo; Growth</div>
             </div>
             <button id="exp-max-all" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Target All Max</button>
             <button id="exp-reset-all" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">Reset Experts</button>
@@ -482,9 +488,12 @@
             <p id="wa-subtitle" class="text-xs t-muted mt-0.5">Plan Flame Tech & Helios T11 unlocks across Infantry, Lancer, and Marksman branches.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 t-sub px-2.5 py-1">
-              <label for="wa-speed-input" class="text-[10px] font-extrabold uppercase t-muted whitespace-nowrap">Research Speed %</label>
-              <input id="wa-speed-input" type="number" min="0" max="1000" step="1" value="0" class="w-16 px-1.5 py-0.5 text-xs font-bold t-input text-right" />
+            <div class="t-sub px-2.5 py-1.5 space-y-0.5">
+              <div class="flex items-center gap-1.5">
+                <label for="wa-speed-input" class="text-[10px] font-extrabold uppercase t-muted whitespace-nowrap">Research Speed %</label>
+                <input id="wa-speed-input" type="number" min="0" max="1000" step="0.01" inputmode="decimal" value="0" class="w-20 px-1.5 py-0.5 text-xs font-bold t-input text-right" />
+              </div>
+              <div class="text-[9px] font-semibold t-muted leading-tight">Find in: Power &rsaquo; Bonus Overview &rsaquo; Growth</div>
             </div>
             <button id="wa-max-branch" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-primary">Max Infantry</button>
             <button id="wa-target-unlock" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Target T11 Unlock</button>
@@ -897,6 +906,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=2"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
