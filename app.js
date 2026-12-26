@@ -3404,15 +3404,24 @@ function renderWarAcademyTab() {
     groups.get(node.group).push(node);
   }
 
+  const isT12 = tier === 't12';
   const container = document.getElementById('wa-node-sections');
   let html = '';
   for (const [grpName, nodes] of groups.entries()) {
+    const gridCls = isT12
+      ? (nodes.length >= 5
+          ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5'
+          : (nodes.length === 4
+              ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5'
+              : 'grid grid-cols-1 md:grid-cols-3 gap-2.5'))
+      : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3';
+
     html += `<div class="t-panel p-4 space-y-3">
       <div class="pb-2 border-b t-border flex items-center justify-between">
         <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${grpName}</h3>
         <span class="text-[11px] font-bold t-muted">${activeBranch} Branch</span>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div class="${gridCls}">
         ${nodes.map(node => {
           const st = state.warAcademy.branches[activeBranch][node.id];
           const c = Math.min(node.maxLv, st.cur || 0);
@@ -3422,6 +3431,43 @@ function renderWarAcademyTab() {
           const stl = node.cum[t].steel - node.cum[c].steel;
           const sec = (node.cum[t].timeSec - node.cum[c].timeSec) / speedMult;
           const lvOpts = cur => Array.from({ length: node.maxLv + 1 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
+
+          if (isT12) {
+            return `
+              <div class="t-sub p-2.5 flex flex-col justify-between gap-2">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase t-panel t-muted">WA ${node.reqWa}</span>
+                    <button type="button" data-wa-max-node="${node.id}" title="Set Current & Target to Lv. ${node.maxLv}" class="px-2 py-0.5 text-[9px] font-extrabold uppercase ${c === node.maxLv ? 't-btn-primary' : 't-btn'}">${c === node.maxLv ? 'Maxed' : 'Max'}</button>
+                  </div>
+                  <div class="flex items-center gap-2 min-w-0">
+                    ${renderWaNodeIcon(activeBranch, node)}
+                    <div class="min-w-0">
+                      <div class="text-xs font-extrabold t-text leading-tight">${escapeHtml(node.names[activeBranch])}</div>
+                      <div class="text-[10px] t-muted leading-snug mt-0.5">${escapeHtml(node.bonus)}</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="space-y-1.5">
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur (0–${node.maxLv})</label>
+                    <select data-wa-node="${node.id}" data-wa-field="cur" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOpts(c)}</select>
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt (0–${node.maxLv})</label>
+                    <select data-wa-node="${node.id}" data-wa-field="tgt" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOpts(t)}</select>
+                  </div>
+                  <div class="text-[10px] font-semibold t-muted pt-1.5 border-t t-border flex flex-wrap gap-x-2 gap-y-0.5">
+                    <span>Shards: <strong class="t-text">${fmtNum(sh)}</strong></span>
+                    <span>RFC: <strong class="t-text">${fmtNum(rfc)}</strong></span>
+                    <span>Steel: <strong class="t-text">${fmtCompact(stl)}</strong></span>
+                    ${sec > 0 ? `<span>Time: <strong class="t-text">${fmtDuration(sec)}</strong></span>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
           return `
             <div class="t-sub p-3 space-y-2">
               <div class="flex items-start justify-between gap-2">
@@ -3449,7 +3495,6 @@ function renderWarAcademyTab() {
               </div>
               <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-2.5 gap-y-0.5">
                 <span>Shards: <strong class="t-text">${fmtNum(sh)}</strong></span>
-                ${tier === 't12' ? `<span>RFC: <strong class="t-text">${fmtNum(rfc)}</strong></span>` : ''}
                 <span>Steel: <strong class="t-text">${fmtCompact(stl)}</strong></span>
                 ${sec > 0 ? `<span>Time: <strong class="t-text">${fmtDuration(sec)}</strong></span>` : ''}
               </div>
