@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='QTXjHhnQrLBgFSyyzMPWTg==' src='https://contribution.usercontent.google.com/U4qGhTlRUpP4T1JjquA4zQm_wANOtJtVADwtb_TQIzFYOIrcQjh3iWqE0lGYro3mIn_ylwL5rEEqtXcjWk7lWNQ90nePHLSuojp3iUNMRDTBn3bkY4iFcg4zoBk6SZppZ8bs23LTKG9F0SjfKg4Y5-Ky4UlMA1rkXQttpV30OuNKMkLTUbku-N_3Qy49diTPClT05LyTuOtNWZNb6Gf3EM7O3LMnp8zmBBRTWul0nuhTWMlkMTQJ73d1mluzm7wH8NWYoMckA-tyi_jcPd_TFoj68ggFQDljMlvqQONQaEWEkfS4hA4OP3VeOvW8lYk36z7WZhmHsjtqbl1uWP380mwQt5iwrB-5FLQC8iCj19KGEIxzszr0HroGhWBoeTmWsoA98jgSnTK3bQRJZjqYH7Ibpn6F5mZpOiKEg-8xyZnY4l4ELi5yjW_XOWH-QxsYNyJXKf2ANaA_0xazWqHVmNP4szlegUwOKbOMRbAaW0VXpz9qReuKeUR9KNjRu6grnty7WyGJzx_NUQUfgdttK0fGK_Tqsd5oNOIeFQEv0p0AhDKas9KRti6SWFwnGLA0_6bpT5CaxSyBjD4cXQHeH2zu1gAGfU2dFBIuKGXZ8iP9uTl7Wcno6cCN0jKImLcBKDYkymootyMCjT35MblG-vVxZw_eR7_BFeppzIWsubN4j5-IEFLATR9iADS45ocGoPiK-Sq4fvwwYWi0ew'></script>
+<head><script type='text/javascript' nonce='kORCxTlHS/WY4qPoXBaQLw==' src='https://contribution.usercontent.google.com/x_lk1qZPu5WcXYQKsAK5Q7mffgjdx94pLS9trOmDyPwyQSMqXnz1uDHzRriF_Jw1LBqT-QhPLUZI84DASC2zc1cM10b0fyWbW60Tmgdu_grrNlBRPi_dyoiCJ9eERdTlEjNpw9Qa2855yo3qjErrma18WKIW8ROoTi86eHdzpKMwdY1yJuVqpokIOwJ3Q9EcTg5CJuR2NjJyFUW4dp53FHsn-sQQLxM_6HFcxwvLL-jZ9C6R-FmRKkQRBgi-YGq23BJ0DlWtePsp8tnQv7ydKscPNiuv0nfgvxv_Z9mnebXoGadRwtl3zmAeaagXaQkRcoqGsXv9yx8q0SdKFjTCT7RnJtaK3PkQOal4YipBxdcra1S4fvCQp32bDfLuwJykIL78MRVUEH4G6Rj7nze7s8U14IelZXNe4-x0bOI2k80yZLxAyvN3zrJ-9NASVNcB1PtMeP-5NbcfzoB2yWZ3HyZwEGcZXsVA-Nz9ZZ11r26DDJtJX2FQG1AtBSfunTrtGM8rPz7mmzCCFITLuZKO3dy1V6K-Hk1xaGdnwB6ui7CNO_Pt5lbD9NCkrnbbDXLpPakYG_9ooqkxQrVkDYL3kgb2ZYsBS7O4ZAdtkJyZ7Vcak54jQ7_Qbem8P81PBvvUkfa0MevUXGSc6G9A4xZtlaUjO3w24RkQUR7V1CD2FUY2-OZIvVMqwSBtsfoJ5kOKeCQadXvQGkfg6aBApA'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -389,6 +389,94 @@
 
         <div id="cc-kpi-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
         <div id="cc-stats-bar" class="t-sub p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold"></div>
+      </div>
+
+      <!-- Chief Charm Material Exchanges (Collapsible) -->
+      <div id="cc-exchange-panel" class="t-panel">
+        <button id="cc-ex-toggle" type="button" aria-expanded="false" aria-controls="cc-ex-body" class="w-full text-left p-3.5 sm:p-4 flex items-center justify-between gap-3 t-row cursor-pointer">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="cc-ex-chevron" class="text-xs font-extrabold t-text inline-block transition-transform duration-150" aria-hidden="true">&#9656;</span>
+              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Chief Charm Material Exchanges</h3>
+            </div>
+            <p class="text-[11px] t-muted mt-0.5">2 Guides ↔ 1 Design (500/wk) • 40 Guides or 40 Designs → 1 Charm Secret (50/wk each).</p>
+          </div>
+          <span id="cc-ex-toggle-label" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-sub t-text shrink-0">Expand</span>
+        </button>
+
+        <div id="cc-ex-body" class="hidden p-4 sm:p-5 border-t t-border space-y-4">
+          <div id="cc-ex-plan-summary" class="t-sub p-3 text-[11px] font-semibold t-muted flex flex-wrap items-center justify-between gap-2"></div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- 1. 2 Charm Guides -> 1 Charm Design (500/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cc-ex-g2d-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Charm Guides → Charm Designs</span>
+                <span class="text-[10px] font-bold t-muted">2:1 • 500/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cc-ex-g2d-in" class="block text-[9px] font-bold uppercase t-muted">Charm Guides to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cc-ex-g2d-in" type="number" min="0" step="2" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cc-ex-g2d-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cc-ex-g2d-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cc-ex-g2d-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 2. 2 Charm Designs -> 1 Charm Guide (500/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cc-ex-d2g-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Charm Designs → Charm Guides</span>
+                <span class="text-[10px] font-bold t-muted">2:1 • 500/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cc-ex-d2g-in" class="block text-[9px] font-bold uppercase t-muted">Charm Designs to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cc-ex-d2g-in" type="number" min="0" step="2" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cc-ex-d2g-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cc-ex-d2g-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cc-ex-d2g-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 3. 40 Charm Guides -> 1 Charm Secret (50/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cc-ex-g2s-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Charm Guides → Charm Secrets</span>
+                <span class="text-[10px] font-bold t-muted">40:1 • 50/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cc-ex-g2s-in" class="block text-[9px] font-bold uppercase t-muted">Charm Guides to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cc-ex-g2s-in" type="number" min="0" step="40" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cc-ex-g2s-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cc-ex-g2s-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cc-ex-g2s-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 4. 40 Charm Designs -> 1 Charm Secret (50/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cc-ex-d2s-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Charm Designs → Charm Secrets</span>
+                <span class="text-[10px] font-bold t-muted">40:1 • 50/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cc-ex-d2s-in" class="block text-[9px] font-bold uppercase t-muted">Charm Designs to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cc-ex-d2s-in" type="number" min="0" step="40" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cc-ex-d2s-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cc-ex-d2s-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cc-ex-d2s-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="cc-troop-sections" class="space-y-5"></div>
@@ -972,6 +1060,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=8"></script>
-  <script src="app.js?v=29"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

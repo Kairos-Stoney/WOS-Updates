@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v11';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v12';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -22,6 +22,8 @@ let chiefGearIconMap = {};
 let chiefGearIconCandidates = {};
 let chiefCharmIconMap = {};
 let chiefCharmIconCandidates = {};
+let charmMaterialIconMap = {};
+let charmMaterialIconCandidates = {};
 let waIconMap = {};
 let waIconCandidates = {};
 
@@ -182,6 +184,26 @@ window.handleChiefCharmIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.cc-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleCharmMaterialIconError = function(img) {
+  try {
+    const cmKey = img.dataset.cmKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = charmMaterialIconCandidates[cmKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.cm-icon-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -442,6 +464,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const fcBuildings = {};
   const chiefGear = {};
   const chiefCharms = {};
+  const charmMaterials = {};
   const waTech = {};
   const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
@@ -462,8 +485,11 @@ function mapPathsToPortraits(paths, baseUrl) {
     const hasExpertsDir = /(^|\/)experts?\//i.test(cleanPath);
     const inFcBuildingsFolder = /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
     const inPetSkillsFolder = /(^|\/)pets?\/pet[\s_-]*skills?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*skills?\//i.test(cleanPath);
-    const inChiefGearCharmsFolder = /(^|\/)chief[\s_-]*gear[\s_-]*(?:and|&)?[\s_-]*charms?\//i.test(cleanPath)
-      || /(^|\/)chief[\s_-]*(?:gear|charms?)\//i.test(cleanPath);
+    const inCharmMaterialsFolder = /(^|\/)charm[\s_-]*materials?\//i.test(cleanPath);
+    const inChiefGearCharmsFolder = !inCharmMaterialsFolder && (
+      /(^|\/)chief[\s_-]*gear[\s_-]*(?:and|&)?[\s_-]*charms?\//i.test(cleanPath)
+      || /(^|\/)chief[\s_-]*(?:gear|charms?)\//i.test(cleanPath)
+    );
     let folderExpId = null;
     if (hasExpertsDir) {
       for (const seg of dirParts) {
@@ -489,8 +515,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByWa: false
+      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByCm: false, usedByWa: false
     });
   }
 
@@ -548,7 +574,20 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
-    // 1A3. Chief Gear and Charms folder (Chief Gear and Charms/)
+    // 1A2b. Charm Materials folder (Chief Gear and Charms/Charm Materials/)
+    if (item.inCharmMaterialsFolder) {
+      let matKey = null;
+      if (/guide/i.test(item.norm)) matKey = 'guides';
+      else if (/design/i.test(item.norm)) matKey = 'designs';
+      else if (/secret/i.test(item.norm)) matKey = 'secrets';
+      if (matKey && !charmMaterials[matKey]) {
+        charmMaterials[matKey] = item.fullUrl;
+        item.usedByCm = true;
+      }
+      continue;
+    }
+
+        // 1A3. Chief Gear and Charms folder (Chief Gear and Charms/)
     if (item.inChiefGearCharmsFolder) {
       const baseNoExt = item.filename.replace(/\.[^.]+$/, '');
       const lowerNoExt = baseNoExt.toLowerCase();
@@ -709,7 +748,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg || item.usedByCm) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -732,7 +771,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, waTech };
+  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, charmMaterials, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -744,7 +783,7 @@ function updatePortraitStatusBadge() {
   const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
   const cgSlots = CHIEF_GEAR_GROUPS.flatMap(g => g.slots);
   const cgCount = cgSlots.filter(s => !!chiefGearIconMap[s.id]).length;
-  const ccCount = Object.keys(chiefCharmIconMap).length;
+  const ccCount = Object.keys(chiefCharmIconMap).length + Object.keys(charmMaterialIconMap).length;
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
@@ -773,6 +812,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           fcBuildingIconMap = parsed.fcBuildings || {};
           chiefGearIconMap = parsed.chiefGear || {};
           chiefCharmIconMap = parsed.chiefCharms || {};
+          charmMaterialIconMap = parsed.charmMaterials || {};
           waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
@@ -782,7 +822,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -794,6 +834,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     Object.keys(m.fcBuildings).length > 0 ||
     Object.keys(m.chiefGear).length > 0 ||
     Object.keys(m.chiefCharms).length > 0 ||
+    Object.keys(m.charmMaterials).length > 0 ||
     Object.keys(m.waTech).length > 0
   );
 
@@ -934,6 +975,21 @@ async function loadGitHubPortraits(forceRefresh = false) {
         mapped.chiefGear[s.id] = cands[0];
       }
     }
+    const charmMatDefs = [
+      ['guides', ['Charm Guide', 'Charm Guides', 'Guide', 'Guides']],
+      ['designs', ['Charm Design', 'Charm Designs', 'Design', 'Designs']],
+      ['secrets', ['Charm Secret', 'Charm Secrets', 'Secret', 'Secrets']]
+    ];
+    for (const [mKey, names] of charmMatDefs) {
+      const cands = [];
+      for (const nm of names) {
+        cands.push(`${base}/Chief%20Gear%20and%20Charms/Charm%20Materials/${encodeURIComponent(nm)}.png`);
+        cands.push(`${base}/Chief%20Gear%20and%20Charms/Charm%20Materials/${encodeURIComponent(nm)}.jpg`);
+        cands.push(`${base}/Chief%20Gear%20and%20Charms/Charm%20Materials/${encodeURIComponent(nm)}.webp`);
+      }
+      charmMaterialIconCandidates[mKey] = cands;
+      mapped.charmMaterials[mKey] = cands[0];
+    }
     for (const node of WA_NODE_TEMPLATES) {
       if (node.tier !== 't11') continue;
       for (const br of WA_BRANCHES) {
@@ -958,6 +1014,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     fcBuildingIconMap = mapped.fcBuildings;
     chiefGearIconMap = mapped.chiefGear;
     chiefCharmIconMap = mapped.chiefCharms;
+    charmMaterialIconMap = mapped.charmMaterials;
     waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
@@ -972,6 +1029,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
   fcBuildingIconMap = mapped.fcBuildings;
   chiefGearIconMap = mapped.chiefGear;
   chiefCharmIconMap = mapped.chiefCharms;
+  charmMaterialIconMap = mapped.charmMaterials;
   waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
@@ -985,6 +1043,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         fcBuildings: fcBuildingIconMap,
         chiefGear: chiefGearIconMap,
         chiefCharms: chiefCharmIconMap,
+        charmMaterials: charmMaterialIconMap,
         waTech: waIconMap
       }));
     } catch (e) {}
@@ -1124,6 +1183,16 @@ function renderChiefCharmIcon(troop, step, size = 22) {
   `;
 }
 
+function renderCharmMaterialIcon(matKey, label, size = 20) {
+  const url = charmMaterialIconMap[matKey] || '';
+  if (!url) return '';
+  return `
+    <span class="cm-icon-wrap relative inline-block shrink-0 overflow-hidden t-panel align-middle" style="width:${size}px;height:${size}px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(label)}" loading="lazy" data-cm-key="${matKey}" data-cand-idx="0" onerror="window.handleCharmMaterialIconError(this)" class="w-full h-full object-contain block" />
+    </span>
+  `;
+}
+
 function renderWaNodeIcon(branch, node) {
   const waKey = `${branch}:${node.id}`;
   const url = waIconMap[waKey] || '';
@@ -1171,6 +1240,16 @@ function createEmptyChiefCharms() {
     }
   }
   return out;
+}
+
+function createEmptyChiefCharmExchange() {
+  return {
+    open: false,
+    g2d: 0,
+    d2g: 0,
+    g2s: 0,
+    d2s: 0
+  };
 }
 
 function createEmptyPets() {
@@ -1291,6 +1370,7 @@ function createDefaultState() {
     gearScope: 'active',
     chiefGear: createEmptyChiefGear(),
     chiefCharms: createEmptyChiefCharms(),
+    chiefCharmExchange: createEmptyChiefCharmExchange(),
     pets: createEmptyPets(),
     fcBuildings: createEmptyFcBuildings(),
     experts: createEmptyExperts(),
@@ -1439,6 +1519,17 @@ function normalizeChiefCharms(raw) {
       });
     }
   }
+  return base;
+}
+
+function normalizeChiefCharmExchange(raw) {
+  const base = createEmptyChiefCharmExchange();
+  if (!raw || typeof raw !== 'object') return base;
+  base.open = raw.open === true;
+  base.g2d = Math.max(0, Number(raw.g2d) || 0);
+  base.d2g = Math.max(0, Number(raw.d2g) || 0);
+  base.g2s = Math.max(0, Number(raw.g2s) || 0);
+  base.d2s = Math.max(0, Number(raw.d2s) || 0);
   return base;
 }
 
@@ -1608,6 +1699,7 @@ function loadState() {
       gearScope: parsed.gearScope === 'all' ? 'all' : 'active',
       chiefGear: normalizeChiefGear(parsed.chiefGear),
       chiefCharms: normalizeChiefCharms(parsed.chiefCharms),
+      chiefCharmExchange: normalizeChiefCharmExchange(parsed.chiefCharmExchange),
       pets: normalizePets(parsed.pets),
       fcBuildings: normalizeFcBuildings(parsed.fcBuildings),
       experts: normalizeExperts(parsed.experts),
@@ -2379,6 +2471,39 @@ function initHeaderControls() {
     saveState();
     renderChiefCharmsTab();
   });
+
+  // Chief Charm Material Exchanges Controls
+  document.getElementById('cc-ex-toggle').addEventListener('click', () => {
+    state.chiefCharmExchange.open = !state.chiefCharmExchange.open;
+    saveState();
+    updateChiefCharmExchangeUI();
+  });
+
+  const bindCcExchange = (key, inputId, maxWkBtnId, maxWkVal, ownedBtnId, getOwnedFn) => {
+    const inp = document.getElementById(inputId);
+    inp.addEventListener('input', e => {
+      state.chiefCharmExchange[key] = Math.max(0, Number(e.target.value) || 0);
+      saveState();
+      updateChiefCharmExchangeUI();
+    });
+    document.getElementById(maxWkBtnId).addEventListener('click', () => {
+      state.chiefCharmExchange[key] = maxWkVal;
+      inp.value = String(maxWkVal);
+      saveState();
+      updateChiefCharmExchangeUI();
+    });
+    document.getElementById(ownedBtnId).addEventListener('click', () => {
+      const owned = Math.max(0, Number(getOwnedFn()) || 0);
+      state.chiefCharmExchange[key] = owned;
+      inp.value = String(owned);
+      saveState();
+      updateChiefCharmExchangeUI();
+    });
+  };
+  bindCcExchange('g2d', 'cc-ex-g2d-in', 'cc-ex-g2d-maxwk', 1000, 'cc-ex-g2d-owned', () => (state.inventory.chiefCharms.guides || 0) + getWarChantYield(state.inventory).charmGuides);
+  bindCcExchange('d2g', 'cc-ex-d2g-in', 'cc-ex-d2g-maxwk', 1000, 'cc-ex-d2g-owned', () => (state.inventory.chiefCharms.designs || 0) + getWarChantYield(state.inventory).charmDesigns);
+  bindCcExchange('g2s', 'cc-ex-g2s-in', 'cc-ex-g2s-maxwk', 2000, 'cc-ex-g2s-owned', () => (state.inventory.chiefCharms.guides || 0) + getWarChantYield(state.inventory).charmGuides);
+  bindCcExchange('d2s', 'cc-ex-d2s-in', 'cc-ex-d2s-maxwk', 2000, 'cc-ex-d2s-owned', () => (state.inventory.chiefCharms.designs || 0) + getWarChantYield(state.inventory).charmDesigns);
 
   // Pets Controls
   document.getElementById('pets-max-all').addEventListener('click', () => {
@@ -3733,19 +3858,107 @@ function renderChiefGearTab() {
 /* =========================================================================
    10. TAB 5: CHIEF CHARMS CALCULATOR
    ========================================================================= */
-function buildChiefCharmOptions(selectedIdx) {
-  const grouped = new Map();
+function getCharmStepLevel(step) {
+  if (!step || step.idx === 0) return 0;
+  const m = /^Lv\.\s*(\d+)/i.exec(step.label);
+  return m ? Number(m[1]) : 0;
+}
+
+function getCharmStepsForLevel(lv) {
+  const out = [];
   for (const s of CHIEF_CHARM_STEPS) {
-    if (!grouped.has(s.group)) grouped.set(s.group, []);
-    grouped.get(s.group).push(s);
-  }
-  let out = '';
-  for (const [grp, items] of grouped.entries()) {
-    out += `<optgroup label="${escapeHtml(grp)}">` +
-      items.map(s => `<option value="${s.idx}" ${s.idx === selectedIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('') +
-      `</optgroup>`;
+    if (getCharmStepLevel(s) === lv) out.push(s);
   }
   return out;
+}
+
+function buildCharmLevelOptions(selectedLv, minLv) {
+  let out = '';
+  for (let lv = minLv; lv <= 18; lv++) {
+    const lbl = lv === 0 ? 'Not Equipped' : `Lv. ${lv}`;
+    out += `<option value="${lv}" ${lv === selectedLv ? 'selected' : ''}>${lbl}</option>`;
+  }
+  return out;
+}
+
+function buildCharmSubstageOptions(lv, selectedIdx, minIdx) {
+  const steps = getCharmStepsForLevel(lv).filter(s => s.idx >= minIdx);
+  return steps.map(s => {
+    const m = /\((S\d+)\)/.exec(s.label);
+    const shortLbl = m ? m[1] : (lv === 0 ? '—' : 'Base');
+    return `<option value="${s.idx}" ${s.idx === selectedIdx ? 'selected' : ''}>${shortLbl}</option>`;
+  }).join('');
+}
+
+let lastCcNeeds = { guides: 0, designs: 0, secrets: 0 };
+
+function updateChiefCharmExchangeUI(syncInputs = false) {
+  const ex = state.chiefCharmExchange || createEmptyChiefCharmExchange();
+  state.chiefCharmExchange = ex;
+
+  const isOpen = ex.open === true;
+  const bodyEl = document.getElementById('cc-ex-body');
+  const toggleBtn = document.getElementById('cc-ex-toggle');
+  const toggleLbl = document.getElementById('cc-ex-toggle-label');
+  const chevronEl = document.getElementById('cc-ex-chevron');
+  if (bodyEl) bodyEl.classList.toggle('hidden', !isOpen);
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  if (toggleLbl) toggleLbl.textContent = isOpen ? 'Collapse' : 'Expand';
+  if (chevronEl) chevronEl.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
+
+  if (syncInputs) {
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v || 0); };
+    setVal('cc-ex-g2d-in', ex.g2d);
+    setVal('cc-ex-d2g-in', ex.d2g);
+    setVal('cc-ex-g2s-in', ex.g2s);
+    setVal('cc-ex-d2s-in', ex.d2s);
+  }
+
+  // Summary strip showing how many exchanges/weeks cover current net charm needs
+  const sumEl = document.getElementById('cc-ex-plan-summary');
+  if (sumEl) {
+    const nG = lastCcNeeds.guides || 0;
+    const nD = lastCcNeeds.designs || 0;
+    const nS = lastCcNeeds.secrets || 0;
+    if (nG + nD + nS === 0) {
+      sumEl.innerHTML = `<span>Current Plan Net Needs: <strong class="t-text">0</strong> — Set charm targets below or enter amounts to simulate exchanges.</span>`;
+    } else {
+      const parts = [];
+      if (nD > 0) parts.push(`Need ${fmtNum(nD)} Designs → <strong class="t-text">${fmtNum(nD * 2)} Guides</strong> (${Math.ceil(nD / 500)} wk${Math.ceil(nD / 500) === 1 ? '' : 's'})`);
+      if (nG > 0) parts.push(`Need ${fmtNum(nG)} Guides → <strong class="t-text">${fmtNum(nG * 2)} Designs</strong> (${Math.ceil(nG / 500)} wk${Math.ceil(nG / 500) === 1 ? '' : 's'})`);
+      if (nS > 0) parts.push(`Need ${fmtNum(nS)} Secrets → <strong class="t-text">${fmtNum(nS * 40)} Guides/Designs</strong> (${Math.ceil(nS / 50)} wk${Math.ceil(nS / 50) === 1 ? '' : 's'} single / ${Math.ceil(nS / 100)} wk${Math.ceil(nS / 100) === 1 ? '' : 's'} both)`);
+      sumEl.innerHTML = parts.map(p => `<span>${p}</span>`).join('');
+    }
+  }
+
+  const setExTitle = (elId, fromKey, fromLbl, toKey, toLbl) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.innerHTML = `${renderCharmMaterialIcon(fromKey, fromLbl, 20)}<span>${fromLbl}</span><span class="t-muted">→</span>${renderCharmMaterialIcon(toKey, toLbl, 20)}<span>${toLbl}</span>`;
+  };
+  setExTitle('cc-ex-g2d-title', 'guides', 'Charm Guides', 'designs', 'Charm Designs');
+  setExTitle('cc-ex-d2g-title', 'designs', 'Charm Designs', 'guides', 'Charm Guides');
+  setExTitle('cc-ex-g2s-title', 'guides', 'Charm Guides', 'secrets', 'Charm Secrets');
+  setExTitle('cc-ex-d2s-title', 'designs', 'Charm Designs', 'secrets', 'Charm Secrets');
+
+  const renderExOut = (elId, inputAmt, ratio, weeklyCap, outKey, outName, inName) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const amt = Math.max(0, Number(inputAmt) || 0);
+    const gained = Math.floor(amt / ratio);
+    const leftover = amt % ratio;
+    const weeks = gained > 0 ? Math.ceil(gained / weeklyCap) : 0;
+    const outIcon = renderCharmMaterialIcon(outKey, outName, 16);
+    el.innerHTML = `
+      <div class="flex items-center gap-1.5 flex-wrap">${outIcon}<span>${outName} Gained: <strong class="t-text">${fmtNum(gained)}</strong>${leftover ? ` <span class="text-[10px]">(${fmtNum(leftover)} leftover ${inName})</span>` : ''}</span></div>
+      <div>Exchange Time (${fmtNum(weeklyCap)}/wk cap): <strong class="t-text">${weeks} ${weeks === 1 ? 'Week' : 'Weeks'}</strong>${gained > weeklyCap ? ` <span class="text-[10px]">(max ${fmtNum(weeklyCap)}/wk)</span>` : ''}</div>
+    `;
+  };
+
+  renderExOut('cc-ex-g2d-out', ex.g2d, 2, 500, 'designs', 'Charm Designs', 'Guides');
+  renderExOut('cc-ex-d2g-out', ex.d2g, 2, 500, 'guides', 'Charm Guides', 'Designs');
+  renderExOut('cc-ex-g2s-out', ex.g2s, 40, 50, 'secrets', 'Charm Secrets', 'Guides');
+  renderExOut('cc-ex-d2s-out', ex.d2s, 40, 50, 'secrets', 'Charm Secrets', 'Designs');
 }
 
 function renderChiefCharmsTab() {
@@ -3779,6 +3992,8 @@ function renderChiefCharmsTab() {
   const netDesigns = Math.max(0, totDesigns - ownDesigns);
   const netSecrets = Math.max(0, totSecrets - ownSecrets);
 
+  lastCcNeeds = { guides: netGuides, designs: netDesigns, secrets: netSecrets };
+
   document.getElementById('cc-kpi-cards').innerHTML = [
     renderKpiCard('Charm Guides', fmtNum(netGuides), `Gross: ${fmtNum(totGuides)} • Own: ${fmtNum(ownGuides)}${wc.charmGuides ? ' (incl. War Chant)' : ''}`),
     renderKpiCard('Charm Designs', fmtNum(netDesigns), `Gross: ${fmtNum(totDesigns)} • Own: ${fmtNum(ownDesigns)}${wc.charmDesigns ? ' (incl. War Chant)' : ''}`),
@@ -3789,6 +4004,8 @@ function renderChiefCharmsTab() {
     <span>Charm Power Gain: <strong class="t-text">+${fmtCompact(tgtPower - curPower)}</strong></span>
     <span>Inf: <strong class="t-text">+${troopBonusTgt.Infantry.toFixed(1)}%</strong> • Lan: <strong class="t-text">+${troopBonusTgt.Lancer.toFixed(1)}%</strong> • Mrk: <strong class="t-text">+${troopBonusTgt.Marksman.toFixed(1)}%</strong> <span class="t-muted">(Lethality & Health)</span></span>
   `;
+
+  updateChiefCharmExchangeUI(true);
 
   const container = document.getElementById('cc-troop-sections');
   container.innerHTML = CHIEF_GEAR_GROUPS.map(grp => `
@@ -3812,6 +4029,11 @@ function renderChiefCharmsTab() {
                 const c = Math.min(CC_MAX_IDX, slot.cur || 0);
                 const t = Math.min(CC_MAX_IDX, Math.max(c, slot.tgt || 0));
                 const cStep = CHIEF_CHARM_STEPS[c];
+                const tStep = CHIEF_CHARM_STEPS[t];
+                const cLv = getCharmStepLevel(cStep);
+                const tLv = getCharmStepLevel(tStep);
+                const cSteps = getCharmStepsForLevel(cLv);
+                const tSteps = getCharmStepsForLevel(tLv).filter(st => st.idx >= c);
                 const g = CC_CUM[t].guides - CC_CUM[c].guides;
                 const d = CC_CUM[t].designs - CC_CUM[c].designs;
                 const sec = CC_CUM[t].secrets - CC_CUM[c].secrets;
@@ -3825,8 +4047,20 @@ function renderChiefCharmsTab() {
                       <span class="t-muted">G:${fmtNum(g)} • D:${fmtNum(d)}${sec ? ` • S:${fmtNum(sec)}` : ''}</span>
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
-                      <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="cur" class="w-full px-1.5 py-1 text-xs font-bold t-select">${buildChiefCharmOptions(c)}</select>
-                      <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="tgt" class="w-full px-1.5 py-1 text-xs font-bold t-select">${buildChiefCharmOptions(t)}</select>
+                      <div>
+                        <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Cur Level / Stage</label>
+                        <div class="grid grid-cols-12 gap-1">
+                          <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="curLv" class="col-span-7 w-full px-1 py-1 text-[11px] font-bold t-select">${buildCharmLevelOptions(cLv, 0)}</select>
+                          <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="cur" ${cSteps.length <= 1 ? 'disabled' : ''} class="col-span-5 w-full px-1 py-1 text-[11px] font-bold t-select ${cSteps.length <= 1 ? 'opacity-50' : ''}">${buildCharmSubstageOptions(cLv, c, 0)}</select>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Tgt Level / Stage</label>
+                        <div class="grid grid-cols-12 gap-1">
+                          <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="tgtLv" class="col-span-7 w-full px-1 py-1 text-[11px] font-bold t-select">${buildCharmLevelOptions(tLv, cLv)}</select>
+                          <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="tgt" ${tSteps.length <= 1 ? 'disabled' : ''} class="col-span-5 w-full px-1 py-1 text-[11px] font-bold t-select ${tSteps.length <= 1 ? 'opacity-50' : ''}">${buildCharmSubstageOptions(tLv, t, c)}</select>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 `;
@@ -3844,8 +4078,23 @@ function renderChiefCharmsTab() {
       const { ccPiece, ccIdx, ccField } = sel.dataset;
       const val = Number(e.target.value) || 0;
       const item = state.chiefCharms[ccPiece][Number(ccIdx)];
-      item[ccField] = val;
-      if (ccField === 'cur' && item.tgt < val) item.tgt = val;
+
+      if (ccField === 'curLv') {
+        const steps = getCharmStepsForLevel(val);
+        if (steps.length > 0) {
+          item.cur = steps[0].idx;
+          if (item.tgt < item.cur) item.tgt = item.cur;
+        }
+      } else if (ccField === 'tgtLv') {
+        const steps = getCharmStepsForLevel(val).filter(st => st.idx >= (item.cur || 0));
+        if (steps.length > 0) {
+          item.tgt = steps[0].idx;
+        }
+      } else {
+        item[ccField] = Math.min(CC_MAX_IDX, Math.max(0, val));
+        if (ccField === 'cur' && item.tgt < item.cur) item.tgt = item.cur;
+      }
+
       saveState();
       renderChiefCharmsTab();
     });
