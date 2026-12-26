@@ -1915,7 +1915,9 @@ function createDefaultState() {
       selectedExpertId: EXPERTS[0].id,
       rosterSearch: '',
       rosterGen: 'All',
+      rosterRarity: 'All',
       rosterTroop: 'All',
+      rosterStatus: 'All',
       rosterSort: 'gen_asc',
       upgMode: 'planned',
       upgSearch: '',
@@ -2936,16 +2938,71 @@ function initHeaderControls() {
     renameModal.classList.remove('flex');
   });
 
-  // Roster Filter Events
+  // Roster Filter & Picker Events
+  const onRosterFilterChange = () => {
+    saveState();
+    renderRosterListOnly(true);
+  };
   document.getElementById('roster-search').addEventListener('input', e => {
     state.ui.rosterSearch = e.target.value;
-    saveState();
-    renderRosterListOnly();
+    onRosterFilterChange();
+  });
+  document.getElementById('roster-gen-filter').addEventListener('change', e => {
+    state.ui.rosterGen = e.target.value;
+    onRosterFilterChange();
+  });
+  document.getElementById('roster-rarity-filter').addEventListener('change', e => {
+    state.ui.rosterRarity = e.target.value;
+    onRosterFilterChange();
+  });
+  document.getElementById('roster-troop-filter').addEventListener('change', e => {
+    state.ui.rosterTroop = e.target.value;
+    onRosterFilterChange();
+  });
+  document.getElementById('roster-status-filter').addEventListener('change', e => {
+    state.ui.rosterStatus = e.target.value;
+    onRosterFilterChange();
   });
   document.getElementById('roster-sort').addEventListener('change', e => {
     state.ui.rosterSort = e.target.value;
+    onRosterFilterChange();
+  });
+  document.getElementById('roster-clear-filters').addEventListener('click', () => {
+    state.ui.rosterSearch = '';
+    state.ui.rosterGen = 'All';
+    state.ui.rosterRarity = 'All';
+    state.ui.rosterTroop = 'All';
+    state.ui.rosterStatus = 'All';
+    saveState();
+    renderRosterTab();
+  });
+  document.getElementById('hero-picker-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    const menu = document.getElementById('hero-picker-menu');
+    const btn = document.getElementById('hero-picker-btn');
+    if (!menu || !btn) return;
+    const isHidden = menu.classList.toggle('hidden');
+    btn.setAttribute('aria-expanded', String(!isHidden));
+  });
+  document.getElementById('hero-prev-btn').addEventListener('click', () => {
+    const filtered = getFilteredRosterHeroes();
+    if (filtered.length === 0) return;
+    const curIdx = filtered.findIndex(h => h.id === state.ui.selectedHeroId);
+    const prevIdx = curIdx >= 0 ? (curIdx - 1 + filtered.length) % filtered.length : filtered.length - 1;
+    state.ui.selectedHeroId = filtered[prevIdx].id;
     saveState();
     renderRosterListOnly();
+    renderHeroStudio();
+  });
+  document.getElementById('hero-next-btn').addEventListener('click', () => {
+    const filtered = getFilteredRosterHeroes();
+    if (filtered.length === 0) return;
+    const curIdx = filtered.findIndex(h => h.id === state.ui.selectedHeroId);
+    const nextIdx = curIdx >= 0 ? (curIdx + 1) % filtered.length : 0;
+    state.ui.selectedHeroId = filtered[nextIdx].id;
+    saveState();
+    renderRosterListOnly();
+    renderHeroStudio();
   });
 
   // Upgrades Tab Controls
@@ -3300,21 +3357,31 @@ function initHeaderControls() {
   });
 
   document.addEventListener('click', e => {
-    const wrap = document.getElementById('exp-picker-wrap');
-    const menu = document.getElementById('exp-picker-menu');
-    const btn = document.getElementById('exp-picker-btn');
-    if (wrap && menu && !menu.classList.contains('hidden') && !wrap.contains(e.target)) {
-      menu.classList.add('hidden');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
+    for (const [wId, mId, bId] of [
+      ['exp-picker-wrap', 'exp-picker-menu', 'exp-picker-btn'],
+      ['hero-picker-wrap', 'hero-picker-menu', 'hero-picker-btn']
+    ]) {
+      const wrap = document.getElementById(wId);
+      const menu = document.getElementById(mId);
+      const btn = document.getElementById(bId);
+      if (wrap && menu && !menu.classList.contains('hidden') && !wrap.contains(e.target)) {
+        menu.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }
     }
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    const menu = document.getElementById('exp-picker-menu');
-    const btn = document.getElementById('exp-picker-btn');
-    if (menu && !menu.classList.contains('hidden')) {
-      menu.classList.add('hidden');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
+    for (const [mId, bId] of [
+      ['exp-picker-menu', 'exp-picker-btn'],
+      ['hero-picker-menu', 'hero-picker-btn']
+    ]) {
+      const menu = document.getElementById(mId);
+      const btn = document.getElementById(bId);
+      if (menu && !menu.classList.contains('hidden')) {
+        menu.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }
     }
   });
 
@@ -3538,54 +3605,32 @@ function initHeaderControls() {
 /* =========================================================================
    6. TAB 1: HERO ROSTER & STUDIO
    ========================================================================= */
-function renderRosterTab() {
-  const searchEl = document.getElementById('roster-search');
-  const sortEl = document.getElementById('roster-sort');
-  if (searchEl && searchEl.value !== state.ui.rosterSearch) searchEl.value = state.ui.rosterSearch;
-  if (sortEl) sortEl.value = state.ui.rosterSort;
-
-  const gens = ['All', ...getAvailableGenerations()];
-  if (!gens.includes(state.ui.rosterGen)) state.ui.rosterGen = 'All';
-  const genChips = document.getElementById('roster-gen-chips');
-  genChips.innerHTML = gens.map(g => `
-    <button type="button" data-gen="${g}" class="px-2.5 py-1 text-[11px] font-extrabold uppercase shrink-0 ${state.ui.rosterGen === g ? 't-btn-primary' : 't-btn'}">${g}</button>
-  `).join('');
-  genChips.querySelectorAll('button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.ui.rosterGen = btn.dataset.gen;
-      saveState();
-      renderRosterTab();
-    });
-  });
-
-  const troops = ['All', 'Marksman', 'Lancer', 'Infantry'];
-  const troopChips = document.getElementById('roster-troop-chips');
-  troopChips.innerHTML = troops.map(t => `
-    <button type="button" data-troop="${t}" class="px-2 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase ${state.ui.rosterTroop === t ? 't-btn-primary' : 't-btn'}">${t}</button>
-  `).join('');
-  troopChips.querySelectorAll('button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.ui.rosterTroop = btn.dataset.troop;
-      saveState();
-      renderRosterTab();
-    });
-  });
-
-  renderRosterListOnly();
-  renderHeroStudio();
-}
-
-function renderRosterListOnly() {
+function getFilteredRosterHeroes() {
   const avail = getAvailableHeroes();
   const q = (state.ui.rosterSearch || '').trim().toLowerCase();
-  let filtered = avail.filter(h => {
-    if (state.ui.rosterGen !== 'All' && h.gen !== state.ui.rosterGen) return false;
-    if (state.ui.rosterTroop !== 'All' && h.type !== state.ui.rosterTroop) return false;
-    if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q)) return false;
+  const genF = state.ui.rosterGen || 'All';
+  const rarF = state.ui.rosterRarity || 'All';
+  const trpF = state.ui.rosterTroop || 'All';
+  const stF = state.ui.rosterStatus || 'All';
+
+  const filtered = avail.filter(h => {
+    if (genF !== 'All' && h.gen !== genF) return false;
+    if (rarF !== 'All' && h.rarity !== rarF) return false;
+    if (trpF !== 'All' && h.type !== trpF) return false;
+    if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q) && !h.type.toLowerCase().includes(q)) return false;
+    if (stF !== 'All') {
+      const p = getHeroProgress(h.id);
+      const st = calcHeroStats(h, p);
+      if (stF === 'Unlocked' && st.isLocked) return false;
+      if (stF === 'Locked' && !st.isLocked) return false;
+      if (stF === 'Planned' && !st.hasPlan) return false;
+      if (stF === 'Maxed' && st.progressPct < 100) return false;
+      if (stF === 'InProgress' && (st.isLocked || st.progressPct >= 100)) return false;
+    }
     return true;
   });
 
-  const sortMode = state.ui.rosterSort;
+  const sortMode = state.ui.rosterSort || 'gen_asc';
   filtered.sort((a, b) => {
     if (sortMode === 'gen_asc') return a.genOrder - b.genOrder || TROOP_ORDER[a.type] - TROOP_ORDER[b.type];
     if (sortMode === 'gen_desc') return b.genOrder - a.genOrder || TROOP_ORDER[a.type] - TROOP_ORDER[b.type];
@@ -3595,68 +3640,172 @@ function renderRosterListOnly() {
       const pb = calcHeroStats(b, getHeroProgress(b.id)).progressPct;
       return pb - pa || a.genOrder - b.genOrder;
     }
+    if (sortMode === 'progress_asc') {
+      const pa = calcHeroStats(a, getHeroProgress(a.id)).progressPct;
+      const pb = calcHeroStats(b, getHeroProgress(b.id)).progressPct;
+      return pa - pb || a.genOrder - b.genOrder;
+    }
     return 0;
   });
+  return filtered;
+}
 
-  document.getElementById('roster-count-badge').textContent = `${filtered.length} / ${avail.length}`;
-  const listEl = document.getElementById('roster-list');
-  if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="p-6 text-center text-xs font-semibold t-muted t-sub">No heroes match your current filters.</div>`;
-    return;
+function renderRosterTab() {
+  const searchEl = document.getElementById('roster-search');
+  const genEl = document.getElementById('roster-gen-filter');
+  const rarEl = document.getElementById('roster-rarity-filter');
+  const trpEl = document.getElementById('roster-troop-filter');
+  const stEl = document.getElementById('roster-status-filter');
+  const sortEl = document.getElementById('roster-sort');
+
+  const gens = ['All', ...getAvailableGenerations()];
+  if (!gens.includes(state.ui.rosterGen)) state.ui.rosterGen = 'All';
+  if (genEl) {
+    genEl.innerHTML = gens.map(g =>
+      `<option value="${g}" ${state.ui.rosterGen === g ? 'selected' : ''}>${g === 'All' ? 'All Gens' : g}</option>`
+    ).join('');
+  }
+  if (searchEl && searchEl.value !== (state.ui.rosterSearch || '')) searchEl.value = state.ui.rosterSearch || '';
+  if (rarEl) rarEl.value = state.ui.rosterRarity || 'All';
+  if (trpEl) trpEl.value = state.ui.rosterTroop || 'All';
+  if (stEl) stEl.value = state.ui.rosterStatus || 'All';
+  if (sortEl) sortEl.value = state.ui.rosterSort || 'gen_asc';
+
+  renderRosterListOnly(false);
+  renderHeroStudio();
+}
+
+function renderRosterListOnly(autoSelectOnFilter = false) {
+  const avail = getAvailableHeroes();
+  const filtered = getFilteredRosterHeroes();
+  const hasFilters = !!(
+    (state.ui.rosterSearch || '').trim() ||
+    (state.ui.rosterGen && state.ui.rosterGen !== 'All') ||
+    (state.ui.rosterRarity && state.ui.rosterRarity !== 'All') ||
+    (state.ui.rosterTroop && state.ui.rosterTroop !== 'All') ||
+    (state.ui.rosterStatus && state.ui.rosterStatus !== 'All')
+  );
+
+  const clearBtn = document.getElementById('roster-clear-filters');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hasFilters);
+
+  let selectedHeroChanged = false;
+  if (autoSelectOnFilter && filtered.length > 0 && !filtered.some(h => h.id === state.ui.selectedHeroId)) {
+    state.ui.selectedHeroId = filtered[0].id;
+    saveState();
+    selectedHeroChanged = true;
   }
 
-  const groups = new Map();
-  for (const h of filtered) {
-    const key = sortMode === 'gen_asc' || sortMode === 'gen_desc' ? h.gen : 'Filtered Roster';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(h);
+  const selectedHero = HERO_MAP[state.ui.selectedHeroId] || filtered[0] || avail[0];
+  const selIdx = filtered.findIndex(h => h.id === (selectedHero && selectedHero.id));
+
+  // Count badge (matches Expert Select format: "pos / total" or "0 / total")
+  const countBadge = document.getElementById('roster-count-badge');
+  if (countBadge) {
+    if (filtered.length === 0) {
+      countBadge.textContent = `0 / ${avail.length}`;
+    } else if (selIdx >= 0) {
+      countBadge.textContent = hasFilters
+        ? `${selIdx + 1} / ${filtered.length} (${avail.length} total)`
+        : `${selIdx + 1} / ${filtered.length}`;
+    } else {
+      countBadge.textContent = `${filtered.length} / ${avail.length}`;
+    }
   }
 
-  let html = '';
-  for (const [grpName, heroes] of groups.entries()) {
-    html += `<div class="space-y-1.5">
-      <div class="flex items-center justify-between px-2 py-1 t-sub text-[10px] font-extrabold uppercase tracking-wider t-muted">
-        <span>${grpName}</span>
-        <span>${heroes.length}</span>
+  const prevBtn = document.getElementById('hero-prev-btn');
+  const nextBtn = document.getElementById('hero-next-btn');
+  const navDisabled = filtered.length <= 1;
+  if (prevBtn) { prevBtn.disabled = navDisabled; prevBtn.classList.toggle('opacity-50', navDisabled); }
+  if (nextBtn) { nextBtn.disabled = navDisabled; nextBtn.classList.toggle('opacity-50', navDisabled); }
+
+  // Render Hero Picker Button (selected hero summary)
+  const pickerBtn = document.getElementById('hero-picker-btn');
+  if (pickerBtn && selectedHero) {
+    const p = getHeroProgress(selectedHero.id);
+    const st = calcHeroStats(selectedHero, p);
+    const badgeCls = selectedHero.rarity === 'Rare' ? 'badge-rare' : (selectedHero.rarity === 'Epic' ? 'badge-epic' : 'badge-mythic');
+    const borderCol = selectedHero.rarity === 'Rare' ? '#1d4ed8' : (selectedHero.rarity === 'Epic' ? '#6d28d9' : '#d97706');
+    pickerBtn.style.borderLeftColor = borderCol;
+    pickerBtn.innerHTML = `
+      <div class="flex items-center gap-2.5 min-w-0">
+        ${renderHeroAvatar(selectedHero, 'sm')}
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs sm:text-sm font-extrabold t-text truncate">${escapeHtml(selectedHero.name)}</span>
+            <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${badgeCls} shrink-0">${selectedHero.gen}</span>
+            <span class="text-[10px] font-bold t-muted hidden sm:inline shrink-0">• ${selectedHero.type}</span>
+          </div>
+          <div class="text-[10px] font-semibold t-muted truncate">
+            Lv.${p.level} • ${p.stars === null ? 'Locked' : `${p.stars}★ ${p.tier}`} • <strong class="t-text">${st.progressPct}%</strong>${st.hasPlan ? ' • Planned' : ''}
+          </div>
+        </div>
       </div>
-      <div class="space-y-1">
-        ${heroes.map(h => {
+      <span class="text-xs font-extrabold t-muted shrink-0" aria-hidden="true">&#9662;</span>
+    `;
+  }
+
+  // Render Hero Picker Dropdown Menu
+  const menuEl = document.getElementById('hero-picker-menu');
+  if (menuEl) {
+    if (filtered.length === 0) {
+      menuEl.innerHTML = `<div class="p-4 text-center text-xs font-semibold t-muted">No heroes match your current filters.</div>`;
+    } else {
+      const sortMode = state.ui.rosterSort || 'gen_asc';
+      const groups = new Map();
+      for (const h of filtered) {
+        const key = (sortMode === 'gen_asc' || sortMode === 'gen_desc') ? h.gen : `Matching Heroes (${filtered.length})`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(h);
+      }
+
+      let menuHtml = '';
+      for (const [grpName, heroes] of groups.entries()) {
+        menuHtml += `<div class="px-3 py-1.5 t-sub text-[10px] font-extrabold uppercase tracking-wider t-muted border-b t-border flex items-center justify-between"><span>${grpName}</span><span>${heroes.length}</span></div>`;
+        menuHtml += heroes.map(h => {
           const p = getHeroProgress(h.id);
           const st = calcHeroStats(h, p);
-          const active = state.ui.selectedHeroId === h.id;
+          const isAct = selectedHero && selectedHero.id === h.id;
           const badgeCls = h.rarity === 'Rare' ? 'badge-rare' : (h.rarity === 'Epic' ? 'badge-epic' : 'badge-mythic');
           return `
-            <button type="button" data-select-hero="${h.id}" class="w-full text-left p-2.5 border t-border flex items-center gap-3 t-row ${active ? 't-row-active' : ''}">
-              ${renderHeroAvatar(h, 'sm')}
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-sm font-extrabold t-text truncate">${escapeHtml(h.name)}</span>
-                  <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${badgeCls}">${h.gen}</span>
-                </div>
-                <div class="flex items-center justify-between gap-2 text-[11px] t-muted mt-0.5">
-                  <span class="truncate">${h.type} • Lv.${p.level} • ${p.stars === null ? 'Locked' : `${p.stars}★ ${p.tier}`}</span>
-                  <span class="font-bold t-text shrink-0">${st.progressPct}%</span>
-                </div>
-                <div class="w-full h-1.5 mt-1.5" style="background:var(--bar-track)">
-                  <div class="h-full" style="width:${st.progressPct}%;background:var(--accent)"></div>
+            <button type="button" role="option" aria-selected="${isAct}" data-select-hero="${h.id}" class="w-full text-left px-3 py-2 flex items-center justify-between gap-2.5 border-b t-border t-row cursor-pointer ${isAct ? 't-row-active' : ''}">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                ${renderHeroAvatar(h, 'sm')}
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs sm:text-sm font-extrabold t-text truncate">${escapeHtml(h.name)}</span>
+                    <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${badgeCls} shrink-0">${h.gen}</span>
+                    ${st.hasPlan ? '<span class="px-1 py-0.5 text-[8px] font-extrabold uppercase t-sub t-text shrink-0">Plan</span>' : ''}
+                  </div>
+                  <div class="text-[10px] font-semibold t-muted truncate">${h.type} • Lv.${p.level} • ${p.stars === null ? 'Locked' : `${p.stars}★ ${p.tier}`}</div>
+                  <div class="w-full h-1 mt-1" style="background:var(--bar-track)">
+                    <div class="h-full" style="width:${st.progressPct}%;background:var(--accent)"></div>
+                  </div>
                 </div>
               </div>
+              <span class="text-[10px] font-extrabold t-text shrink-0">${st.progressPct}%</span>
             </button>
           `;
-        }).join('')}
-      </div>
-    </div>`;
-  }
-  listEl.innerHTML = html;
+        }).join('');
+      }
+      menuEl.innerHTML = menuHtml;
 
-  listEl.querySelectorAll('[data-select-hero]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.ui.selectedHeroId = btn.dataset.selectHero;
-      saveState();
-      renderRosterListOnly();
-      renderHeroStudio();
-    });
-  });
+      menuEl.querySelectorAll('[data-select-hero]').forEach(opt => {
+        opt.addEventListener('click', () => {
+          state.ui.selectedHeroId = opt.dataset.selectHero;
+          saveState();
+          menuEl.classList.add('hidden');
+          if (pickerBtn) pickerBtn.setAttribute('aria-expanded', 'false');
+          renderRosterListOnly();
+          renderHeroStudio();
+        });
+      });
+    }
+  }
+
+  if (selectedHeroChanged) {
+    renderHeroStudio();
+  }
 }
 
 function renderHeroStudio() {
