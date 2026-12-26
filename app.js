@@ -1,15 +1,17 @@
 'use strict';
 
 /* =========================================================================
-   2. GITHUB PORTRAIT LOADER (Kairos-Stoney/WOS-Headshots)
+   2. GITHUB PORTRAIT & ICON LOADER (Kairos-Stoney/WOS-Images)
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
-const GITHUB_REPO = 'WOS-Headshots';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v4';
+const GITHUB_REPO = 'WOS-Images';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v6';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
 let petPortraitCandidates = {};
+let waIconMap = {};
+let waIconCandidates = {};
 
 function normalizeHeroKey(str) {
   return String(str || '')
@@ -59,6 +61,26 @@ window.handlePetPortraitError = function(img) {
   }
 };
 
+window.handleWaIconError = function(img) {
+  try {
+    const waKey = img.dataset.waKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = waIconCandidates[waKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.wa-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
 function buildHeroNormLookup() {
   const normToId = {};
   for (const h of HEROES) {
@@ -101,11 +123,68 @@ function buildPetNormLookup() {
   return normToId;
 }
 
+function detectTroopFromPath(cleanPath) {
+  const withoutExt = String(cleanPath || '').replace(/\.[^.]+$/, '').toLowerCase();
+  const tokens = withoutExt.split(/[^a-z0-9]+/).filter(Boolean);
+  for (const tk of tokens) {
+    if (tk === 'infantry' || tk === 'inf') return 'Infantry';
+    if (tk === 'lancer' || tk === 'lancers' || tk === 'lan') return 'Lancer';
+    if (tk === 'marksman' || tk === 'marksmen' || tk === 'mrk' || tk === 'mark') return 'Marksman';
+  }
+  return null;
+}
+
+function stripWaDecorators(filename) {
+  const withoutExt = String(filename || '').replace(/\.[^.]+$/, '').toLowerCase();
+  const tokens = withoutExt.split(/[^a-z0-9]+/).filter(Boolean);
+  const drop = new Set([
+    'infantry', 'inf', 'lancer', 'lancers', 'lan', 'marksman', 'marksmen', 'mrk', 'mark',
+    't11', 't12', 'wa', 'waracademy', 'research', 'tech', 'icon', 'img', 'image', 'upgrade'
+  ]);
+  return tokens.filter(t => !drop.has(t)).join('');
+}
+
+function buildWaNodeLookup() {
+  // Maps normalized name -> array of { branch, nodeId }
+  const exactMap = {};
+  const strippedMap = {};
+  const addEntry = (map, key, val) => {
+    if (!key) return;
+    if (!map[key]) map[key] = [];
+    if (!map[key].some(x => x.branch === val.branch && x.nodeId === val.nodeId)) {
+      map[key].push(val);
+    }
+  };
+
+  for (const node of WA_NODE_TEMPLATES) {
+    for (const br of WA_BRANCHES) {
+      const name = node.names && node.names[br];
+      if (!name) continue;
+      const entry = { branch: br, nodeId: node.id };
+      const normName = normalizeHeroKey(name);
+      const normNoTroop = stripWaDecorators(name);
+      addEntry(exactMap, normName, entry);
+      addEntry(exactMap, normalizeHeroKey(`${name} ${br}`), entry);
+      addEntry(exactMap, normalizeHeroKey(`${br} ${name}`), entry);
+      addEntry(strippedMap, normNoTroop, entry);
+      // Helpful aliases for Helios sub-techs (e.g., "Training", "Healing", "First Aid", "Helios")
+      if (node.id === 'helios') addEntry(strippedMap, 'helios', entry);
+      if (node.id === 'training') addEntry(strippedMap, 'training', entry);
+      if (node.id === 'healing') addEntry(strippedMap, 'healing', entry);
+      if (node.id === 'firstaid') addEntry(strippedMap, 'firstaid', entry);
+    }
+  }
+  return { exactMap, strippedMap };
+}
+
 function mapPathsToPortraits(paths, baseUrl) {
   const heroLookup = buildHeroNormLookup();
   const petLookup = buildPetNormLookup();
+  const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
   const heroes = {};
   const pets = {};
+  const waTech = {};
+  const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
   const entries = [];
 
@@ -117,12 +196,17 @@ function mapPathsToPortraits(paths, baseUrl) {
     const stripped = norm
       .replace(/^(pet|pets|wos)/, '')
       .replace(/(pet|pets|avatar|icon|headshot|portrait|img|image)$/, '');
+    const waStripped = stripWaDecorators(filename);
+    const detectedBranch = detectTroopFromPath(cleanPath);
     const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
     const fullUrl = `${baseUrl}/${encodedPath}`;
-    entries.push({ cleanPath, norm, stripped, fullUrl, usedByHero: false });
+    entries.push({
+      cleanPath, filename, norm, stripped, waStripped, detectedBranch, fullUrl,
+      usedByHero: false, usedByPet: false, usedByWa: false
+    });
   }
 
-  // Pass 1: Exact normalized matches for heroes and pets
+  // Pass 1: Exact normalized matches for heroes, pets, and War Academy tech icons
   for (const item of entries) {
     const heroId = heroLookup[item.norm] || heroLookup[item.stripped];
     if (heroId && !heroes[heroId]) {
@@ -133,33 +217,65 @@ function mapPathsToPortraits(paths, baseUrl) {
     const petId = petLookup[item.norm] || petLookup[item.stripped];
     if (petId && !pets[petId]) {
       pets[petId] = item.fullUrl;
+      item.usedByPet = true;
     }
+
+    if (!item.usedByHero && !item.usedByPet) {
+      const waCandidates = waExactMap[item.norm] || waStrippedMap[item.waStripped] || null;
+      if (waCandidates && waCandidates.length > 0) {
+        if (item.detectedBranch) {
+          const branchMatch = waCandidates.find(c => c.branch === item.detectedBranch);
+          if (branchMatch) {
+            const k = `${branchMatch.branch}:${branchMatch.nodeId}`;
+            if (!waTech[k]) waTech[k] = item.fullUrl;
+            item.usedByWa = true;
+          }
+        } else if (waCandidates.length === 1) {
+          const only = waCandidates[0];
+          const k = `${only.branch}:${only.nodeId}`;
+          if (!waTech[k]) waTech[k] = item.fullUrl;
+          item.usedByWa = true;
+        } else {
+          // Shared node name across branches (e.g., Flame Squad.png, Flame Legion.png)
+          for (const c of waCandidates) {
+            const k = `${c.branch}:${c.nodeId}`;
+            if (!waGenericFallback[k]) waGenericFallback[k] = item.fullUrl;
+          }
+          item.usedByWa = true;
+        }
+      }
+    }
+  }
+
+  // Fill any branch-specific gaps with generic shared War Academy icons
+  for (const [k, url] of Object.entries(waGenericFallback)) {
+    if (!waTech[k]) waTech[k] = url;
   }
 
   // Pass 2: Flexible substring match for any remaining unmatched pets
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero) continue;
+    if (item.usedByHero || item.usedByWa) continue;
     for (const [key, petId] of petKeysSorted) {
       if (pets[petId]) continue;
       if (key.length >= 4 && (item.norm.includes(key) || item.stripped.includes(key))) {
         pets[petId] = item.fullUrl;
+        item.usedByPet = true;
         break;
       }
     }
   }
 
-  return { heroes, pets };
+  return { heroes, pets, waTech };
 }
 
 function updatePortraitStatusBadge() {
   const hCount = Object.keys(portraitMap).length;
   const pCount = Object.keys(petPortraitMap).length;
-  setPortraitStatus(
-    pCount > 0
-      ? `Portraits: ${hCount}/${HEROES.length} • Pets: ${pCount}/${PETS.length}`
-      : `Portraits: ${hCount}/${HEROES.length} • Pets: 0/${PETS.length}`
-  );
+  const waCount = Object.keys(waIconMap).length;
+  const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}`];
+  if (waCount > 0) parts.push(`WA: ${waCount}`);
+  setPortraitStatus(parts.join(' • '));
 }
 
 async function loadGitHubPortraits(forceRefresh = false) {
@@ -175,6 +291,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         ) {
           portraitMap = parsed.heroes || {};
           petPortraitMap = parsed.pets || {};
+          waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
           return;
@@ -183,10 +300,10 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {} };
+  let mapped = { heroes: {}, pets: {}, waTech: {} };
   const branches = ['main', 'master'];
 
-  // 1. Check live GitHub Trees API first so newly uploaded portraits/pets appear immediately
+  // 1. Check live GitHub Trees API first so newly uploaded portraits/icons appear immediately
   for (const branch of branches) {
     try {
       const treeRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${branch}?recursive=1`);
@@ -195,13 +312,13 @@ async function loadGitHubPortraits(forceRefresh = false) {
       if (treeData && Array.isArray(treeData.tree)) {
         const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
         mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
-        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
+        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.waTech).length > 0) break;
       }
     } catch (e) {}
   }
 
   // 2. Fallback to jsDelivr CDN if GitHub API is rate-limited or unreachable
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.waTech).length === 0) {
     for (const branch of branches) {
       try {
         const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
@@ -210,23 +327,24 @@ async function loadGitHubPortraits(forceRefresh = false) {
         if (data && Array.isArray(data.files) && data.files.length > 0) {
           const paths = data.files.map(f => f.name);
           mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
-          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
+          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.waTech).length > 0) break;
         }
       } catch (e) {}
     }
   }
 
   // 3. Final direct-URL fallback if both listing APIs are blocked
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.waTech).length === 0) {
     const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
     for (const h of HEROES) {
       const rawName = h.name;
       const lowerName = rawName.toLowerCase();
       const cands = [
+        `${base}/Heroes/${encodeURIComponent(rawName)}.png`,
+        `${base}/Heroes/${encodeURIComponent(lowerName)}.png`,
+        `${base}/Heroes/${encodeURIComponent(rawName)}.jpg`,
         `${base}/${encodeURIComponent(rawName)}.png`,
-        `${base}/${encodeURIComponent(lowerName)}.png`,
-        `${base}/${encodeURIComponent(rawName)}.jpg`,
-        `${base}/${encodeURIComponent(lowerName)}.jpg`
+        `${base}/${encodeURIComponent(lowerName)}.png`
       ];
       portraitCandidates[h.id] = cands;
       mapped.heroes[h.id] = cands[0];
@@ -245,8 +363,25 @@ async function loadGitHubPortraits(forceRefresh = false) {
       petPortraitCandidates[pet.id] = cands;
       mapped.pets[pet.id] = cands[0];
     }
+    for (const node of WA_NODE_TEMPLATES) {
+      if (node.tier !== 't11') continue;
+      for (const br of WA_BRANCHES) {
+        const name = node.names[br];
+        const waKey = `${br}:${node.id}`;
+        const cands = [
+          `${base}/War-Academy/${encodeURIComponent(br)}/${encodeURIComponent(name)}.png`,
+          `${base}/War-Academy/${encodeURIComponent(br)}/${encodeURIComponent(name)}.jpg`,
+          `${base}/War-Academy/${encodeURIComponent(name)}.png`,
+          `${base}/WarAcademy/${encodeURIComponent(br)}/${encodeURIComponent(name)}.png`,
+          `${base}/${encodeURIComponent(name)}.png`
+        ];
+        waIconCandidates[waKey] = cands;
+        mapped.waTech[waKey] = cands[0];
+      }
+    }
     portraitMap = mapped.heroes;
     petPortraitMap = mapped.pets;
+    waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
     return;
@@ -254,10 +389,11 @@ async function loadGitHubPortraits(forceRefresh = false) {
 
   portraitMap = mapped.heroes;
   petPortraitMap = mapped.pets;
+  waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
     try {
-      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap }));
+      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap, waTech: waIconMap }));
     } catch (e) {}
   }
   renderActiveTab();
@@ -300,6 +436,18 @@ function renderPetAvatar(pet) {
         <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
       </svg>
       ${url ? `<img src="${url}" alt="${escapeHtml(pet.name)}" loading="lazy" data-pet-id="${pet.id}" data-cand-idx="0" onerror="window.handlePetPortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+    </div>
+  `;
+}
+
+function renderWaNodeIcon(branch, node) {
+  const waKey = `${branch}:${node.id}`;
+  const url = waIconMap[waKey] || '';
+  if (!url) return '';
+  const name = (node.names && node.names[branch]) || node.id;
+  return `
+    <div class="wa-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:42px;height:42px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(name)}" loading="lazy" data-wa-key="${waKey}" data-cand-idx="0" onerror="window.handleWaIconError(this)" class="w-full h-full object-cover block" />
     </div>
   `;
 }
@@ -3277,9 +3425,12 @@ function renderWarAcademyTab() {
           return `
             <div class="t-sub p-3 space-y-2">
               <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-xs font-extrabold t-text truncate">${escapeHtml(node.names[activeBranch])}</div>
-                  <div class="text-[10px] t-muted">${escapeHtml(node.bonus)}</div>
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${renderWaNodeIcon(activeBranch, node)}
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold t-text truncate">${escapeHtml(node.names[activeBranch])}</div>
+                    <div class="text-[10px] t-muted leading-snug">${escapeHtml(node.bonus)}</div>
+                  </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase t-panel t-muted">WA ${node.reqWa}</span>
