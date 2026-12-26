@@ -2412,6 +2412,41 @@ function calcGearPieceCost(piece, redAllowed) {
   return { xp, stones, mithril, mythicGear };
 }
 
+function calcGearPieceStats(slotId, rarity, isLegendary, lvl, mastery) {
+  const safeLv = Math.min(200, Math.max(0, Number(lvl) || 0));
+  const safeMast = (rarity === 'Mythic') ? Math.min(20, Math.max(0, Number(mastery) || 0)) : 0;
+  const rMult = HERO_GEAR_RARITY_STAT_MULT[rarity] ?? 1.0;
+  const basePct = Math.round(((HERO_GEAR_BASE_STATS[safeLv] || 0) * rMult) * 100) / 100;
+  const masteryMult = 1 + safeMast * 0.10;
+  const totalPrimaryPct = Math.round((basePct * masteryMult) * 100) / 100;
+
+  let expAtk = 0, expDef = 0, explHp = 0, explAtk = 0, explDef = 0;
+  if (isLegendary && safeLv >= 120) {
+    const gates = HERO_GEAR_EMPOWERMENT_BUFFS[slotId] || [];
+    for (const g of gates) {
+      if (safeLv >= g.level) {
+        expAtk += g.expAtk;
+        expDef += g.expDef;
+        explHp += g.explHp;
+        explAtk += g.explAtk;
+        explDef += g.explDef;
+      }
+    }
+  }
+  return {
+    basePct,
+    mastery: safeMast,
+    masteryBonusPct: safeMast * 10,
+    masteryMult,
+    totalPrimaryPct,
+    expAtk,
+    expDef,
+    explHp,
+    explAtk,
+    explDef
+  };
+}
+
 function calcPetCost(pet, curLv, tgtLv, curSkill, tgtSkill) {
   const cfg = PET_RARITY_DATA[pet.rarity];
   const maxAdv = Math.floor(cfg.maxLv / 10);
@@ -4037,18 +4072,95 @@ function renderGearTab() {
     { id: 'Mythic', label: 'Org', title: 'Mythic (Orange)', color: '#b45309' }
   ];
 
+  // Aggregate Current, Target & Max Expedition Buffs per Troop for Active Set
+  const troopBuffs = {};
+  for (const troop of GEAR_TROOPS) {
+    const agg = {
+      curLeth: 0, tgtLeth: 0, maxLeth: 0,
+      curHp: 0, tgtHp: 0, maxHp: 0,
+      curAtk: 0, tgtAtk: 0, maxAtk: 0,
+      curDef: 0, tgtDef: 0, maxDef: 0,
+      hasRed: false
+    };
+    for (const slot of GEAR_SLOTS) {
+      const n = normalizeGearPiece(activeSet.pieces[troop][slot.id], redAllowed);
+      const curSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.curLvl, n.curMastery);
+      const tgtSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.tgtLvl, n.tgtMastery);
+      const maxSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.maxLvl, n.isMythic ? n.maxMast : 0);
+      if (slot.stat === 'Lethality') {
+        agg.curLeth += curSt.totalPrimaryPct;
+        agg.tgtLeth += tgtSt.totalPrimaryPct;
+        agg.maxLeth += maxSt.totalPrimaryPct;
+      } else {
+        agg.curHp += curSt.totalPrimaryPct;
+        agg.tgtHp += tgtSt.totalPrimaryPct;
+        agg.maxHp += maxSt.totalPrimaryPct;
+      }
+      if (n.isLegendary) agg.hasRed = true;
+      agg.curAtk += curSt.expAtk;
+      agg.tgtAtk += tgtSt.expAtk;
+      agg.maxAtk += maxSt.expAtk;
+      agg.curDef += curSt.expDef;
+      agg.tgtDef += tgtSt.expDef;
+      agg.maxDef += maxSt.expDef;
+    }
+    troopBuffs[troop] = agg;
+  }
+
+  const fmtStatPair = (cur, tgt) => {
+    const cStr = `+${cur.toFixed(2)}%`;
+    return tgt > cur + 0.001 ? `${cStr} → +${tgt.toFixed(2)}%` : cStr;
+  };
+  const fmtIntPair = (cur, tgt) => {
+    const cStr = `+${cur}%`;
+    return tgt > cur ? `${cStr} → +${tgt}%` : cStr;
+  };
+
+  const gearStatsBar = document.getElementById('gear-stats-bar');
+  if (gearStatsBar) {
+    gearStatsBar.innerHTML = GEAR_TROOPS.map(troop => {
+      const a = troopBuffs[troop];
+      return `
+        <div class="t-panel p-2 space-y-0.5">
+          <div class="text-[10px] font-extrabold uppercase t-text">${troop} Buffs <span class="font-semibold t-muted">(${escapeHtml(activeSet.name)})</span></div>
+          <div class="text-[10px] font-semibold t-muted">Leth: <strong class="t-text">${fmtStatPair(a.curLeth, a.tgtLeth)}</strong> <span class="opacity-75">(Max +${a.maxLeth.toFixed(0)}%)</span></div>
+          <div class="text-[10px] font-semibold t-muted">Health: <strong class="t-text">${fmtStatPair(a.curHp, a.tgtHp)}</strong> <span class="opacity-75">(Max +${a.maxHp.toFixed(0)}%)</span></div>
+          ${a.hasRed ? `<div class="text-[10px] font-semibold t-muted">Emp ATK: <strong class="t-text">${fmtIntPair(a.curAtk, a.tgtAtk)}</strong> • DEF: <strong class="t-text">${fmtIntPair(a.curDef, a.tgtDef)}</strong> <span class="opacity-75">(Max +${a.maxAtk}%/+${a.maxDef}%)</span></div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
   const container = document.getElementById('gear-troop-sections');
-  container.innerHTML = GEAR_TROOPS.map(troop => `
+  container.innerHTML = GEAR_TROOPS.map(troop => {
+    const a = troopBuffs[troop];
+    return `
     <div class="t-panel p-4 space-y-3">
-      <div class="flex items-center justify-between pb-2 border-b t-border">
-        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${troop} Hero Gear</h3>
-        <span class="text-[11px] font-bold t-muted">${escapeHtml(activeSet.name)}</span>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b t-border">
+        <div class="flex items-center gap-2">
+          <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${troop} Hero Gear</h3>
+          <span class="text-[11px] font-bold t-muted">• ${escapeHtml(activeSet.name)}</span>
+        </div>
+        <div class="text-[10px] font-semibold t-muted flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span>Lethality: <strong class="t-text">${fmtStatPair(a.curLeth, a.tgtLeth)}</strong></span>
+          <span>Health: <strong class="t-text">${fmtStatPair(a.curHp, a.tgtHp)}</strong></span>
+          ${a.hasRed ? `<span>ATK/DEF: <strong class="t-text">${fmtIntPair(a.curAtk, a.tgtAtk)}</strong> / <strong class="t-text">${fmtIntPair(a.curDef, a.tgtDef)}</strong></span>` : ''}
+        </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         ${GEAR_SLOTS.map(slot => {
           const p = activeSet.pieces[troop][slot.id];
           const n = normalizeGearPiece(p, redAllowed);
           const cost = calcGearPieceCost(p, redAllowed);
+          const curSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.curLvl, n.curMastery);
+          const tgtSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.tgtLvl, n.tgtMastery);
+          const maxSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.maxLvl, n.isMythic ? n.maxMast : 0);
+          const maxTierLbl = n.isLegendary
+            ? 'Red +100 / M20'
+            : (n.isMythic ? 'Lv.100 / M10' : `${n.rarity} Lv.100`);
+          const curTierLbl = `${formatGearLevelLabel(n.curLvl)}${n.isMythic ? ` / M${n.curMastery}` : ''}`;
+          const tgtTierLbl = `${formatGearLevelLabel(n.tgtLvl)}${n.isMythic ? ` / M${n.tgtMastery}` : ''}`;
+          const hasUpgrade = (n.tgtLvl > n.curLvl) || (n.tgtMastery > n.curMastery);
           const matchedRarity = RARITY_BTNS.find(r => r.id === n.rarity);
           const borderHex = n.isLegendary
             ? '#b91c1c'
@@ -4083,6 +4195,14 @@ function renderGearTab() {
                 </div>
               `}
 
+              <!-- Max & Current Buffs (Based on Level & Mastery) -->
+              <div class="t-panel p-2 text-[10px] leading-snug t-muted space-y-0.5">
+                <div>Max (${maxTierLbl}): <strong class="t-text">+${maxSt.totalPrimaryPct.toFixed(2)}%</strong> ${slot.stat}</div>
+                <div>Cur (${curTierLbl}): <strong class="t-text">+${curSt.totalPrimaryPct.toFixed(2)}%</strong>${n.isMythic && curSt.mastery > 0 ? ` <span class="text-[9px] opacity-80">(${curSt.basePct.toFixed(2)}% × ${curSt.masteryMult.toFixed(1)}×)</span>` : ''}</div>
+                ${hasUpgrade ? `<div>Tgt (${tgtTierLbl}): <strong class="t-text">+${tgtSt.totalPrimaryPct.toFixed(2)}%</strong> <span class="text-[9px]">(+${(tgtSt.totalPrimaryPct - curSt.totalPrimaryPct).toFixed(2)}%)</span></div>` : ''}
+                ${n.isLegendary ? `<div class="pt-0.5 border-t t-border text-[9px]">Emp: ATK <strong class="t-text">${fmtIntPair(curSt.expAtk, tgtSt.expAtk)}</strong> • DEF <strong class="t-text">${fmtIntPair(curSt.expDef, tgtSt.expDef)}</strong> <span class="opacity-75">(Max +${maxSt.expAtk}%/+${maxSt.expDef}%)</span></div>` : ''}
+              </div>
+
               <div class="grid grid-cols-2 gap-1.5">
                 <div>
                   <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Level</label>
@@ -4111,7 +4231,8 @@ function renderGearTab() {
         }).join('')}
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   container.querySelectorAll('button[data-g-rarity]').forEach(btn => {
     btn.addEventListener('click', () => {

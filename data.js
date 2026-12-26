@@ -107,6 +107,54 @@ const GEAR_SLOTS = Object.freeze([
   { id: 'boots', name: 'Boots', stat: 'Lethality' }
 ]);
 
+// Hero Gear Base Expedition Stats Bonus (%) by Enhancement Level (0..200)
+// Mythic Lv 1–100: exact wiki table (3.80% -> 50.00%, +7/15% per level, truncated to 2 decimals)
+// Legendary Red +1–+100 (idx 101–200): 50.25% -> 75.00% (+0.25% per level; x3.0 at M20 = 225.00%)
+const HERO_GEAR_BASE_STATS = Object.freeze(Array.from({ length: 201 }, (_, lv) => {
+  if (lv <= 0) return 0;
+  if (lv <= 100) return Math.floor((3.80 + (lv - 1) * (7 / 15)) * 100 + 1e-9) / 100;
+  return Math.round((50 + (lv - 100) * 0.25) * 100) / 100;
+}));
+
+const HERO_GEAR_RARITY_STAT_MULT = Object.freeze({
+  Uncommon: 0.40,
+  Rare: 0.60,
+  Epic: 0.80,
+  Mythic: 1.00
+});
+
+// Legendary (Red) Empowerment Milestone Buffs (+20, +40, +60, +80, +100)
+const HERO_GEAR_EMPOWERMENT_BUFFS = Object.freeze({
+  goggles: [
+    { level: 120, expAtk: 20, expDef: 0, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 140, expAtk: 0, expDef: 0, explHp: 7.5, explAtk: 0, explDef: 0 },
+    { level: 160, expAtk: 0, expDef: 30, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 180, expAtk: 0, expDef: 0, explHp: 0, explAtk: 15, explDef: 0 },
+    { level: 200, expAtk: 50, expDef: 0, explHp: 0, explAtk: 0, explDef: 0 }
+  ],
+  belt: [
+    { level: 120, expAtk: 20, expDef: 0, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 140, expAtk: 0, expDef: 0, explHp: 7.5, explAtk: 0, explDef: 0 },
+    { level: 160, expAtk: 0, expDef: 30, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 180, expAtk: 0, expDef: 0, explHp: 0, explAtk: 15, explDef: 0 },
+    { level: 200, expAtk: 50, expDef: 0, explHp: 0, explAtk: 0, explDef: 0 }
+  ],
+  gauntlets: [
+    { level: 120, expAtk: 0, expDef: 20, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 140, expAtk: 0, expDef: 0, explHp: 7.5, explAtk: 0, explDef: 0 },
+    { level: 160, expAtk: 30, expDef: 0, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 180, expAtk: 0, expDef: 0, explHp: 0, explAtk: 0, explDef: 15 },
+    { level: 200, expAtk: 0, expDef: 50, explHp: 0, explAtk: 0, explDef: 0 }
+  ],
+  boots: [
+    { level: 120, expAtk: 0, expDef: 20, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 140, expAtk: 0, expDef: 0, explHp: 7.5, explAtk: 0, explDef: 0 },
+    { level: 160, expAtk: 30, expDef: 0, explHp: 0, explAtk: 0, explDef: 0 },
+    { level: 180, expAtk: 0, expDef: 0, explHp: 0, explAtk: 0, explDef: 15 },
+    { level: 200, expAtk: 0, expDef: 50, explHp: 0, explAtk: 0, explDef: 0 }
+  ]
+});
+
 // Chief Gear Slots (6 pieces, 2 per troop class — ordered top-to-bottom to match Chief Profile)
 const CHIEF_GEAR_GROUPS = Object.freeze([
   { troop: 'Lancer', stat: 'Lancer Attack & Defense', slots: [
