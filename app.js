@@ -5,11 +5,13 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v6';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v7';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
 let petPortraitCandidates = {};
+let expertPortraitMap = {};
+let expertPortraitCandidates = {};
 let waIconMap = {};
 let waIconCandidates = {};
 
@@ -48,6 +50,24 @@ window.handlePetPortraitError = function(img) {
     const petId = img.dataset.petId;
     const idx = Number(img.dataset.candIdx || 0) + 1;
     const cands = petPortraitCandidates[petId] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleExpertPortraitError = function(img) {
+  try {
+    const expId = img.dataset.expId;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = expertPortraitCandidates[expId] || [];
     if (idx < cands.length) {
       img.dataset.candIdx = String(idx);
       img.src = cands[idx];
@@ -123,6 +143,14 @@ function buildPetNormLookup() {
   return normToId;
 }
 
+function buildExpertNormLookup() {
+  const normToId = {};
+  for (const e of EXPERTS) {
+    normToId[normalizeHeroKey(e.name)] = e.id;
+  }
+  return normToId;
+}
+
 function detectTroopFromPath(cleanPath) {
   const withoutExt = String(cleanPath || '').replace(/\.[^.]+$/, '').toLowerCase();
   const tokens = withoutExt.split(/[^a-z0-9]+/).filter(Boolean);
@@ -180,9 +208,11 @@ function buildWaNodeLookup() {
 function mapPathsToPortraits(paths, baseUrl) {
   const heroLookup = buildHeroNormLookup();
   const petLookup = buildPetNormLookup();
+  const expertLookup = buildExpertNormLookup();
   const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
   const heroes = {};
   const pets = {};
+  const experts = {};
   const waTech = {};
   const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
@@ -194,33 +224,42 @@ function mapPathsToPortraits(paths, baseUrl) {
     const filename = cleanPath.split('/').pop();
     const norm = normalizeHeroKey(filename);
     const stripped = norm
-      .replace(/^(pet|pets|wos)/, '')
-      .replace(/(pet|pets|avatar|icon|headshot|portrait|img|image)$/, '');
+      .replace(/^(pet|pets|expert|experts|wos)/, '')
+      .replace(/(pet|pets|expert|experts|avatar|icon|headshot|portrait|img|image)$/, '');
     const waStripped = stripWaDecorators(filename);
     const detectedBranch = detectTroopFromPath(cleanPath);
+    const inExpertsFolder = /(^|\/)experts?\//i.test(cleanPath);
     const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
-      cleanPath, filename, norm, stripped, waStripped, detectedBranch, fullUrl,
-      usedByHero: false, usedByPet: false, usedByWa: false
+      cleanPath, filename, norm, stripped, waStripped, detectedBranch, inExpertsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByExpert: false, usedByWa: false
     });
   }
 
-  // Pass 1: Exact normalized matches for heroes, pets, and War Academy tech icons
+  // Pass 1: Exact normalized matches for heroes, pets, experts, and War Academy tech icons
   for (const item of entries) {
-    const heroId = heroLookup[item.norm] || heroLookup[item.stripped];
-    if (heroId && !heroes[heroId]) {
-      heroes[heroId] = item.fullUrl;
-      item.usedByHero = true;
+    const expId = expertLookup[item.norm] || expertLookup[item.stripped];
+    if (expId && (!experts[expId] || item.inExpertsFolder)) {
+      experts[expId] = item.fullUrl;
+      item.usedByExpert = true;
     }
 
-    const petId = petLookup[item.norm] || petLookup[item.stripped];
-    if (petId && !pets[petId]) {
-      pets[petId] = item.fullUrl;
-      item.usedByPet = true;
+    if (!item.inExpertsFolder) {
+      const heroId = heroLookup[item.norm] || heroLookup[item.stripped];
+      if (heroId && !heroes[heroId]) {
+        heroes[heroId] = item.fullUrl;
+        item.usedByHero = true;
+      }
+
+      const petId = petLookup[item.norm] || petLookup[item.stripped];
+      if (petId && !pets[petId]) {
+        pets[petId] = item.fullUrl;
+        item.usedByPet = true;
+      }
     }
 
-    if (!item.usedByHero && !item.usedByPet) {
+    if (!item.usedByHero && !item.usedByPet && !item.usedByExpert) {
       const waCandidates = waExactMap[item.norm] || waStrippedMap[item.waStripped] || null;
       if (waCandidates && waCandidates.length > 0) {
         if (item.detectedBranch) {
@@ -252,10 +291,23 @@ function mapPathsToPortraits(paths, baseUrl) {
     if (!waTech[k]) waTech[k] = url;
   }
 
-  // Pass 2: Flexible substring match for any remaining unmatched pets
+  // Pass 2: Flexible substring match for any remaining unmatched pets & experts
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
+  const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
     if (item.usedByHero || item.usedByWa) continue;
+    if (item.inExpertsFolder) {
+      for (const [key, expId] of expKeysSorted) {
+        if (experts[expId]) continue;
+        if (key.length >= 4 && (item.norm.includes(key) || item.stripped.includes(key))) {
+          experts[expId] = item.fullUrl;
+          item.usedByExpert = true;
+          break;
+        }
+      }
+      continue;
+    }
+    if (item.usedByExpert) continue;
     for (const [key, petId] of petKeysSorted) {
       if (pets[petId]) continue;
       if (key.length >= 4 && (item.norm.includes(key) || item.stripped.includes(key))) {
@@ -266,14 +318,16 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, waTech };
+  return { heroes, pets, experts, waTech };
 }
 
 function updatePortraitStatusBadge() {
   const hCount = Object.keys(portraitMap).length;
   const pCount = Object.keys(petPortraitMap).length;
+  const eCount = Object.keys(expertPortraitMap).length;
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}`];
+  if (eCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
   setPortraitStatus(parts.join(' • '));
 }
@@ -291,6 +345,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         ) {
           portraitMap = parsed.heroes || {};
           petPortraitMap = parsed.pets || {};
+          expertPortraitMap = parsed.experts || {};
           waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
@@ -300,7 +355,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, experts: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   // 1. Check live GitHub Trees API first so newly uploaded portraits/icons appear immediately
@@ -312,13 +367,13 @@ async function loadGitHubPortraits(forceRefresh = false) {
       if (treeData && Array.isArray(treeData.tree)) {
         const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
         mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
-        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.waTech).length > 0) break;
+        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.waTech).length > 0) break;
       }
     } catch (e) {}
   }
 
   // 2. Fallback to jsDelivr CDN if GitHub API is rate-limited or unreachable
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.waTech).length === 0) {
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.waTech).length === 0) {
     for (const branch of branches) {
       try {
         const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
@@ -327,14 +382,14 @@ async function loadGitHubPortraits(forceRefresh = false) {
         if (data && Array.isArray(data.files) && data.files.length > 0) {
           const paths = data.files.map(f => f.name);
           mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
-          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.waTech).length > 0) break;
+          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.waTech).length > 0) break;
         }
       } catch (e) {}
     }
   }
 
   // 3. Final direct-URL fallback if both listing APIs are blocked
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.waTech).length === 0) {
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.waTech).length === 0) {
     const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
     for (const h of HEROES) {
       const rawName = h.name;
@@ -363,6 +418,19 @@ async function loadGitHubPortraits(forceRefresh = false) {
       petPortraitCandidates[pet.id] = cands;
       mapped.pets[pet.id] = cands[0];
     }
+    for (const exp of EXPERTS) {
+      const rawName = exp.name;
+      const lowerName = rawName.toLowerCase();
+      const cands = [
+        `${base}/Experts/${encodeURIComponent(rawName)}.png`,
+        `${base}/Experts/${encodeURIComponent(lowerName)}.png`,
+        `${base}/Experts/${encodeURIComponent(rawName)}.jpg`,
+        `${base}/Experts/${encodeURIComponent(lowerName)}.jpg`,
+        `${base}/Experts/${encodeURIComponent(rawName)}.webp`
+      ];
+      expertPortraitCandidates[exp.id] = cands;
+      mapped.experts[exp.id] = cands[0];
+    }
     for (const node of WA_NODE_TEMPLATES) {
       if (node.tier !== 't11') continue;
       for (const br of WA_BRANCHES) {
@@ -381,6 +449,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     }
     portraitMap = mapped.heroes;
     petPortraitMap = mapped.pets;
+    expertPortraitMap = mapped.experts;
     waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
@@ -389,11 +458,12 @@ async function loadGitHubPortraits(forceRefresh = false) {
 
   portraitMap = mapped.heroes;
   petPortraitMap = mapped.pets;
+  expertPortraitMap = mapped.experts;
   waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
     try {
-      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap, waTech: waIconMap }));
+      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap, experts: expertPortraitMap, waTech: waIconMap }));
     } catch (e) {}
   }
   renderActiveTab();
@@ -436,6 +506,20 @@ function renderPetAvatar(pet) {
         <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
       </svg>
       ${url ? `<img src="${url}" alt="${escapeHtml(pet.name)}" loading="lazy" data-pet-id="${pet.id}" data-cand-idx="0" onerror="window.handlePetPortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+    </div>
+  `;
+}
+
+function renderExpertAvatar(exp) {
+  const initials = exp.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const url = expertPortraitMap[exp.id] || '';
+  return `
+    <div class="relative shrink-0 overflow-hidden" style="width:52px;height:52px;border:2px solid #6d28d9;background:#4c1d95;">
+      <svg viewBox="0 0 64 64" class="w-full h-full block" aria-hidden="true">
+        <rect width="64" height="64" fill="#4c1d95" />
+        <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
+      </svg>
+      ${url ? `<img src="${url}" alt="${escapeHtml(exp.name)}" loading="lazy" data-exp-id="${exp.id}" data-cand-idx="0" onerror="window.handleExpertPortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
     </div>
   `;
 }
@@ -3349,6 +3433,12 @@ function renderFcBuildingsTab() {
 /* =========================================================================
    13. TAB 8: DAWN ACADEMY EXPERTS CALCULATOR (S3+)
    ========================================================================= */
+function getExpertAffinityStatPct(exp, lv) {
+  const lvl = Math.min(100, Math.max(0, Number(lv) || 0));
+  if (lvl <= 0) return 0;
+  return Number((exp.affinityMaxPct * (0.10 + 0.005 * lvl + 0.04 * Math.floor(lvl / 10))).toFixed(2));
+}
+
 function renderExpertsTab() {
   const availExperts = getAvailableExperts();
 
@@ -3410,17 +3500,27 @@ function renderExpertsTab() {
           const cost = calcExpertCost(exp, prog);
           const ownSpec = Number(specSigilsInv[exp.id]) || 0;
           const isMaxed = prog.curAff === 100 && exp.skills.every((sk, i) => prog.skills[i] && prog.skills[i].cur === sk.maxLv);
+          const curAffPct = getExpertAffinityStatPct(exp, prog.curAff);
+          const tgtAffPct = getExpertAffinityStatPct(exp, prog.tgtAff);
+          const curAffTxt = prog.curAff > 0 ? `+${curAffPct.toFixed(2)}%` : '0%';
+          const tgtAffTxt = prog.tgtAff > prog.curAff ? ` → Tgt (Lv.${prog.tgtAff}): <strong class="t-text">+${tgtAffPct.toFixed(2)}%</strong>` : '';
 
           return `
             <div class="t-sub p-3.5 space-y-3">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-sm font-extrabold t-text">${escapeHtml(exp.name)}</span>
-                    <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-epic">${escapeHtml(exp.role)}</span>
-                    <span class="text-[10px] font-bold t-muted">Day ${exp.day}+</span>
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-start gap-3 min-w-0">
+                  ${renderExpertAvatar(exp)}
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(exp.name)}</span>
+                      <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-epic">${escapeHtml(exp.role)}</span>
+                      <span class="text-[10px] font-bold t-muted">Day ${exp.day}+</span>
+                    </div>
+                    <div class="text-[10px] font-semibold t-muted mt-1 leading-snug">
+                      <div>${escapeHtml(exp.affinityStat)} • Max (Lv.100): <strong class="t-text">+${exp.affinityMaxPct.toFixed(2)}%</strong></div>
+                      <div>Cur (Lv.${prog.curAff}): <strong class="t-text">${curAffTxt}</strong>${tgtAffTxt}</div>
+                    </div>
                   </div>
-                  <div class="text-[10px] t-muted mt-0.5">${escapeHtml(exp.summary)}</div>
                 </div>
                 <button type="button" data-exp-max="${exp.id}" title="Set Affinity & all 4 skills to Max" class="px-2 py-1 text-[9px] font-extrabold uppercase shrink-0 ${isMaxed ? 't-btn-primary' : 't-btn'}">${isMaxed ? 'Maxed' : 'Max'}</button>
               </div>
@@ -3441,13 +3541,19 @@ function renderExpertsTab() {
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${exp.skills.map((sk, sIdx) => {
                   const sc = cost.skillCosts[sIdx];
+                  const maxBuff = sk.levels[sk.maxLv - 1];
+                  const curBuff = sc.cur > 0 ? sk.levels[sc.cur - 1] : 'Locked';
+                  const tgtBuff = (sc.tgt > sc.cur && sc.tgt < sk.maxLv) ? sk.levels[sc.tgt - 1] : '';
                   return `
                     <div class="t-panel p-2 space-y-1.5">
                       <div class="flex items-center justify-between gap-1">
                         <span class="text-[11px] font-extrabold t-text truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
                         <span class="text-[9px] font-bold t-muted shrink-0">Max ${sk.maxLv}</span>
                       </div>
-                      <div class="text-[9px] t-muted leading-tight">${escapeHtml(sk.desc)}</div>
+                      <div class="text-[9px] t-muted leading-snug space-y-0.5">
+                        <div>Max (Lv.${sk.maxLv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
+                        <div>Cur (${sc.cur === 0 ? 'Locked' : `Lv.${sc.cur}`}): <strong class="t-text">${escapeHtml(curBuff)}</strong>${tgtBuff ? ` → Tgt (Lv.${sc.tgt}): <strong class="t-text">${escapeHtml(tgtBuff)}</strong>` : ''}</div>
+                      </div>
                       <div class="grid grid-cols-2 gap-1">
                         <div>
                           <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Cur</label>
