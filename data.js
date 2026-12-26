@@ -568,6 +568,7 @@ const EXPERTS = Object.freeze([
     summary: 'Bear Hunt rally damage, capacity & extra Essence Stones / Gear XP',
     totalSigils: 275, totalBooks: 21150, totalAffinity: 100000,
     sigilSteps: [5,10,15,20,25,30,35,40,45,50],
+    talent: { name: 'Hunter\'s Heart', levels: ['+2% Bear Hunt Damage Pts','+4% Bear Hunt Damage Pts','+6% Bear Hunt Damage Pts','+9% Bear Hunt Damage Pts','+12% Bear Hunt Damage Pts','+15% Bear Hunt Damage Pts','+18% Bear Hunt Damage Pts','+21% Bear Hunt Damage Pts','+24% Bear Hunt Damage Pts','+27% Bear Hunt Damage Pts','+30% Bear Hunt Damage Pts'] },
     skills: [
       { name: 'Entrapment',
         levels: ['+30K Bear Rally Cap','+60K Bear Rally Cap','+90K Bear Rally Cap','+120K Bear Rally Cap','+150K Bear Rally Cap','+180K Bear Rally Cap','+210K Bear Rally Cap','+240K Bear Rally Cap','+270K Bear Rally Cap','+300K Bear Rally Cap'],
@@ -593,6 +594,7 @@ const EXPERTS = Object.freeze([
     summary: '+8 Intel/day, +120 Mystery Badges, Stamina & construction/research boosts',
     totalSigils: 275, totalBooks: 21000, totalAffinity: 100000,
     sigilSteps: [5,10,15,20,25,30,35,40,45,50],
+    talent: { name: 'Earthbreaker', levels: ['1 Seeker Chest / 120m (10/d)','1 Seeker Chest / 120m (12/d)','1 Seeker Chest / 120m (14/d)','2 Seeker Chests / 120m (16/d)','2 Seeker Chests / 120m (18/d)','3 Seeker Chests / 120m (20/d)','3 Seeker Chests / 120m (22/d)','4 Seeker Chests / 120m (24/d)','4 Seeker Chests / 120m (26/d)','5 Seeker Chests / 120m (28/d)','5 Seeker Chests / 120m (30/d)'] },
     skills: [
       { name: 'Efficient Recon',
         levels: ['+2 Intel/day','+3 Intel/day','+4 Intel/day','+6 Intel/day','+8 Intel/day'],
@@ -618,6 +620,7 @@ const EXPERTS = Object.freeze([
     summary: '+50% Arena Tokens, Arena Shop discounts & Arena combat stats',
     totalSigils: 440, totalBooks: 81000, totalAffinity: 160000,
     sigilSteps: [8,16,24,32,40,48,56,64,72,80],
+    talent: { name: 'Blade Dancing', levels: ['50% Chance: 1 Arena Chest','55% Chance: 1 Arena Chest','60% Chance: 1 Arena Chest','65% Chance: 1 Arena Chest','70% Chance: 1 Arena Chest','75% Chance: 2 Arena Chests','80% Chance: 2 Arena Chests','85% Chance: 2 Arena Chests','90% Chance: 2 Arena Chests','95% Chance: 2 Arena Chests','100% Chance: 3 Arena Chests'] },
     skills: [
       { name: 'Arena Elite',
         levels: ['+2% Arena Escort Atk/HP','+4% Arena Escort Atk/HP','+6% Arena Escort Atk/HP','+8% Arena Escort Atk/HP','+10% Arena Escort Atk/HP','+12% Arena Escort Atk/HP','+14% Arena Escort Atk/HP','+16% Arena Escort Atk/HP','+18% Arena Escort Atk/HP','+20% Arena Escort Atk/HP'],
@@ -643,6 +646,7 @@ const EXPERTS = Object.freeze([
     summary: 'Free daily troops, Loyalty Tags, all-troop combat stats & +100K Rally Cap',
     totalSigils: 1820, totalBooks: 413500, totalAffinity: 450000,
     sigilSteps: [20,40,80,120,160,200,240,280,320,360],
+    talent: { name: 'Commander\'s Crest', levels: ['+300 Hero Expedition Army','+600 Hero Expedition Army','+1,000 Hero Expedition Army','+1,500 Hero Expedition Army','+2,000 Hero Expedition Army','+3,000 Hero Expedition Army','+4,000 Hero Expedition Army','+5,500 Hero Expedition Army','+7,000 Hero Expedition Army','+8,500 Hero Expedition Army','+10,000 Hero Expedition Army'] },
     skills: [
       { name: 'Call of War',
         levels: ['+150 Troops/d, +1 Tag','+200 Troops/d, +2 Tags','+250 Troops/d, +3 Tags','+300 Troops/d, +4 Tags','+350 Troops/d, +5 Tags','+400 Troops/d, +6 Tags','+450 Troops/d, +7 Tags','+500 Troops/d, +8 Tags','+550 Troops/d, +9 Tags','+600 Troops/d, +10 Tags'],
@@ -668,6 +672,7 @@ const EXPERTS = Object.freeze([
     summary: 'Alliance Mobilization, Championship, Crazy Joe & Showdown bonuses',
     totalSigils: 330, totalBooks: 63000, totalAffinity: 120000,
     sigilSteps: [6,12,18,24,30,36,42,48,54,60],
+    talent: { name: 'Master Negotiator', levels: ['-5% Alliance Shop, +20% Triumph','-5% Alliance Shop, +28% Triumph','-5% Alliance Shop, +36% Triumph','-5% Alliance Shop, +44% Triumph','-5% Alliance Shop, +52% Triumph','-10% Alliance Shop, +60% Triumph','-10% Alliance Shop, +68% Triumph','-10% Alliance Shop, +76% Triumph','-10% Alliance Shop, +84% Triumph','-10% Alliance Shop, +92% Triumph','-15% Alliance Shop, +100% Triumph'] },
     skills: [
       { name: 'Blazing Sunrise',
         levels: ['+2% Mob. Pts, +1 Tier','+4% Mob. Pts, +1 Tier','+6% Mob. Pts, +1 Tier','+8% Mob. Pts, +1 Tier','+10% Mob. Pts, +1 Tier','+12% Mob. Pts, +2 Tiers','+14% Mob. Pts, +2 Tiers','+16% Mob. Pts, +2 Tiers','+18% Mob. Pts, +2 Tiers','+20% Mob. Pts, +3 Tiers'],
@@ -693,6 +698,7 @@ const EXPERTS = Object.freeze([
     summary: 'Arsenal Tokens, Foundry / Tundra Hellfire recovery, stats & Rally Cap',
     totalSigils: 660, totalBooks: 156500, totalAffinity: 220000,
     sigilSteps: [12,24,36,48,60,72,84,96,108,120],
+    talent: { name: 'Craftsman of War', levels: ['+2% Foundry/Hellfire Atk & Def','+4% Foundry/Hellfire Atk & Def','+6% Foundry/Hellfire Atk & Def','+9% Foundry/Hellfire Atk & Def','+12% Foundry/Hellfire Atk & Def','+15% Foundry/Hellfire Atk & Def','+18% Foundry/Hellfire Atk & Def','+21% Foundry/Hellfire Atk & Def','+24% Foundry/Hellfire Atk & Def','+27% Foundry/Hellfire Atk & Def','+30% Foundry/Hellfire Atk & Def'] },
     skills: [
       { name: 'Salvager',
         levels: ['+10% Arsenal Tokens','+20% Arsenal Tokens','+30% Arsenal Tokens','+40% Arsenal Tokens','+50% Arsenal Tokens','+60% Arsenal Tokens','+70% Arsenal Tokens','+80% Arsenal Tokens','+90% Arsenal Tokens','+100% Arsenal Tokens'],
@@ -718,6 +724,7 @@ const EXPERTS = Object.freeze([
     summary: '+20% SvS Prep Points, Sunfire Tokens, Battle Phase stats & Rally Cap',
     totalSigils: 1100, totalBooks: 345000, totalAffinity: 320000,
     sigilSteps: [20,40,60,80,100,120,140,160,180,200],
+    talent: { name: 'Conqueror\'s Spirit', levels: ['+2% SvS Battle Atk & Def','+4% SvS Battle Atk & Def','+6% SvS Battle Atk & Def','+9% SvS Battle Atk & Def','+12% SvS Battle Atk & Def','+15% SvS Battle Atk & Def','+18% SvS Battle Atk & Def','+21% SvS Battle Atk & Def','+24% SvS Battle Atk & Def','+27% SvS Battle Atk & Def','+30% SvS Battle Atk & Def'] },
     skills: [
       { name: 'Well Prepared',
         levels: ['+2% SvS Prep, +1 Tier','+4% SvS Prep, +1 Tier','+6% SvS Prep, +1 Tier','+8% SvS Prep, +1 Tier','+10% SvS Prep, +1 Tier','+12% SvS Prep, +2 Tiers','+14% SvS Prep, +2 Tiers','+16% SvS Prep, +2 Tiers','+18% SvS Prep, +2 Tiers','+20% SvS Prep, +3 Tiers'],
@@ -743,6 +750,7 @@ const EXPERTS = Object.freeze([
     summary: 'Tundra Trade Route speed, raid loot, cargo recovery & Legendary trucks',
     totalSigils: 440, totalBooks: 108000, totalAffinity: 160000,
     sigilSteps: [8,16,24,32,40,48,56,64,72,80],
+    talent: { name: 'Trade Dominion', levels: ['+2% Trade Route Atk & Def','+4% Trade Route Atk & Def','+6% Trade Route Atk & Def','+9% Trade Route Atk & Def','+12% Trade Route Atk & Def','+15% Trade Route Atk & Def','+18% Trade Route Atk & Def','+21% Trade Route Atk & Def','+24% Trade Route Atk & Def','+27% Trade Route Atk & Def','+30% Trade Route Atk & Def'] },
     skills: [
       { name: 'Cartographic Memory',
         levels: ['+2% Speed, +1 Refresh','+4% Speed, +1 Refresh','+6% Speed, +1 Refresh','+8% Speed, +1 Refresh','+10% Speed, +1 Refresh','+12% Speed, +2 Refreshes','+14% Speed, +2 Refreshes','+16% Speed, +2 Refreshes','+18% Speed, +2 Refreshes','+20% Speed, +3 Refreshes'],
@@ -768,6 +776,7 @@ const EXPERTS = Object.freeze([
     summary: 'Frostfire Mine Patrol XP, capacity, passive Orichalcum & Charm rewards',
     totalSigils: 550, totalBooks: 126000, totalAffinity: 190000,
     sigilSteps: [10,20,30,40,50,60,70,80,90,100],
+    talent: { name: 'Child of Frost', levels: ['+2% Frostfire Lethality & HP','+4% Frostfire Lethality & HP','+6% Frostfire Lethality & HP','+9% Frostfire Lethality & HP','+12% Frostfire Lethality & HP','+15% Frostfire Lethality & HP','+18% Frostfire Lethality & HP','+21% Frostfire Lethality & HP','+24% Frostfire Lethality & HP','+27% Frostfire Lethality & HP','+30% Frostfire Lethality & HP'] },
     skills: [
       { name: 'Icefire Hunter',
         levels: ['+5% Mine Patrol XP','+10% Mine Patrol XP','+15% Mine Patrol XP','+20% Mine Patrol XP','+25% Mine Patrol XP','+30% Mine Patrol XP','+35% Mine Patrol XP','+40% Mine Patrol XP','+45% Mine Patrol XP','+50% Mine Patrol XP'],
@@ -793,6 +802,7 @@ const EXPERTS = Object.freeze([
     summary: 'Ironwrought Chests, +50% Troops Def & HP, and Enemy Lethality debuff',
     totalSigils: 2730, totalBooks: 1313500, totalAffinity: 650000,
     sigilSteps: [30,60,120,180,240,300,360,420,480,540],
+    talent: { name: 'Rallying Cry', levels: ['+50K Infirmary, +3% Heal Speed','+60K Infirmary, +6% Heal Speed','+70K Infirmary, +10% Heal Speed','+80K Infirmary, +15% Heal Speed','+90K Infirmary, +20% Heal Speed','+100K Infirmary, +25% Heal Speed','+120K Infirmary, +30% Heal Speed','+140K Infirmary, +35% Heal Speed','+160K Infirmary, +40% Heal Speed','+180K Infirmary, +45% Heal Speed','+200K Infirmary, +50% Heal Speed'] },
     skills: [
       { name: 'Gifts of Iron',
         levels: ['1 Chest/100 (6/d)','1 Chest/100 (8/d)','1 Chest/100 (10/d)','1 Chest/100 (12/d)','2 Chests/100 (16/d)','2 Chests/100 (18/d)','2 Chests/100 (20/d)','2 Chests/100 (22/d)','2 Chests/100 (24/d)','3 Chests/100 (30/d)'],
@@ -818,6 +828,7 @@ const EXPERTS = Object.freeze([
     summary: 'Labyrinth Glowstones, Pet Adventure bonus & Dynasty Honor Chests',
     totalSigils: 440, totalBooks: 73500, totalAffinity: 160000,
     sigilSteps: [8,16,24,32,40,48,56,64,72,80],
+    talent: { name: 'Former Glory', levels: ['1 Dynasty Chest / 180m (3/d)','1 Dynasty Chest / 160m (4/d)','1 Dynasty Chest / 140m (4/d)','1 Dynasty Chest / 120m (5/d)','2 Dynasty Chests / 120m (6/d)','2 Dynasty Chests / 100m (6/d)','2 Dynasty Chests / 100m (7/d)','2 Dynasty Chests / 80m (8/d)','2 Dynasty Chests / 80m (8/d)','3 Dynasty Chests / 60m (9/d)','3 Dynasty Chests / 60m (10/d)'] },
     skills: [
       { name: 'Glorious Gains',
         levels: ['+4% Labyrinth Glowstones','+8% Labyrinth Glowstones','+12% Labyrinth Glowstones','+16% Labyrinth Glowstones','+20% Labyrinth Glowstones'],
@@ -856,7 +867,8 @@ const EXPERTS = Object.freeze([
       timeCum: Object.freeze(timeCum)
     });
   }));
-  return Object.freeze({ ...e, sigilSteps: Object.freeze(e.sigilSteps), skills });
+  const talent = Object.freeze({ name: e.talent.name, levels: Object.freeze(e.talent.levels) });
+  return Object.freeze({ ...e, sigilSteps: Object.freeze(e.sigilSteps), talent, skills });
 }));
 
 // War Academy Tech (Helios T11 — Unlocks S4 / Day 220; Exalted T12 — Unlocks S10 / Day 680)

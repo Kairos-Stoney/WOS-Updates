@@ -3606,6 +3606,30 @@ function renderExpertsTab() {
                 </div>
               </div>
 
+              <!-- Passive Talent (Auto-scales Lv. 1–11 with Relationship Status) -->
+              ${(() => {
+                const curTalLv = cA > 0 ? (cR + 1) : 0;
+                const tgtTalLv = tA > 0 ? (tR + 1) : 0;
+                const talMax = exp.talent.levels[10];
+                const talCur = curTalLv > 0 ? exp.talent.levels[curTalLv - 1] : 'Locked';
+                const talTgt = (tgtTalLv > curTalLv) ? exp.talent.levels[tgtTalLv - 1] : '';
+                return `
+                  <div class="t-panel p-2.5 space-y-1" style="border-left:3px solid var(--accent)">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase t-btn-primary shrink-0">Talent</span>
+                        <span class="text-[11px] font-extrabold t-text truncate">${escapeHtml(exp.talent.name)}</span>
+                      </div>
+                      <span class="text-[9px] font-bold t-muted shrink-0">${curTalLv > 0 ? `Lv.${curTalLv}/11` : 'Locked'} • Auto (Rel.)</span>
+                    </div>
+                    <div class="text-[9px] t-muted leading-snug space-y-0.5">
+                      <div>Max (Lv.11): <strong class="t-text">${escapeHtml(talMax)}</strong></div>
+                      <div>Cur (${curTalLv === 0 ? 'Locked' : `Lv.${curTalLv}`}): <strong class="t-text">${escapeHtml(talCur)}</strong>${talTgt ? ` → Tgt (Lv.${tgtTalLv}): <strong class="t-text">${escapeHtml(talTgt)}</strong>` : ''}</div>
+                    </div>
+                  </div>
+                `;
+              })()}
+
               <!-- 4 Individual Upgradeable Skills -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${exp.skills.map((sk, sIdx) => {
