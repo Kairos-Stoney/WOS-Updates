@@ -3340,13 +3340,13 @@ function renderInventoryTab() {
 
   applyInventorySubTab();
 
-  // ---- SUB-TAB 1: RESOURCES (FC, RFC, General Shards, Hero XP) ----
+  // ---- SUB-TAB 1: RESOURCES (FC, RFC, Fire Crystal Shards, Hero XP) ----
   document.getElementById('inv-res-core-grid').innerHTML = `
-    <!-- Fire Crystals & Refined Fire Crystals -->
+    <!-- Fire Crystals, Refined Fire Crystals & Fire Crystal Shards -->
     <div class="t-panel p-4 space-y-2.5">
       <div class="pb-2 border-b t-border">
-        <span class="text-xs font-extrabold uppercase t-text">Fire Crystals (FC &amp; RFC)</span>
-        <p class="text-[10px] t-muted">Subtracted from Fire Crystal Buildings &amp; T12 War Academy.</p>
+        <span class="text-xs font-extrabold uppercase t-text">Fire Crystals &amp; FC Shards</span>
+        <p class="text-[10px] t-muted">Subtracted automatically from Fire Crystal Buildings &amp; War Academy Tech.</p>
       </div>
       ${fcUnlocked ? `
         <div class="space-y-2">
@@ -3354,6 +3354,12 @@ function renderInventoryTab() {
             <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Fire Crystals (FC)</label>
             <input data-inv-path="fc.fc" type="number" min="0" value="${inv.fc.fc || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
           </div>
+          ${waUnlocked ? `
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Fire Crystal Shards (War Academy)</label>
+              <input data-inv-path="warAcademy.fcShards" type="number" min="0" value="${inv.warAcademy.fcShards || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+            </div>
+          ` : `<div class="t-sub p-2 text-[10px] font-semibold t-muted">Fire Crystal Shards unlock in S4 (War Academy).</div>`}
           ${rfcUnlocked ? `
             <div>
               <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Refined Fire Crystals (RFC)</label>
@@ -3361,29 +3367,7 @@ function renderInventoryTab() {
             </div>
           ` : `<div class="t-sub p-2 text-[10px] font-semibold t-muted">Refined Fire Crystals unlock in S5 (FC 6).</div>`}
         </div>
-      ` : `<div class="t-sub p-3 text-[11px] font-semibold t-muted">Fire Crystals unlock in S2 (Day 60).</div>`}
-    </div>
-
-    <!-- General Hero Shards -->
-    <div class="t-panel p-4 space-y-2.5">
-      <div class="pb-2 border-b t-border">
-        <span class="text-xs font-extrabold uppercase t-text">General Hero Shards</span>
-        <p class="text-[10px] t-muted">Post-unlock only (excludes VIP). Enter Hero-Exclusive Shards below.</p>
-      </div>
-      <div class="space-y-1.5">
-        <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">Rare General Shards</label>
-          <input data-inv-path="genShards.Rare" type="number" min="0" value="${inv.genShards.Rare || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
-        </div>
-        <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">Epic General Shards</label>
-          <input data-inv-path="genShards.Epic" type="number" min="0" value="${inv.genShards.Epic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
-        </div>
-        <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">Mythic General Shards</label>
-          <input data-inv-path="genShards.Mythic" type="number" min="0" value="${inv.genShards.Mythic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
-        </div>
-      </div>
+      ` : `<div class="t-sub p-3 text-[11px] font-semibold t-muted">Fire Crystals unlock in S2 (Day 60) • FC Shards unlock in S4.</div>`}
     </div>
 
     <!-- Universal Hero XP -->
@@ -3465,7 +3449,22 @@ function renderInventoryTab() {
     </div>
   `;
 
-  // ---- SUB-TAB 5: OTHER (Manuals, Chests, Gear Mats, Chief, Pets, Experts, WA, Widgets) ----
+  // ---- SUB-TAB 5: OTHER (General Shards, Manuals, Chests, Gear Mats, Chief, Pets, Experts, WA, Widgets) ----
+  document.getElementById('inv-gen-shards-grid').innerHTML = `
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase" style="color:#1d4ed8">Rare General Shards</label>
+      <input data-inv-path="genShards.Rare" type="number" min="0" value="${inv.genShards.Rare || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase" style="color:#6d28d9">Epic General Shards</label>
+      <input data-inv-path="genShards.Epic" type="number" min="0" value="${inv.genShards.Epic || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase" style="color:#b45309">Mythic General Shards</label>
+      <input data-inv-path="genShards.Mythic" type="number" min="0" value="${inv.genShards.Mythic || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+  `;
+
   document.getElementById('inv-manuals-grid').innerHTML = `
     <div class="t-sub p-3.5 space-y-2.5">
       <div>
@@ -3766,14 +3765,10 @@ function renderInventoryTab() {
     `).join('');
   }
 
-  // War Academy Materials (S4+)
+  // War Academy Materials (S4+ — Steel only; FC Shards moved to Resources tab)
   document.getElementById('inv-wa-panel').classList.toggle('hidden', !waUnlocked);
   if (waUnlocked) {
     document.getElementById('inv-wa-grid').innerHTML = `
-      <div class="t-sub p-3 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Fire Crystal Shards</label>
-        <input data-inv-path="warAcademy.fcShards" type="number" min="0" value="${inv.warAcademy.fcShards || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
-      </div>
       <div class="t-sub p-3 space-y-1">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Steel</label>
         <input data-inv-path="warAcademy.steel" type="number" min="0" value="${inv.warAcademy.steel || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
