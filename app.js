@@ -1357,12 +1357,13 @@ function fmtCompact(n) {
 }
 
 function fmtDuration(sec) {
-  const s = Math.max(0, Math.round(Number(sec) || 0));
-  if (s === 0) return '0h';
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
+  const raw = Number(sec) || 0;
+  if (raw <= 0) return '0m';
+  const totalMin = Math.max(1, Math.ceil((raw / 60) - 1e-9));
+  const d = Math.floor(totalMin / 1440);
+  const h = Math.floor((totalMin % 1440) / 60);
+  const m = totalMin % 60;
+  if (d > 0) return `${d}d ${h}h ${m}m`;
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
 }
