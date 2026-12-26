@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='x+sr9Q1sKTLr9OepP4yXtw==' src='https://contribution.usercontent.google.com/DZ0JdgsCMxcuVvKairMfsHHnEo8CZFMFVjxxj5nfL7dp6yR1SF8qZ8NsNi9JoPNFeuz5DbA6Wi_zpihm8pSY7a0l748ydOQoMG0aNCi98Wl_InnpoBAfGYEDlolpdu7CcqY2zJISQ8hYJNR4_iZHIrN2eIwx0kMEJa575FTJ76EPYC2HN6AeKXau5ptJ4Ty6VKyGMjrZv9R_wbvOmXKouczZvVdj-UQrOZZwBWovqNU3iJVjWLUcA4tLWIfe4JnESahL_mApqdh52Ho-3qzkGD4bheTp3QdiV0aOzl8SzbWSdpIQQQ53r5B3_D5CTEunWjqXxGXihyPxWA9aTHzQt897k5cQp-JcmWlzSyLAOXpNBHqVymD8veJ2wwQ9PzzVNlRF1g74VOEZYsWZxGA0JvNdvI7hEhOXzT7Rur5mVta4-APNA2mjmX_20WuDINoqavzLJgg-z3a2J8T14gZI1VNVzCxwksHhr-hb1PFr06518twuNhLyJWXb0CK6mEGCtiuJSTwtRTLko1RYgd20bgVcotdq-j7LwQI_sX35rb9thubH7DThPSptEimtAySWf-vPvtwocBXSfbCyQu9xUN17Q6tgFMcbDsFsAx6sh8VFDSYJU2s92VZ1FwUaI6_lXBkqazAYHtg7gIHE6PKxIRLIO59WPK3hgJPGO7AQWpdeHtIxc8INlYTS8ZBOkCHWqPYvbF33vickH3O-tQ'></script>
+<head><script type='text/javascript' nonce='MdkhOwjg+gByJh/G2Owthg==' src='https://contribution.usercontent.google.com/liTg1m_nEaehnsj3ZxYXQQfQMj77wo6UmPuig-tKihtKJxPw0KNJmsuPUcpjb9gFh64hBlnbcwpjbLAApRAkq9htY9TwBD2gvIAMvvDdhQJS-j7m1d6L6FNW8ndE2G_phXoaTklz8sP5OvV9GvlaqOAswPyxR38dk0642dbmIjbtgGMnSMzkn3D5R9IWORIyoxcUKSB3xbQen144FK7RyBebaP19YVWs7wNkt1uIcIm-imVkFI7jutUGNDyPfY-hxuguE0X9P-5YNdgNrCbUrsLXLwvi8Lo8ZAxJm93fwz1094SA3nVdFLNPIps8VCh-5nf9yGZmM3gHx7H5TULeMaAKdmdG5wEPm4WzmbIwZWoysktRwCHhL5J7dOPES6heDRtpMoU1EXHNy59sHisykkK7nwRuO4G28Zi86YEniqIYj-uRzEVP4TsZLU7XsLOcwwPsXxkqwOzTCaiv8hDjxVPMMv4uhjAxnQRaTg7p2tvwMqaz-nG-OwYeut3OxKKvh9LgGvc_gwM5e-BeBprQ5duCfJjivjBRbCNHKzoEb3rn9lOktJ1rH7RbN9QoSF_JPisYjdKg0zhKv1Q_nCz-1FWcM_JKXNAbhNQXQoptrF5EdL6I5nN2ECRxVZitqob0XW9X4rtmOQMh9J0tBpUXOkvxVvPDwwbst-Z14V7DjAYt9L7BXUmpSZSTfws4iyr-2hGYeBASAg4GSjER7Q'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -515,6 +515,92 @@
         <div id="wa-res-bar" class="t-sub p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold"></div>
       </div>
 
+      <!-- FC Shard Conversion & Accumulation Planner -->
+      <div id="wa-converter-panel" class="t-panel p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b t-border">
+          <div>
+            <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">FC Shard Conversions &amp; Accumulation Planner</h3>
+            <p class="text-[11px] t-muted mt-0.5">Steel: 5,000 → 1 FC Shard (Limit: 100/day) • Fire Crystals: 10 FC → 13 FC Shards (Limit: 500/day).</p>
+          </div>
+          <button id="wa-conv-toggle" type="button" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-btn">Hide</button>
+        </div>
+
+        <div id="wa-conv-body" class="space-y-4">
+          <!-- Part 1: Direct Conversions -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- Steel to FC Shards -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase t-text">Steel → FC Shards</span>
+                <span class="text-[10px] font-bold t-muted">5K Steel = 1 Shard • 100/day</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="wa-conv-steel-in" class="block text-[9px] font-bold uppercase t-muted">Steel Amount</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="wa-conv-steel-in" type="number" min="0" step="5000" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="wa-conv-steel-maxday" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1d Max</button>
+                  <button id="wa-conv-steel-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="wa-conv-steel-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- Fire Crystals to FC Shards -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase t-text">Fire Crystals → FC Shards</span>
+                <span class="text-[10px] font-bold t-muted">10 FC = 13 Shards • 500/day</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="wa-conv-fc-in" class="block text-[9px] font-bold uppercase t-muted">Fire Crystals Amount</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="wa-conv-fc-in" type="number" min="0" step="10" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="wa-conv-fc-maxday" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1d Max</button>
+                  <button id="wa-conv-fc-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="wa-conv-fc-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+          </div>
+
+          <!-- Part 2: Days to Accumulate FC Shards -->
+          <div class="t-sub p-3.5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b t-border">
+              <div>
+                <div class="text-xs font-extrabold uppercase t-text">FC Shard Accumulation Time Calculator</div>
+                <div class="text-[10px] t-muted">Estimate days to reach your shard goal using daily Steel exchanges alone or combined with Fire Crystals.</div>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold t-text cursor-pointer shrink-0">
+                <input id="wa-acc-sync" type="checkbox" checked class="accent-current" />
+                <span id="wa-acc-sync-label">Use Needed Upgrade Shards (0)</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label for="wa-acc-target" class="block text-[9px] font-bold uppercase t-muted mb-0.5">Desired FC Shards</label>
+                <input id="wa-acc-target" type="number" min="0" step="10" value="0" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+              </div>
+              <div>
+                <label for="wa-acc-steel-day" class="block text-[9px] font-bold uppercase t-muted mb-0.5">Steel Exchanges / Day (0–100)</label>
+                <input id="wa-acc-steel-day" type="number" min="0" max="100" step="1" value="100" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+              </div>
+              <div>
+                <label for="wa-acc-fc-budget" class="block text-[9px] font-bold uppercase t-muted mb-0.5">Total FC Willing to Use</label>
+                <div class="flex items-center gap-1">
+                  <input id="wa-acc-fc-budget" type="number" min="0" step="10" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="wa-acc-fc-zero" type="button" title="Steel exchanges only (0 FC)" class="px-1.5 py-1.5 text-[9px] font-extrabold uppercase t-btn shrink-0">0 FC</button>
+                  <button id="wa-acc-fc-owned" type="button" title="Use owned Fire Crystals from Backpack" class="px-1.5 py-1.5 text-[9px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                  <button id="wa-acc-fc-full" type="button" title="Use enough FC to cover full shard goal" class="px-1.5 py-1.5 text-[9px] font-extrabold uppercase t-btn shrink-0">Full</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="wa-acc-results" class="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-1"></div>
+          </div>
+        </div>
+      </div>
+
       <div id="wa-node-sections" class="space-y-5"></div>
     </section>
 
@@ -808,6 +894,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=2"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

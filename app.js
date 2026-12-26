@@ -521,7 +521,22 @@ function createEmptyWarAcademy() {
       branches[br][node.id] = { cur: 0, tgt: 0 };
     }
   }
-  return { tier: 't11', activeBranch: 'Infantry', scope: 'active', speedBonusPct: 0, branches };
+  return {
+    tier: 't11',
+    activeBranch: 'Infantry',
+    scope: 'active',
+    speedBonusPct: 0,
+    converterOpen: true,
+    converter: {
+      steelAmt: 0,
+      fcAmt: 0,
+      syncNeeded: true,
+      desiredShards: 0,
+      steelPerDay: 100,
+      fcBudget: 0
+    },
+    branches
+  };
 }
 
 function createEmptyInventory() {
@@ -807,6 +822,17 @@ function normalizeWarAcademy(raw) {
   base.activeBranch = WA_BRANCHES.includes(raw.activeBranch) ? raw.activeBranch : 'Infantry';
   base.scope = raw.scope === 'all' ? 'all' : 'active';
   base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
+  base.converterOpen = raw.converterOpen !== false;
+  if (raw.converter && typeof raw.converter === 'object') {
+    base.converter.steelAmt = Math.max(0, Number(raw.converter.steelAmt) || 0);
+    base.converter.fcAmt = Math.max(0, Number(raw.converter.fcAmt) || 0);
+    base.converter.syncNeeded = raw.converter.syncNeeded !== false;
+    base.converter.desiredShards = Math.max(0, Number(raw.converter.desiredShards) || 0);
+    base.converter.steelPerDay = raw.converter.steelPerDay !== undefined
+      ? Math.min(100, Math.max(0, Number(raw.converter.steelPerDay) || 0))
+      : 100;
+    base.converter.fcBudget = Math.max(0, Number(raw.converter.fcBudget) || 0);
+  }
   const src = raw.branches && typeof raw.branches === 'object' ? raw.branches : {};
   for (const br of WA_BRANCHES) {
     const brSrc = src[br] && typeof src[br] === 'object' ? src[br] : {};
@@ -1741,6 +1767,96 @@ function initHeaderControls() {
     }
     saveState();
     renderWarAcademyTab();
+  });
+
+  // War Academy FC Shard Converter & Accumulation Planner Controls
+  document.getElementById('wa-conv-toggle').addEventListener('click', () => {
+    state.warAcademy.converterOpen = !state.warAcademy.converterOpen;
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-conv-steel-in').addEventListener('input', e => {
+    state.warAcademy.converter.steelAmt = Math.max(0, Number(e.target.value) || 0);
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-conv-steel-maxday').addEventListener('click', () => {
+    state.warAcademy.converter.steelAmt = 500000;
+    document.getElementById('wa-conv-steel-in').value = '500000';
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-conv-steel-owned').addEventListener('click', () => {
+    const owned = Math.max(0, Number(state.inventory.warAcademy.steel) || 0);
+    state.warAcademy.converter.steelAmt = owned;
+    document.getElementById('wa-conv-steel-in').value = String(owned);
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-conv-fc-in').addEventListener('input', e => {
+    state.warAcademy.converter.fcAmt = Math.max(0, Number(e.target.value) || 0);
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-conv-fc-maxday').addEventListener('click', () => {
+    state.warAcademy.converter.fcAmt = 5000;
+    document.getElementById('wa-conv-fc-in').value = '5000';
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-conv-fc-owned').addEventListener('click', () => {
+    const owned = Math.max(0, Number(state.inventory.fc.fc) || 0);
+    state.warAcademy.converter.fcAmt = owned;
+    document.getElementById('wa-conv-fc-in').value = String(owned);
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-acc-sync').addEventListener('change', e => {
+    state.warAcademy.converter.syncNeeded = !!e.target.checked;
+    if (!state.warAcademy.converter.syncNeeded && state.warAcademy.converter.desiredShards === 0) {
+      state.warAcademy.converter.desiredShards = lastWaNetShards;
+    }
+    saveState();
+    updateWaConverterUI(true);
+  });
+  document.getElementById('wa-acc-target').addEventListener('input', e => {
+    state.warAcademy.converter.syncNeeded = false;
+    state.warAcademy.converter.desiredShards = Math.max(0, Number(e.target.value) || 0);
+    document.getElementById('wa-acc-sync').checked = false;
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-acc-steel-day').addEventListener('input', e => {
+    state.warAcademy.converter.steelPerDay = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-acc-fc-budget').addEventListener('input', e => {
+    state.warAcademy.converter.fcBudget = Math.max(0, Number(e.target.value) || 0);
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-acc-fc-zero').addEventListener('click', () => {
+    state.warAcademy.converter.fcBudget = 0;
+    document.getElementById('wa-acc-fc-budget').value = '0';
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-acc-fc-owned').addEventListener('click', () => {
+    const owned = Math.max(0, Number(state.inventory.fc.fc) || 0);
+    state.warAcademy.converter.fcBudget = owned;
+    document.getElementById('wa-acc-fc-budget').value = String(owned);
+    saveState();
+    updateWaConverterUI();
+  });
+  document.getElementById('wa-acc-fc-full').addEventListener('click', () => {
+    const conv = state.warAcademy.converter;
+    const goal = conv.syncNeeded ? lastWaNetShards : (Number(conv.desiredShards) || 0);
+    const neededFc = goal > 0 ? Math.ceil(goal / 13) * 10 : 0;
+    conv.fcBudget = neededFc;
+    document.getElementById('wa-acc-fc-budget').value = String(neededFc);
+    saveState();
+    updateWaConverterUI();
   });
 
   // Backpack (Inventory) Controls
@@ -3322,6 +3438,129 @@ function renderExpertsTab() {
 /* =========================================================================
    14. TAB 9: WAR ACADEMY TECH CALCULATOR (S4+ T11, S10+ T12)
    ========================================================================= */
+const WA_STEEL_PER_SHARD = 5000;
+const WA_STEEL_DAILY_LIMIT = 100; // 100 exchanges/day = 100 shards (500K Steel)
+const WA_FC_PER_EXCHANGE = 10;
+const WA_SHARDS_PER_FC_EXCHANGE = 13;
+const WA_FC_DAILY_LIMIT = 500; // 500 exchanges/day = 6,500 shards (5,000 FC)
+let lastWaNetShards = 0;
+
+function updateWaConverterUI(syncInputs = false) {
+  const conv = state.warAcademy.converter || {
+    steelAmt: 0, fcAmt: 0, syncNeeded: true, desiredShards: 0, steelPerDay: 100, fcBudget: 0
+  };
+  state.warAcademy.converter = conv;
+
+  const isOpen = state.warAcademy.converterOpen !== false;
+  const bodyEl = document.getElementById('wa-conv-body');
+  const toggleBtn = document.getElementById('wa-conv-toggle');
+  if (bodyEl) bodyEl.classList.toggle('hidden', !isOpen);
+  if (toggleBtn) toggleBtn.textContent = isOpen ? 'Hide' : 'Show';
+
+  if (syncInputs) {
+    const steelEl = document.getElementById('wa-conv-steel-in');
+    const fcEl = document.getElementById('wa-conv-fc-in');
+    const syncEl = document.getElementById('wa-acc-sync');
+    const steelDayEl = document.getElementById('wa-acc-steel-day');
+    const fcBudEl = document.getElementById('wa-acc-fc-budget');
+    if (steelEl) steelEl.value = String(conv.steelAmt || 0);
+    if (fcEl) fcEl.value = String(conv.fcAmt || 0);
+    if (syncEl) syncEl.checked = !!conv.syncNeeded;
+    if (steelDayEl) steelDayEl.value = String(conv.steelPerDay);
+    if (fcBudEl) fcBudEl.value = String(conv.fcBudget || 0);
+  }
+
+  // Sync Target label & input
+  const targetEl = document.getElementById('wa-acc-target');
+  const syncLbl = document.getElementById('wa-acc-sync-label');
+  const goalShards = conv.syncNeeded ? lastWaNetShards : Math.max(0, Number(conv.desiredShards) || 0);
+  if (syncLbl) syncLbl.textContent = `Use Needed Upgrade Shards (${fmtNum(lastWaNetShards)})`;
+  if (targetEl) {
+    if (conv.syncNeeded || syncInputs) targetEl.value = String(goalShards);
+    targetEl.disabled = !!conv.syncNeeded;
+    targetEl.classList.toggle('opacity-60', !!conv.syncNeeded);
+  }
+
+  // 1A. Steel -> FC Shards conversion readout
+  const steelAmt = Math.max(0, Number(conv.steelAmt) || 0);
+  const steelEx = Math.floor(steelAmt / WA_STEEL_PER_SHARD);
+  const steelRem = steelAmt % WA_STEEL_PER_SHARD;
+  const steelDays = steelEx > 0 ? Math.ceil(steelEx / WA_STEEL_DAILY_LIMIT) : 0;
+  const steelOut = document.getElementById('wa-conv-steel-out');
+  if (steelOut) {
+    steelOut.innerHTML = `
+      <div>FC Shards Gained: <strong class="t-text">${fmtNum(steelEx)}</strong> <span class="text-[10px]">(${fmtNum(steelEx)} exchanges${steelRem ? `, ${fmtNum(steelRem)} leftover Steel` : ''})</span></div>
+      <div>Exchange Time (100/day cap): <strong class="t-text">${steelDays} ${steelDays === 1 ? 'Day' : 'Days'}</strong>${steelEx > WA_STEEL_DAILY_LIMIT ? ` <span class="text-[10px]">(max 100 shards/day)</span>` : ''}</div>
+    `;
+  }
+
+  // 1B. Fire Crystals -> FC Shards conversion readout
+  const fcAmt = Math.max(0, Number(conv.fcAmt) || 0);
+  const fcEx = Math.floor(fcAmt / WA_FC_PER_EXCHANGE);
+  const fcShards = fcEx * WA_SHARDS_PER_FC_EXCHANGE;
+  const fcRem = fcAmt % WA_FC_PER_EXCHANGE;
+  const fcDays = fcEx > 0 ? Math.ceil(fcEx / WA_FC_DAILY_LIMIT) : 0;
+  const fcOut = document.getElementById('wa-conv-fc-out');
+  if (fcOut) {
+    fcOut.innerHTML = `
+      <div>FC Shards Gained: <strong class="t-text">${fmtNum(fcShards)}</strong> <span class="text-[10px]">(${fmtNum(fcEx)} exchanges${fcRem ? `, ${fmtNum(fcRem)} leftover FC` : ''})</span></div>
+      <div>Exchange Time (500/day cap): <strong class="t-text">${fcDays} ${fcDays === 1 ? 'Day' : 'Days'}</strong>${fcEx > WA_FC_DAILY_LIMIT ? ` <span class="text-[10px]">(max 6,500 shards/day)</span>` : ''}</div>
+    `;
+  }
+
+  // 2. Accumulation Days Calculator
+  const steelPerDay = Math.min(WA_STEEL_DAILY_LIMIT, Math.max(0, Number(conv.steelPerDay) || 0));
+  const fcBudget = Math.max(0, Number(conv.fcBudget) || 0);
+  const maxFcEx = Math.floor(fcBudget / WA_FC_PER_EXCHANGE);
+  const fcExUsed = goalShards > 0 ? Math.min(maxFcEx, Math.ceil(goalShards / WA_SHARDS_PER_FC_EXCHANGE)) : 0;
+  const fcUsed = fcExUsed * WA_FC_PER_EXCHANGE;
+  const shardsFromFc = fcExUsed * WA_SHARDS_PER_FC_EXCHANGE;
+  const remFromSteel = Math.max(0, goalShards - shardsFromFc);
+  const steelCostTotal = remFromSteel * WA_STEEL_PER_SHARD;
+
+  const daysFc = fcExUsed > 0 ? Math.ceil(fcExUsed / WA_FC_DAILY_LIMIT) : 0;
+  const daysSteel = remFromSteel === 0 ? 0 : (steelPerDay > 0 ? Math.ceil(remFromSteel / steelPerDay) : Infinity);
+  const totalDays = Math.max(daysFc, daysSteel);
+
+  const steelAloneDays = goalShards === 0 ? 0 : (steelPerDay > 0 ? Math.ceil(goalShards / steelPerDay) : Infinity);
+  const daysSaved = (Number.isFinite(steelAloneDays) && Number.isFinite(totalDays))
+    ? Math.max(0, steelAloneDays - totalDays)
+    : 0;
+
+  const daysMainTxt = !Number.isFinite(totalDays)
+    ? 'Set Steel/day or FC'
+    : `${fmtNum(totalDays)} ${totalDays === 1 ? 'Day' : 'Days'}`;
+  const daysSubTxt = !Number.isFinite(steelAloneDays)
+    ? (fcExUsed > 0 ? `FC exchange takes ${daysFc}d` : 'Enter Steel/day > 0 or FC budget')
+    : (fcExUsed > 0
+        ? `Steel alone: ${fmtNum(steelAloneDays)}d • Saves ${fmtNum(daysSaved)}d`
+        : `At ${steelPerDay}/day (${fmtCompact(steelPerDay * WA_STEEL_PER_SHARD)} Steel/day)`);
+
+  const extraShards = Math.max(0, (shardsFromFc + remFromSteel) - goalShards);
+
+  const accRes = document.getElementById('wa-acc-results');
+  if (accRes) {
+    accRes.innerHTML = [
+      renderKpiCard('Days to Accumulate', daysMainTxt, daysSubTxt),
+      renderKpiCard(
+        'From Steel',
+        `${fmtNum(remFromSteel)} Shards`,
+        `Total Steel: ${fmtCompact(steelCostTotal)}${Number.isFinite(daysSteel) ? ` (${fmtNum(daysSteel)}d)` : ''}`
+      ),
+      renderKpiCard(
+        'From Fire Crystals',
+        `${fmtNum(shardsFromFc)} Shards`,
+        `Uses ${fmtNum(fcUsed)} FC (${fmtNum(fcExUsed)} ex • ${fmtNum(daysFc)}d)`
+      ),
+      renderKpiCard(
+        'Steel-Only Baseline',
+        Number.isFinite(steelAloneDays) ? `${fmtNum(steelAloneDays)} ${steelAloneDays === 1 ? 'Day' : 'Days'}` : '—',
+        `Total Steel: ${fmtCompact(goalShards * WA_STEEL_PER_SHARD)}${extraShards ? ` • +${extraShards} FC extra` : ''}`
+      )
+    ].join('');
+  }
+}
+
 function renderWarAcademyTab() {
   const t12Unlocked = state.seasonCap >= 10;
   if (!t12Unlocked && state.warAcademy.tier === 't12') {
@@ -3397,6 +3636,9 @@ function renderWarAcademyTab() {
     <span>Coal: <strong class="t-text">${fmtCompact(totCoal)}</strong></span>
     <span>Iron: <strong class="t-text">${fmtCompact(totIron)}</strong></span>
   `;
+
+  lastWaNetShards = netShards;
+  updateWaConverterUI(true);
 
   const groups = new Map();
   for (const node of tierNodes) {
