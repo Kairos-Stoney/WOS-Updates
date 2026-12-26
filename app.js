@@ -3634,6 +3634,7 @@ function renderExpertsTab() {
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${exp.skills.map((sk, sIdx) => {
                   const sc = cost.skillCosts[sIdx];
+                  const isSkMax = sc.cur === sk.maxLv;
                   const maxBuff = sk.levels[sk.maxLv - 1];
                   const curBuff = sc.cur > 0 ? sk.levels[sc.cur - 1] : 'Locked';
                   const tgtBuff = (sc.tgt > sc.cur && sc.tgt < sk.maxLv) ? sk.levels[sc.tgt - 1] : '';
@@ -3641,7 +3642,7 @@ function renderExpertsTab() {
                     <div class="t-panel p-2 space-y-1.5">
                       <div class="flex items-center justify-between gap-1">
                         <span class="text-[11px] font-extrabold t-text truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
-                        <span class="text-[9px] font-bold t-muted shrink-0">Max ${sk.maxLv}</span>
+                        <button type="button" data-exp-skill-max="${exp.id}" data-exp-skill-idx="${sIdx}" aria-pressed="${isSkMax}" title="${isSkMax ? 'Unmax skill (reset to Locked)' : `Set skill to Max (Lv. ${sk.maxLv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isSkMax ? 't-btn-primary' : 't-btn'}">${isSkMax ? 'Maxed' : 'Max'}</button>
                       </div>
                       <div class="text-[9px] t-muted leading-snug space-y-0.5">
                         <div>Max (Lv.${sk.maxLv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
@@ -3728,6 +3729,22 @@ function renderExpertsTab() {
         tgtAff: 100,
         skills: exp.skills.map(sk => ({ cur: sk.maxLv, tgt: sk.maxLv }))
       };
+      saveState();
+      renderExpertsTab();
+    });
+  });
+
+  container.querySelectorAll('button[data-exp-skill-max]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const expId = btn.dataset.expSkillMax;
+      const idx = Number(btn.dataset.expSkillIdx);
+      const exp = EXPERTS.find(x => x.id === expId);
+      if (!exp || !exp.skills[idx]) return;
+      const prog = state.experts.items[expId];
+      if (!Array.isArray(prog.skills)) prog.skills = exp.skills.map(() => ({ cur: 0, tgt: 0 }));
+      const maxLv = exp.skills[idx].maxLv;
+      const isAlreadyMax = prog.skills[idx] && prog.skills[idx].cur === maxLv;
+      prog.skills[idx] = isAlreadyMax ? { cur: 0, tgt: 0 } : { cur: maxLv, tgt: maxLv };
       saveState();
       renderExpertsTab();
     });
