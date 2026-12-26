@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v15';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v16';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -20,6 +20,8 @@ let fcBuildingIconMap = {};
 let fcBuildingIconCandidates = {};
 let fcMaterialIconMap = {};
 let fcMaterialIconCandidates = {};
+let heroGearIconMap = {};
+let heroGearIconCandidates = {};
 let chiefGearIconMap = {};
 let chiefGearIconCandidates = {};
 let chiefCharmIconMap = {};
@@ -150,6 +152,26 @@ window.handleFcBuildingIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.fc-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleHeroGearIconError = function(img) {
+  try {
+    const hgKey = img.dataset.hgKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = heroGearIconCandidates[hgKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.hg-icon-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -434,6 +456,34 @@ function buildFcBuildingLookup() {
   return normToId;
 }
 
+function buildHeroGearSlotLookup() {
+  return {
+    goggles: 'goggles',
+    goggle: 'goggles',
+    visor: 'goggles',
+    glasses: 'goggles',
+    helmet: 'goggles',
+    helm: 'goggles',
+    gauntlets: 'gauntlets',
+    gauntlet: 'gauntlets',
+    gloves: 'gauntlets',
+    glove: 'gauntlets',
+    bracers: 'gauntlets',
+    bracer: 'gauntlets',
+    belt: 'belt',
+    sash: 'belt',
+    waist: 'belt',
+    girdle: 'belt',
+    buckle: 'belt',
+    boots: 'boots',
+    boot: 'boots',
+    greaves: 'boots',
+    greave: 'boots',
+    shoes: 'boots',
+    shoe: 'boots'
+  };
+}
+
 function buildChiefGearLookup() {
   return {
     cap: 'cap',
@@ -610,6 +660,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const { exact: petSkillExact, list: petSkillList } = buildPetSkillLookup();
   const expertLookup = buildExpertNormLookup();
   const fcBuildingLookup = buildFcBuildingLookup();
+  const heroGearLookup = buildHeroGearSlotLookup();
   const chiefGearLookup = buildChiefGearLookup();
   const { byExpert: expSkillByExpert, globalExact: expSkillGlobal } = buildExpertSkillLookup();
   const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
@@ -620,6 +671,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const expertSkills = {};
   const fcBuildings = {};
   const fcMaterials = {};
+  const heroGear = {};
   const chiefGear = {};
   const chiefCharms = {};
   const charmMaterials = {};
@@ -650,6 +702,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     const inCharmMaterialsFolder = /(^|\/)charm[\s_-]*materials?\//i.test(cleanPath);
     const inGearMaterialsFolder = /(^|\/)gear[\s_-]*materials?\//i.test(cleanPath);
     const inItemsFolder = /(^|\/)items?\//i.test(cleanPath);
+    const inHeroGearFolder = /(^|\/)heroes?\/hero[\s_-]*gear\//i.test(cleanPath) || /(^|\/)hero[\s_-]*gear\//i.test(cleanPath);
     const inChiefGearCharmsFolder = !inCharmMaterialsFolder && !inGearMaterialsFolder && (
       /(^|\/)chief[\s_-]*gear[\s_-]*(?:and|&)?[\s_-]*charms?\//i.test(cleanPath)
       || /(^|\/)chief[\s_-]*(?:gear|charms?)\//i.test(cleanPath)
@@ -679,8 +732,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByFcMat: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
+      inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inHeroGearFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByFcMat: false, usedByHg: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
     });
   }
 
@@ -757,7 +810,51 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
-    // 1A2z. Backpack Items folder (Items/)
+    // 1A2y. Hero Gear folder (Heroes/Hero Gear/)
+    if (item.inHeroGearFolder) {
+      const relPath = item.cleanPath.replace(/^.*?hero[\s_-]*gear\//i, '');
+      const relLower = relPath.replace(/\.[^.]+$/, '').toLowerCase();
+      let rarityTag = null;
+      if (/legendary|\bred\b/i.test(relLower)) rarityTag = 'Legendary';
+      else if (/mythic|\bgold\b|\borange\b/i.test(relLower)) rarityTag = 'Mythic';
+      else if (/epic|\bpurple\b/i.test(relLower)) rarityTag = 'Epic';
+      else if (/rare|\bblue\b/i.test(relLower)) rarityTag = 'Rare';
+      else if (/uncommon|\bgreen\b/i.test(relLower)) rarityTag = 'Uncommon';
+      else if (/common|\bgrey\b|\bgray\b/i.test(relLower)) rarityTag = 'Common';
+
+      const hgClean = item.norm
+        .replace(/(herogear|hero|gear|infantry|lancer|lancers|marksman|marksmen|inf|lan|mrk|legendary|mythic|epic|rare|uncommon|common|red|gold|orange|purple|blue|green|grey|gray|icon|img|image)/g, '');
+      let slotId = heroGearLookup[item.norm] || heroGearLookup[hgClean] || null;
+      if (!slotId) {
+        for (const [k, id] of Object.entries(heroGearLookup)) {
+          if (k.length >= 4 && (item.norm.includes(k) || hgClean.includes(k))) {
+            slotId = id;
+            break;
+          }
+        }
+      }
+      if (slotId) {
+        const tr = item.detectedBranch;
+        if (tr && rarityTag) {
+          const k = `${tr}:${slotId}:${rarityTag}`;
+          if (!heroGear[k]) heroGear[k] = item.fullUrl;
+          if (!heroGear[`${tr}:${slotId}:_any`]) heroGear[`${tr}:${slotId}:_any`] = item.fullUrl;
+        } else if (tr) {
+          heroGear[`${tr}:${slotId}`] = item.fullUrl;
+        } else if (rarityTag) {
+          const k = `${slotId}:${rarityTag}`;
+          if (!heroGear[k]) heroGear[k] = item.fullUrl;
+          if (!heroGear[`${slotId}:_any`]) heroGear[`${slotId}:_any`] = item.fullUrl;
+        } else {
+          heroGear[slotId] = item.fullUrl;
+        }
+        if (!heroGear[`${slotId}:_any`]) heroGear[`${slotId}:_any`] = item.fullUrl;
+        item.usedByHg = true;
+      }
+      continue;
+    }
+
+        // 1A2z. Backpack Items folder (Items/)
     if (item.inItemsFolder) {
       const itemKey = matchBackpackItemKey(item.filename, item.norm);
       if (itemKey && !items[itemKey]) {
@@ -955,7 +1052,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByFcMat || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByFcMat || item.usedByHg || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -978,7 +1075,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, fcMaterials, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
+  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, fcMaterials, heroGear, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -989,6 +1086,7 @@ function updatePortraitStatusBadge() {
   const esCount = Object.keys(expertSkillIconMap).length;
   const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
   const fcmCount = Object.keys(fcMaterialIconMap).length;
+  const hgCount = Object.keys(heroGearIconMap).filter(k => !k.endsWith(':_any')).length;
   const cgSlots = CHIEF_GEAR_GROUPS.flatMap(g => g.slots);
   const cgCount = cgSlots.filter(s => !!chiefGearIconMap[s.id]).length;
   const ccCount = Object.keys(chiefCharmIconMap).length + Object.keys(charmMaterialIconMap).length + Object.keys(gearMaterialIconMap).length;
@@ -997,6 +1095,7 @@ function updatePortraitStatusBadge() {
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
   if (fcCount > 0 || fcmCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}${fcmCount > 0 ? ` (+${fcmCount})` : ''}`);
+  if (hgCount > 0) parts.push(`HG: ${hgCount}`);
   if (cgCount > 0 || ccCount > 0) parts.push(`CG: ${cgCount}/${cgSlots.length}${ccCount > 0 ? ` (+${ccCount})` : ''}`);
   if (itemCount > 0) parts.push(`Items: ${itemCount}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
@@ -1021,6 +1120,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           expertSkillIconMap = parsed.expertSkills || {};
           fcBuildingIconMap = parsed.fcBuildings || {};
           fcMaterialIconMap = parsed.fcMaterials || {};
+          heroGearIconMap = parsed.heroGear || {};
           chiefGearIconMap = parsed.chiefGear || {};
           chiefCharmIconMap = parsed.chiefCharms || {};
           charmMaterialIconMap = parsed.charmMaterials || {};
@@ -1035,7 +1135,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, fcMaterials: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, fcMaterials: {}, heroGear: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -1046,6 +1146,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     Object.keys(m.expertSkills).length > 0 ||
     Object.keys(m.fcBuildings).length > 0 ||
     Object.keys(m.fcMaterials).length > 0 ||
+    Object.keys(m.heroGear).length > 0 ||
     Object.keys(m.chiefGear).length > 0 ||
     Object.keys(m.chiefCharms).length > 0 ||
     Object.keys(m.charmMaterials).length > 0 ||
@@ -1193,7 +1294,21 @@ async function loadGitHubPortraits(forceRefresh = false) {
       fcMaterialIconCandidates[mKey] = cands;
       mapped.fcMaterials[mKey] = cands[0];
     }
-    for (const grp of CHIEF_GEAR_GROUPS) {
+    for (const troop of GEAR_TROOPS) {
+      for (const slot of GEAR_SLOTS) {
+        const k = `${troop}:${slot.id}`;
+        const cands = [
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(troop)}%20${encodeURIComponent(slot.name)}.png`,
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(troop)}/${encodeURIComponent(slot.name)}.png`,
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(slot.name)}.png`,
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(troop)}%20${encodeURIComponent(slot.name)}.jpg`,
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(slot.name)}.jpg`
+        ];
+        heroGearIconCandidates[k] = cands;
+        mapped.heroGear[k] = cands[0];
+      }
+    }
+        for (const grp of CHIEF_GEAR_GROUPS) {
       for (const s of grp.slots) {
         const rawName = s.name;
         const lowerName = rawName.toLowerCase();
@@ -1299,7 +1414,9 @@ async function loadGitHubPortraits(forceRefresh = false) {
     expertSkillIconMap = mapped.expertSkills;
     fcBuildingIconMap = mapped.fcBuildings;
     fcMaterialIconMap = mapped.fcMaterials;
-    chiefGearIconMap = mapped.chiefGear;
+    heroGearIconMap = mapped.heroGear;
+    heroGearIconMap = mapped.heroGear;
+  chiefGearIconMap = mapped.chiefGear;
     chiefCharmIconMap = mapped.chiefCharms;
     charmMaterialIconMap = mapped.charmMaterials;
     gearMaterialIconMap = mapped.gearMaterials;
@@ -1334,6 +1451,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         expertSkills: expertSkillIconMap,
         fcBuildings: fcBuildingIconMap,
         fcMaterials: fcMaterialIconMap,
+        heroGear: heroGearIconMap,
         chiefGear: chiefGearIconMap,
         chiefCharms: chiefCharmIconMap,
         charmMaterials: charmMaterialIconMap,
@@ -1437,6 +1555,43 @@ function renderFcBuildingIcon(building, curTier) {
   return `
     <div class="fc-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:48px;height:48px;border:1px solid var(--border-strong);">
       <img src="${url}" alt="${escapeHtml(building.name)}" loading="lazy" data-fc-key="${fcKey}" data-cand-idx="0" onerror="window.handleFcBuildingIconError(this)" class="w-full h-full object-contain block" />
+    </div>
+  `;
+}
+
+function renderHeroGearIcon(troop, slot, rarity, isLegendary, size = 38) {
+  const effRarity = isLegendary ? 'Legendary' : rarity;
+  const keyOrder = [
+    `${troop}:${slot.id}:${effRarity}`,
+    `${slot.id}:${effRarity}`,
+    `${troop}:${slot.id}`,
+    slot.id
+  ];
+  if (isLegendary) {
+    keyOrder.push(`${troop}:${slot.id}:Mythic`, `${slot.id}:Mythic`);
+  }
+  keyOrder.push(`${troop}:${slot.id}:_any`, `${slot.id}:_any`);
+
+  let hgKey = null;
+  for (const k of keyOrder) {
+    if (heroGearIconMap[k]) {
+      hgKey = k;
+      break;
+    }
+  }
+  if (!hgKey) return '';
+  const url = heroGearIconMap[hgKey];
+  const borderColors = {
+    Uncommon: '#15803d',
+    Rare: '#1d4ed8',
+    Epic: '#6d28d9',
+    Mythic: '#b45309',
+    Legendary: '#b91c1c'
+  };
+  const borderColor = borderColors[effRarity] || 'var(--border-strong)';
+  return `
+    <div class="hg-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:${size}px;height:${size}px;border:1.5px solid ${borderColor};">
+      <img src="${url}" alt="${escapeHtml(troop)} ${escapeHtml(slot.name)}" loading="lazy" data-hg-key="${hgKey}" data-cand-idx="0" onerror="window.handleHeroGearIconError(this)" class="w-full h-full object-contain block" />
     </div>
   `;
 }
@@ -4167,9 +4322,15 @@ function renderGearTab() {
             : (matchedRarity ? matchedRarity.color : '#b45309');
           return `
             <div class="t-sub p-3 space-y-2.5" style="border-top:3px solid ${borderHex}">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold uppercase t-text">${slot.name}</span>
-                <span class="text-[10px] font-bold t-muted">${slot.stat}</span>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${renderHeroGearIcon(troop, slot, n.rarity, n.isLegendary, 38)}
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold uppercase t-text leading-tight truncate">${slot.name}</div>
+                    <div class="text-[10px] font-bold t-muted">${slot.stat}</div>
+                  </div>
+                </div>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 shrink-0" style="background:${borderHex};color:#ffffff">${n.isLegendary ? 'Red' : n.rarity}</span>
               </div>
 
               <!-- Rarity Toggle (Uncommon / Rare / Epic / Mythic) -->
