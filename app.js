@@ -652,11 +652,12 @@ function renderPetAvatar(pet) {
   `;
 }
 
-function renderExpertAvatar(exp) {
+function renderExpertAvatar(exp, size = 52) {
   const initials = exp.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const url = expertPortraitMap[exp.id] || '';
+  const borderPx = size <= 36 ? 1.5 : 2;
   return `
-    <div class="relative shrink-0 overflow-hidden" style="width:52px;height:52px;border:2px solid #d97706;background:#78350f;">
+    <div class="relative shrink-0 overflow-hidden" style="width:${size}px;height:${size}px;border:${borderPx}px solid #d97706;background:#78350f;">
       <svg viewBox="0 0 64 64" class="w-full h-full block" aria-hidden="true">
         <rect width="64" height="64" fill="#78350f" />
         <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
@@ -841,6 +842,7 @@ function createDefaultState() {
     ui: {
       activeTab: 'roster',
       selectedHeroId: HEROES[0].id,
+      selectedExpertId: EXPERTS[0].id,
       rosterSearch: '',
       rosterGen: 'All',
       rosterTroop: 'All',
@@ -1978,6 +1980,25 @@ function initHeaderControls() {
     state.experts = createEmptyExperts();
     saveState();
     renderExpertsTab();
+  });
+
+  document.addEventListener('click', e => {
+    const wrap = document.getElementById('exp-picker-wrap');
+    const menu = document.getElementById('exp-picker-menu');
+    const btn = document.getElementById('exp-picker-btn');
+    if (wrap && menu && !menu.classList.contains('hidden') && !wrap.contains(e.target)) {
+      menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const menu = document.getElementById('exp-picker-menu');
+    const btn = document.getElementById('exp-picker-btn');
+    if (menu && !menu.classList.contains('hidden')) {
+      menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
   });
 
   // War Academy Controls
@@ -3624,6 +3645,13 @@ function getExpertAffinityStatPct(exp, lv, relIdx) {
 
 function renderExpertsTab() {
   const availExperts = getAvailableExperts();
+  if (availExperts.length === 0) return;
+
+  if (!availExperts.some(e => e.id === state.ui.selectedExpertId)) {
+    state.ui.selectedExpertId = availExperts[0].id;
+  }
+  const selIdx = availExperts.findIndex(e => e.id === state.ui.selectedExpertId);
+  const selectedExp = availExperts[selIdx >= 0 ? selIdx : 0];
 
   let totAffinity = 0, totSigilsGross = 0, remSigilsAfterSpecific = 0, totBooks = 0, totBaseSec = 0;
   const specSigilsInv = state.inventory.experts.specificSigils || {};
@@ -3659,13 +3687,109 @@ function renderExpertsTab() {
     <span>Available Experts in S${state.seasonCap}: <strong class="t-text">${availExperts.length} / ${EXPERTS.length}</strong></span>
   `;
 
+  // Group available experts by Generation for the custom image+name dropdown
   const byGen = new Map();
   for (const exp of availExperts) {
-    const key = `Generation ${exp.gen} Experts`;
+    const key = `Generation ${exp.gen}`;
     if (!byGen.has(key)) byGen.set(key, []);
     byGen.get(key).push(exp);
   }
 
+  const selProg = state.experts.items[selectedExp.id];
+  const selCR = Math.min(10, Math.max(0, Number(selProg.curRel) || 0));
+  const selCRange = getExpertAffinityRange(selCR);
+  const selCA = Math.min(selCRange.max, Math.max(selCRange.min, Number(selProg.curAff) || 0));
+  const selStatusTxt = selCA === 0 ? 'Locked' : `${EXP_RELATIONSHIP_LEVELS[selCR].name} • Lv.${selCA}`;
+
+  let menuHtml = '';
+  for (const [genLabel, list] of byGen.entries()) {
+    menuHtml += `<div class="px-3 py-1.5 t-sub text-[10px] font-extrabold uppercase tracking-wider t-muted border-b t-border">${genLabel}</div>`;
+    menuHtml += list.map(e => {
+      const p = state.experts.items[e.id];
+      const r = Math.min(10, Math.max(0, Number(p.curRel) || 0));
+      const rng = getExpertAffinityRange(r);
+      const a = Math.min(rng.max, Math.max(rng.min, Number(p.curAff) || 0));
+      const stTxt = a === 0 ? 'Locked' : `${EXP_RELATIONSHIP_LEVELS[r].name} • Lv.${a}`;
+      const isAct = e.id === selectedExp.id;
+      return `
+        <button type="button" role="option" aria-selected="${isAct}" data-exp-select="${e.id}" class="w-full text-left px-3 py-2 flex items-center justify-between gap-2.5 border-b t-border t-row cursor-pointer ${isAct ? 't-row-active' : ''}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${renderExpertAvatar(e, 32)}
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs sm:text-sm font-extrabold t-text truncate">${escapeHtml(e.name)}</span>
+                <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase badge-mythic shrink-0">${escapeHtml(e.role)}</span>
+              </div>
+              <div class="text-[10px] font-semibold t-muted truncate">Gen ${e.gen} • Day ${e.day}+</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold t-muted shrink-0">${escapeHtml(stTxt)}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  const selectorBar = document.getElementById('exp-selector-bar');
+  selectorBar.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider t-muted">Select Expert</span>
+        <span class="px-1.5 py-0.5 text-[10px] font-bold t-sub t-text">${selIdx + 1} / ${availExperts.length}</span>
+      </div>
+      <div class="flex items-stretch gap-1.5 flex-1 sm:max-w-lg">
+        <button id="exp-prev-btn" type="button" title="Previous Expert" aria-label="Previous Expert" class="px-2.5 py-1.5 text-xs font-extrabold t-btn shrink-0">&#9664;</button>
+        <div id="exp-picker-wrap" class="relative flex-1 min-w-0">
+          <button id="exp-picker-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 t-select cursor-pointer text-left" style="border-left:4px solid #d97706">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderExpertAvatar(selectedExp, 32)}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs sm:text-sm font-extrabold t-text truncate">${escapeHtml(selectedExp.name)}</span>
+                  <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase badge-mythic shrink-0">${escapeHtml(selectedExp.role)}</span>
+                </div>
+                <div class="text-[10px] font-semibold t-muted truncate">Gen ${selectedExp.gen} • ${escapeHtml(selStatusTxt)}</div>
+              </div>
+            </div>
+            <span class="text-xs font-extrabold t-muted shrink-0" aria-hidden="true">&#9662;</span>
+          </button>
+          <div id="exp-picker-menu" role="listbox" aria-label="Select Dawn Academy Expert" class="hidden absolute left-0 right-0 top-full mt-1 z-30 t-panel shadow-xl max-h-80 overflow-y-auto custom-scroll">
+            ${menuHtml}
+          </div>
+        </div>
+        <button id="exp-next-btn" type="button" title="Next Expert" aria-label="Next Expert" class="px-2.5 py-1.5 text-xs font-extrabold t-btn shrink-0">&#9654;</button>
+      </div>
+    </div>
+  `;
+
+  // Bind selector dropdown + prev/next controls
+  const pickerBtn = document.getElementById('exp-picker-btn');
+  const pickerMenu = document.getElementById('exp-picker-menu');
+  pickerBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const isHidden = pickerMenu.classList.toggle('hidden');
+    pickerBtn.setAttribute('aria-expanded', String(!isHidden));
+  });
+  pickerMenu.querySelectorAll('button[data-exp-select]').forEach(opt => {
+    opt.addEventListener('click', () => {
+      state.ui.selectedExpertId = opt.dataset.expSelect;
+      saveState();
+      renderExpertsTab();
+    });
+  });
+  document.getElementById('exp-prev-btn').addEventListener('click', () => {
+    const prevIdx = (selIdx - 1 + availExperts.length) % availExperts.length;
+    state.ui.selectedExpertId = availExperts[prevIdx].id;
+    saveState();
+    renderExpertsTab();
+  });
+  document.getElementById('exp-next-btn').addEventListener('click', () => {
+    const nextIdx = (selIdx + 1) % availExperts.length;
+    state.ui.selectedExpertId = availExperts[nextIdx].id;
+    saveState();
+    renderExpertsTab();
+  });
+
+  // Render the single selected Expert card
   const relOpts = (selected, minRel) => EXP_RELATIONSHIP_LEVELS
     .filter(r => r.idx >= minRel)
     .map(r => {
@@ -3685,178 +3809,169 @@ function renderExpertsTab() {
 
   const skOpts = (cur, maxLv) => Array.from({ length: maxLv + 1 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v === 0 ? 'Locked' : `Lv. ${v}`}</option>`).join('');
 
+  const exp = selectedExp;
+  const prog = state.experts.items[exp.id];
+  const cR = Math.min(10, Math.max(0, Number(prog.curRel) || 0));
+  const tR = Math.min(10, Math.max(cR, Number(prog.tgtRel) || 0));
+  const cRange = getExpertAffinityRange(cR);
+  const tRange = getExpertAffinityRange(tR);
+  const cA = Math.min(cRange.max, Math.max(cRange.min, Number(prog.curAff) || 0));
+  const tA = Math.min(tRange.max, Math.max(Math.max(cA, tRange.min), Number(prog.tgtAff) || 0));
+
+  const cost = calcExpertCost(exp, prog);
+  const ownSpec = Number(specSigilsInv[exp.id]) || 0;
+  const isMaxed = cR === 10 && cA === 100 && exp.skills.every((sk, i) => prog.skills[i] && prog.skills[i].cur === sk.maxLv);
+
+  const curRelName = EXP_RELATIONSHIP_LEVELS[cR].name;
+  const tgtRelName = EXP_RELATIONSHIP_LEVELS[tR].name;
+  const curAffPct = getExpertAffinityStatPct(exp, cA, cR);
+  const tgtAffPct = getExpertAffinityStatPct(exp, tA, tR);
+  const curAffLbl = cA === 0 ? 'Locked' : `${curRelName} • Lv.${cA}`;
+  const curAffVal = cA > 0 ? `+${curAffPct.toFixed(2)}%` : '0%';
+  const hasAffTgt = (tR > cR) || (tA > cA);
+  const tgtAffTxt = hasAffTgt
+    ? ` → Tgt (${tgtRelName} • Lv.${tA}): <strong class="t-text">+${tgtAffPct.toFixed(2)}%</strong>`
+    : '';
+
+  const curTalLv = cA > 0 ? (cR + 1) : 0;
+  const tgtTalLv = tA > 0 ? (tR + 1) : 0;
+  const talMax = exp.talent.levels[10];
+  const talCur = curTalLv > 0 ? exp.talent.levels[curTalLv - 1] : 'Locked';
+  const talTgt = (tgtTalLv > curTalLv) ? exp.talent.levels[tgtTalLv - 1] : '';
+
   const container = document.getElementById('exp-gen-sections');
-  let html = '';
-  for (const [genTitle, list] of byGen.entries()) {
-    html += `<div class="t-panel p-4 space-y-3">
+  container.innerHTML = `
+    <div class="t-panel p-4 space-y-3">
       <div class="pb-2 border-b t-border flex items-center justify-between">
-        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${genTitle}</h3>
-        <span class="text-[11px] font-bold t-muted">${list.length} Expert${list.length === 1 ? '' : 's'}</span>
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Generation ${exp.gen} Expert</h3>
+        <span class="text-[11px] font-bold t-muted">Unlocks S${exp.minSeason} • Day ${exp.day}+</span>
       </div>
-      <div class="space-y-3">
-        ${list.map(exp => {
-          const prog = state.experts.items[exp.id];
-          const cR = Math.min(10, Math.max(0, Number(prog.curRel) || 0));
-          const tR = Math.min(10, Math.max(cR, Number(prog.tgtRel) || 0));
-          const cRange = getExpertAffinityRange(cR);
-          const tRange = getExpertAffinityRange(tR);
-          const cA = Math.min(cRange.max, Math.max(cRange.min, Number(prog.curAff) || 0));
-          const tA = Math.min(tRange.max, Math.max(Math.max(cA, tRange.min), Number(prog.tgtAff) || 0));
 
-          const cost = calcExpertCost(exp, prog);
-          const ownSpec = Number(specSigilsInv[exp.id]) || 0;
-          const isMaxed = cR === 10 && cA === 100 && exp.skills.every((sk, i) => prog.skills[i] && prog.skills[i].cur === sk.maxLv);
-
-          const curRelName = EXP_RELATIONSHIP_LEVELS[cR].name;
-          const tgtRelName = EXP_RELATIONSHIP_LEVELS[tR].name;
-          const curAffPct = getExpertAffinityStatPct(exp, cA, cR);
-          const tgtAffPct = getExpertAffinityStatPct(exp, tA, tR);
-          const curAffLbl = cA === 0 ? 'Locked' : `${curRelName} • Lv.${cA}`;
-          const curAffVal = cA > 0 ? `+${curAffPct.toFixed(2)}%` : '0%';
-          const hasAffTgt = (tR > cR) || (tA > cA);
-          const tgtAffTxt = hasAffTgt
-            ? ` → Tgt (${tgtRelName} • Lv.${tA}): <strong class="t-text">+${tgtAffPct.toFixed(2)}%</strong>`
-            : '';
-
-          return `
-            <div class="t-sub p-3.5 space-y-3">
-              <div class="flex items-start justify-between gap-2.5">
-                <div class="flex items-start gap-3 min-w-0">
-                  ${renderExpertAvatar(exp)}
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(exp.name)}</span>
-                      <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-mythic">${escapeHtml(exp.role)}</span>
-                      <span class="text-[10px] font-bold t-muted">Day ${exp.day}+</span>
-                    </div>
-                    <div class="text-[10px] font-semibold t-muted mt-1 leading-snug">
-                      <div>${escapeHtml(exp.affinityStat)} • Max (Intimate • Lv.100): <strong class="t-text">+${exp.affinityMaxPct.toFixed(2)}%</strong></div>
-                      <div>Cur (${escapeHtml(curAffLbl)}): <strong class="t-text">${curAffVal}</strong>${tgtAffTxt}</div>
-                    </div>
-                  </div>
-                </div>
-                <button type="button" data-exp-max="${exp.id}" title="Set Intimate Lv. 100 & all 4 skills to Max" class="px-2 py-1 text-[9px] font-extrabold uppercase shrink-0 ${isMaxed ? 't-btn-primary' : 't-btn'}">${isMaxed ? 'Maxed' : 'Max'}</button>
+      <div class="t-sub p-3.5 space-y-3">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="flex items-start gap-3 min-w-0">
+            ${renderExpertAvatar(exp)}
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-sm sm:text-base font-extrabold t-text leading-tight">${escapeHtml(exp.name)}</span>
+                <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-mythic">${escapeHtml(exp.role)}</span>
+                <span class="text-[10px] font-bold t-muted">Day ${exp.day}+</span>
               </div>
-
-              <!-- Relationship Status & Affinity Level (Gated Ranges) -->
-              <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Relationship Status</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="curRel" class="w-full px-1.5 py-1 text-xs font-bold t-select">${relOpts(cR, 0)}</select>
-                </div>
-                <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Affinity Level</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="curAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOptsRange(cA, cRange.min, cRange.max)}</select>
-                </div>
-                <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Relationship Status</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="tgtRel" class="w-full px-1.5 py-1 text-xs font-bold t-select">${relOpts(tR, cR)}</select>
-                </div>
-                <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Affinity Level</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="tgtAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOptsRange(tA, Math.max(cA, tRange.min), tRange.max)}</select>
-                </div>
-              </div>
-
-              <!-- Passive Talent (Auto-scales Lv. 1–11 with Relationship Status) -->
-              ${(() => {
-                const curTalLv = cA > 0 ? (cR + 1) : 0;
-                const tgtTalLv = tA > 0 ? (tR + 1) : 0;
-                const talMax = exp.talent.levels[10];
-                const talCur = curTalLv > 0 ? exp.talent.levels[curTalLv - 1] : 'Locked';
-                const talTgt = (tgtTalLv > curTalLv) ? exp.talent.levels[tgtTalLv - 1] : '';
-                return `
-                  <div class="t-panel p-2.5 flex items-start gap-2.5" style="border-left:3px solid #d97706">
-                    ${renderExpertSkillIcon(`${exp.id}:talent`, exp.talent.name, 38)}
-                    <div class="min-w-0 flex-1 space-y-1">
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                          <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase badge-mythic shrink-0">Talent</span>
-                          <span class="text-[11px] font-extrabold t-text truncate">${escapeHtml(exp.talent.name)}</span>
-                        </div>
-                        <span class="text-[9px] font-bold t-muted shrink-0">${curTalLv > 0 ? `Lv.${curTalLv}/11` : 'Locked'} • Auto (Rel.)</span>
-                      </div>
-                      <div class="text-[9px] t-muted leading-snug space-y-0.5">
-                        <div>Max (Lv.11): <strong class="t-text">${escapeHtml(talMax)}</strong></div>
-                        <div>Cur (${curTalLv === 0 ? 'Locked' : `Lv.${curTalLv}`}): <strong class="t-text">${escapeHtml(talCur)}</strong>${talTgt ? ` → Tgt (Lv.${tgtTalLv}): <strong class="t-text">${escapeHtml(talTgt)}</strong>` : ''}</div>
-                      </div>
-                    </div>
-                  </div>
-                `;
-              })()}
-
-              <!-- 4 Individual Upgradeable Skills (4-Across Row, Stacked Cur / Tgt) -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                ${exp.skills.map((sk, sIdx) => {
-                  const sc = cost.skillCosts[sIdx];
-                  const isSkMax = sc.cur === sk.maxLv;
-                  const maxBuff = sk.levels[sk.maxLv - 1];
-                  const curBuff = sc.cur > 0 ? sk.levels[sc.cur - 1] : 'Locked';
-                  const tgtBuff = (sc.tgt > sc.cur && sc.tgt < sk.maxLv) ? sk.levels[sc.tgt - 1] : '';
-                  return `
-                    <div class="t-panel p-2.5 flex flex-col justify-between gap-2">
-                      <div class="space-y-1.5">
-                        <div class="flex items-center justify-between gap-1.5">
-                          <div class="flex items-center gap-1.5 min-w-0">
-                            ${renderExpertSkillIcon(`${exp.id}:skill:${sIdx}`, sk.name, 28)}
-                            <span class="text-[11px] font-extrabold t-text leading-tight truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
-                          </div>
-                          <button type="button" data-exp-skill-max="${exp.id}" data-exp-skill-idx="${sIdx}" aria-pressed="${isSkMax}" title="${isSkMax ? 'Unmax skill (reset to Locked)' : `Set skill to Max (Lv. ${sk.maxLv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isSkMax ? 't-btn-primary' : 't-btn'}">${isSkMax ? 'Maxed' : 'Max'}</button>
-                        </div>
-                        <div class="text-[9px] t-muted leading-snug space-y-0.5">
-                          <div>Max (Lv.${sk.maxLv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
-                          <div>Cur (${sc.cur === 0 ? 'Locked' : `Lv.${sc.cur}`}): <strong class="t-text">${escapeHtml(curBuff)}</strong>${tgtBuff ? ` → Tgt (Lv.${sc.tgt}): <strong class="t-text">${escapeHtml(tgtBuff)}</strong>` : ''}</div>
-                        </div>
-                      </div>
-                      <div class="space-y-1.5">
-                        <div>
-                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Current</label>
-                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="cur" class="w-full px-1.5 py-1 text-[11px] font-bold t-select">${skOpts(sc.cur, sk.maxLv)}</select>
-                        </div>
-                        <div>
-                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Target</label>
-                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="tgt" class="w-full px-1.5 py-1 text-[11px] font-bold t-select">${skOpts(sc.tgt, sk.maxLv)}</select>
-                        </div>
-                        <div class="text-[9px] font-semibold t-muted flex items-center justify-between gap-1 pt-1 border-t t-border">
-                          <span>Books: <strong class="t-text">${fmtNum(sc.books)}</strong></span>
-                          <span>Time: <strong class="t-text">${fmtDuration(sc.sec)}</strong></span>
-                        </div>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-
-              <!-- Expert Totals Footer -->
-              <div class="text-[10px] font-semibold t-muted pt-1.5 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
-                <span>Aff: <strong class="t-text">${fmtCompact(cost.affinity)}</strong></span>
-                <span>Sigils: <strong class="t-text">${fmtNum(cost.sigils)}</strong>${ownSpec ? ` (Own ${fmtNum(ownSpec)})` : ''}</span>
-                <span>Books: <strong class="t-text">${fmtNum(cost.books)}</strong></span>
-                <span>Time: <strong class="t-text">${fmtDuration(cost.baseSec)}</strong></span>
+              <div class="text-[10px] font-semibold t-muted mt-1 leading-snug">
+                <div>${escapeHtml(exp.affinityStat)} • Max (Intimate • Lv.100): <strong class="t-text">+${exp.affinityMaxPct.toFixed(2)}%</strong></div>
+                <div>Cur (${escapeHtml(curAffLbl)}): <strong class="t-text">${curAffVal}</strong>${tgtAffTxt}</div>
               </div>
             </div>
-          `;
-        }).join('')}
+          </div>
+          <button type="button" data-exp-max="${exp.id}" title="Set Intimate Lv. 100 & all 4 skills to Max" class="px-2 py-1 text-[9px] font-extrabold uppercase shrink-0 ${isMaxed ? 't-btn-primary' : 't-btn'}">${isMaxed ? 'Maxed' : 'Max'}</button>
+        </div>
+
+        <!-- Relationship Status & Affinity Level (Gated Ranges) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Relationship Status</label>
+            <select data-exp-id="${exp.id}" data-exp-field="curRel" class="w-full px-1.5 py-1 text-xs font-bold t-select">${relOpts(cR, 0)}</select>
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Affinity Level</label>
+            <select data-exp-id="${exp.id}" data-exp-field="curAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOptsRange(cA, cRange.min, cRange.max)}</select>
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Relationship Status</label>
+            <select data-exp-id="${exp.id}" data-exp-field="tgtRel" class="w-full px-1.5 py-1 text-xs font-bold t-select">${relOpts(tR, cR)}</select>
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Affinity Level</label>
+            <select data-exp-id="${exp.id}" data-exp-field="tgtAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOptsRange(tA, Math.max(cA, tRange.min), tRange.max)}</select>
+          </div>
+        </div>
+
+        <!-- Passive Talent (Auto-scales Lv. 1–11 with Relationship Status) -->
+        <div class="t-panel p-2.5 flex items-start gap-2.5" style="border-left:3px solid #d97706">
+          ${renderExpertSkillIcon(`${exp.id}:talent`, exp.talent.name, 38)}
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase badge-mythic shrink-0">Talent</span>
+                <span class="text-[11px] font-extrabold t-text truncate">${escapeHtml(exp.talent.name)}</span>
+              </div>
+              <span class="text-[9px] font-bold t-muted shrink-0">${curTalLv > 0 ? `Lv.${curTalLv}/11` : 'Locked'} • Auto (Rel.)</span>
+            </div>
+            <div class="text-[9px] t-muted leading-snug space-y-0.5">
+              <div>Max (Lv.11): <strong class="t-text">${escapeHtml(talMax)}</strong></div>
+              <div>Cur (${curTalLv === 0 ? 'Locked' : `Lv.${curTalLv}`}): <strong class="t-text">${escapeHtml(talCur)}</strong>${talTgt ? ` → Tgt (Lv.${tgtTalLv}): <strong class="t-text">${escapeHtml(talTgt)}</strong>` : ''}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Individual Upgradeable Skills (4-Across Row, Stacked Cur / Tgt) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          ${exp.skills.map((sk, sIdx) => {
+            const sc = cost.skillCosts[sIdx];
+            const isSkMax = sc.cur === sk.maxLv;
+            const maxBuff = sk.levels[sk.maxLv - 1];
+            const curBuff = sc.cur > 0 ? sk.levels[sc.cur - 1] : 'Locked';
+            const tgtBuff = (sc.tgt > sc.cur && sc.tgt < sk.maxLv) ? sk.levels[sc.tgt - 1] : '';
+            return `
+              <div class="t-panel p-2.5 flex flex-col justify-between gap-2">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      ${renderExpertSkillIcon(`${exp.id}:skill:${sIdx}`, sk.name, 28)}
+                      <span class="text-[11px] font-extrabold t-text leading-tight truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
+                    </div>
+                    <button type="button" data-exp-skill-max="${exp.id}" data-exp-skill-idx="${sIdx}" aria-pressed="${isSkMax}" title="${isSkMax ? 'Unmax skill (reset to Locked)' : `Set skill to Max (Lv. ${sk.maxLv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isSkMax ? 't-btn-primary' : 't-btn'}">${isSkMax ? 'Maxed' : 'Max'}</button>
+                  </div>
+                  <div class="text-[9px] t-muted leading-snug space-y-0.5">
+                    <div>Max (Lv.${sk.maxLv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
+                    <div>Cur (${sc.cur === 0 ? 'Locked' : `Lv.${sc.cur}`}): <strong class="t-text">${escapeHtml(curBuff)}</strong>${tgtBuff ? ` → Tgt (Lv.${sc.tgt}): <strong class="t-text">${escapeHtml(tgtBuff)}</strong>` : ''}</div>
+                  </div>
+                </div>
+                <div class="space-y-1.5">
+                  <div>
+                    <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Current</label>
+                    <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="cur" class="w-full px-1.5 py-1 text-[11px] font-bold t-select">${skOpts(sc.cur, sk.maxLv)}</select>
+                  </div>
+                  <div>
+                    <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Target</label>
+                    <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="tgt" class="w-full px-1.5 py-1 text-[11px] font-bold t-select">${skOpts(sc.tgt, sk.maxLv)}</select>
+                  </div>
+                  <div class="text-[9px] font-semibold t-muted flex items-center justify-between gap-1 pt-1 border-t t-border">
+                    <span>Books: <strong class="t-text">${fmtNum(sc.books)}</strong></span>
+                    <span>Time: <strong class="t-text">${fmtDuration(sc.sec)}</strong></span>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Expert Totals Footer -->
+        <div class="text-[10px] font-semibold t-muted pt-1.5 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
+          <span>${escapeHtml(exp.name)} Plan — Aff: <strong class="t-text">${fmtCompact(cost.affinity)}</strong></span>
+          <span>Sigils: <strong class="t-text">${fmtNum(cost.sigils)}</strong>${ownSpec ? ` (Own ${fmtNum(ownSpec)})` : ''}</span>
+          <span>Books: <strong class="t-text">${fmtNum(cost.books)}</strong></span>
+          <span>Time: <strong class="t-text">${fmtDuration(cost.baseSec)}</strong></span>
+        </div>
       </div>
-    </div>`;
-  }
-  container.innerHTML = html;
+    </div>
+  `;
 
   container.querySelectorAll('select[data-exp-field]').forEach(sel => {
     sel.addEventListener('change', e => {
       const { expId, expField } = sel.dataset;
       const val = Number(e.target.value) || 0;
-      const prog = state.experts.items[expId];
-      prog[expField] = val;
+      const p = state.experts.items[expId];
+      p[expField] = val;
 
       // Synchronize curRel, curAff, tgtRel, tgtAff within valid Relationship Status ranges
-      prog.curRel = Math.min(10, Math.max(0, Number(prog.curRel) || 0));
-      const cR = getExpertAffinityRange(prog.curRel);
-      prog.curAff = Math.min(cR.max, Math.max(cR.min, Number(prog.curAff) || 0));
+      p.curRel = Math.min(10, Math.max(0, Number(p.curRel) || 0));
+      const cRng = getExpertAffinityRange(p.curRel);
+      p.curAff = Math.min(cRng.max, Math.max(cRng.min, Number(p.curAff) || 0));
 
-      prog.tgtRel = Math.min(10, Math.max(prog.curRel, Number(prog.tgtRel) || 0));
-      const tR = getExpertAffinityRange(prog.tgtRel);
-      prog.tgtAff = Math.min(tR.max, Math.max(Math.max(prog.curAff, tR.min), Number(prog.tgtAff) || 0));
+      p.tgtRel = Math.min(10, Math.max(p.curRel, Number(p.tgtRel) || 0));
+      const tRng = getExpertAffinityRange(p.tgtRel);
+      p.tgtAff = Math.min(tRng.max, Math.max(Math.max(p.curAff, tRng.min), Number(p.tgtAff) || 0));
 
       saveState();
       renderExpertsTab();
@@ -3868,10 +3983,10 @@ function renderExpertsTab() {
       const { expId, expSkillIdx, expSkillField } = sel.dataset;
       const idx = Number(expSkillIdx);
       const val = Number(e.target.value) || 0;
-      const prog = state.experts.items[expId];
-      if (!Array.isArray(prog.skills)) prog.skills = EXPERTS.find(x => x.id === expId).skills.map(() => ({ cur: 0, tgt: 0 }));
-      prog.skills[idx][expSkillField] = val;
-      if (expSkillField === 'cur' && prog.skills[idx].tgt < val) prog.skills[idx].tgt = val;
+      const p = state.experts.items[expId];
+      if (!Array.isArray(p.skills)) p.skills = EXPERTS.find(x => x.id === expId).skills.map(() => ({ cur: 0, tgt: 0 }));
+      p.skills[idx][expSkillField] = val;
+      if (expSkillField === 'cur' && p.skills[idx].tgt < val) p.skills[idx].tgt = val;
       saveState();
       renderExpertsTab();
     });
@@ -3880,14 +3995,14 @@ function renderExpertsTab() {
   container.querySelectorAll('button[data-exp-max]').forEach(btn => {
     btn.addEventListener('click', () => {
       const expId = btn.dataset.expMax;
-      const exp = EXPERTS.find(x => x.id === expId);
-      if (!exp) return;
+      const ex = EXPERTS.find(x => x.id === expId);
+      if (!ex) return;
       state.experts.items[expId] = {
         curRel: 10,
         tgtRel: 10,
         curAff: 100,
         tgtAff: 100,
-        skills: exp.skills.map(sk => ({ cur: sk.maxLv, tgt: sk.maxLv }))
+        skills: ex.skills.map(sk => ({ cur: sk.maxLv, tgt: sk.maxLv }))
       };
       saveState();
       renderExpertsTab();
@@ -3898,13 +4013,13 @@ function renderExpertsTab() {
     btn.addEventListener('click', () => {
       const expId = btn.dataset.expSkillMax;
       const idx = Number(btn.dataset.expSkillIdx);
-      const exp = EXPERTS.find(x => x.id === expId);
-      if (!exp || !exp.skills[idx]) return;
-      const prog = state.experts.items[expId];
-      if (!Array.isArray(prog.skills)) prog.skills = exp.skills.map(() => ({ cur: 0, tgt: 0 }));
-      const maxLv = exp.skills[idx].maxLv;
-      const isAlreadyMax = prog.skills[idx] && prog.skills[idx].cur === maxLv;
-      prog.skills[idx] = isAlreadyMax ? { cur: 0, tgt: 0 } : { cur: maxLv, tgt: maxLv };
+      const ex = EXPERTS.find(x => x.id === expId);
+      if (!ex || !ex.skills[idx]) return;
+      const p = state.experts.items[expId];
+      if (!Array.isArray(p.skills)) p.skills = ex.skills.map(() => ({ cur: 0, tgt: 0 }));
+      const maxLv = ex.skills[idx].maxLv;
+      const isAlreadyMax = p.skills[idx] && p.skills[idx].cur === maxLv;
+      p.skills[idx] = isAlreadyMax ? { cur: 0, tgt: 0 } : { cur: maxLv, tgt: maxLv };
       saveState();
       renderExpertsTab();
     });
