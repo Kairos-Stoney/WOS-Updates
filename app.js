@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v16';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v17';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -456,6 +456,17 @@ function buildFcBuildingLookup() {
   return normToId;
 }
 
+const HERO_GEAR_PREFIX = Object.freeze({
+  Infantry: 'Guardian',
+  Lancer: 'Saboteur',
+  Marksman: 'Sniper'
+});
+
+function getHeroGearPieceName(troop, slot) {
+  const prefix = HERO_GEAR_PREFIX[troop];
+  return prefix ? `${prefix} ${slot.name}` : slot.name;
+}
+
 function buildHeroGearSlotLookup() {
   return {
     goggles: 'goggles',
@@ -823,7 +834,7 @@ function mapPathsToPortraits(paths, baseUrl) {
       else if (/common|\bgrey\b|\bgray\b/i.test(relLower)) rarityTag = 'Common';
 
       const hgClean = item.norm
-        .replace(/(herogear|hero|gear|infantry|lancer|lancers|marksman|marksmen|inf|lan|mrk|legendary|mythic|epic|rare|uncommon|common|red|gold|orange|purple|blue|green|grey|gray|icon|img|image)/g, '');
+        .replace(/(herogear|hero|gear|guardian|saboteur|sniper|infantry|lancer|lancers|marksman|marksmen|inf|lan|mrk|legendary|mythic|epic|rare|uncommon|common|red|gold|orange|purple|blue|green|grey|gray|icon|img|image)/g, '');
       let slotId = heroGearLookup[item.norm] || heroGearLookup[hgClean] || null;
       if (!slotId) {
         for (const [k, id] of Object.entries(heroGearLookup)) {
@@ -834,7 +845,12 @@ function mapPathsToPortraits(paths, baseUrl) {
         }
       }
       if (slotId) {
-        const tr = item.detectedBranch;
+        let tr = item.detectedBranch;
+        if (!tr) {
+          if (/guardian/i.test(relLower)) tr = 'Infantry';
+          else if (/saboteur/i.test(relLower)) tr = 'Lancer';
+          else if (/sniper/i.test(relLower)) tr = 'Marksman';
+        }
         if (tr && rarityTag) {
           const k = `${tr}:${slotId}:${rarityTag}`;
           if (!heroGear[k]) heroGear[k] = item.fullUrl;
@@ -1297,10 +1313,14 @@ async function loadGitHubPortraits(forceRefresh = false) {
     for (const troop of GEAR_TROOPS) {
       for (const slot of GEAR_SLOTS) {
         const k = `${troop}:${slot.id}`;
+        const pieceName = getHeroGearPieceName(troop, slot);
         const cands = [
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(pieceName)}.png`,
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(troop)}/${encodeURIComponent(pieceName)}.png`,
           `${base}/Heroes/Hero%20Gear/${encodeURIComponent(troop)}%20${encodeURIComponent(slot.name)}.png`,
           `${base}/Heroes/Hero%20Gear/${encodeURIComponent(troop)}/${encodeURIComponent(slot.name)}.png`,
           `${base}/Heroes/Hero%20Gear/${encodeURIComponent(slot.name)}.png`,
+          `${base}/Heroes/Hero%20Gear/${encodeURIComponent(pieceName)}.jpg`,
           `${base}/Heroes/Hero%20Gear/${encodeURIComponent(troop)}%20${encodeURIComponent(slot.name)}.jpg`,
           `${base}/Heroes/Hero%20Gear/${encodeURIComponent(slot.name)}.jpg`
         ];
@@ -1415,8 +1435,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     fcBuildingIconMap = mapped.fcBuildings;
     fcMaterialIconMap = mapped.fcMaterials;
     heroGearIconMap = mapped.heroGear;
-    heroGearIconMap = mapped.heroGear;
-  chiefGearIconMap = mapped.chiefGear;
+    chiefGearIconMap = mapped.chiefGear;
     chiefCharmIconMap = mapped.chiefCharms;
     charmMaterialIconMap = mapped.charmMaterials;
     gearMaterialIconMap = mapped.gearMaterials;
@@ -1434,6 +1453,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
   expertSkillIconMap = mapped.expertSkills;
   fcBuildingIconMap = mapped.fcBuildings;
   fcMaterialIconMap = mapped.fcMaterials;
+  heroGearIconMap = mapped.heroGear;
   chiefGearIconMap = mapped.chiefGear;
   chiefCharmIconMap = mapped.chiefCharms;
   charmMaterialIconMap = mapped.charmMaterials;
@@ -1591,7 +1611,7 @@ function renderHeroGearIcon(troop, slot, rarity, isLegendary, size = 38) {
   const borderColor = borderColors[effRarity] || 'var(--border-strong)';
   return `
     <div class="hg-icon-wrap relative shrink-0 overflow-hidden t-panel" style="width:${size}px;height:${size}px;border:1.5px solid ${borderColor};">
-      <img src="${url}" alt="${escapeHtml(troop)} ${escapeHtml(slot.name)}" loading="lazy" data-hg-key="${hgKey}" data-cand-idx="0" onerror="window.handleHeroGearIconError(this)" class="w-full h-full object-contain block" />
+      <img src="${url}" alt="${escapeHtml(getHeroGearPieceName(troop, slot))}" loading="lazy" data-hg-key="${hgKey}" data-cand-idx="0" onerror="window.handleHeroGearIconError(this)" class="w-full h-full object-contain block" />
     </div>
   `;
 }
@@ -4375,7 +4395,7 @@ function renderGearTab() {
                 <div class="flex items-center gap-2 min-w-0">
                   ${renderHeroGearIcon(troop, slot, n.rarity, n.isLegendary, 38)}
                   <div class="min-w-0">
-                    <div class="text-xs font-extrabold uppercase t-text leading-tight truncate">${slot.name}</div>
+                    <div class="text-xs font-extrabold uppercase t-text leading-tight truncate">${escapeHtml(getHeroGearPieceName(troop, slot))}</div>
                     <div class="text-[10px] font-bold t-muted">${slot.stat}</div>
                   </div>
                 </div>
