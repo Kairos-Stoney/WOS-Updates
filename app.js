@@ -3771,21 +3771,25 @@ function renderPetsTab() {
           const maxSkBuff = getPetMaxSkillBuff(pet);
           const curSkBuff = getPetSkillBuff(pet, cS);
           const tgtSkBuff = (tS > cS && tS < maxAdv) ? getPetSkillBuff(pet, tS) : '';
+          const isPetMaxed = c === cfg.maxLv && cS === maxAdv;
 
           return `
             <div class="t-sub p-3.5 space-y-2.5">
-              <div class="flex items-start gap-3">
-                ${renderPetAvatar(pet)}
-                <div class="min-w-0 flex-1">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(pet.name)}</span>
-                    <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${cfg.badgeCls}">${pet.rarity}</span>
-                  </div>
-                  <div class="text-[9px] font-semibold t-muted mt-1 leading-snug">
-                    <div>Troop ATK &amp; DEF • Max: <strong class="t-text">+${cfg.maxStatPct.toFixed(2)}%</strong></div>
-                    <div>Cur: <strong class="t-text">+${petCurStatPct.toFixed(2)}%</strong>${petTgtStatPct > petCurStatPct ? ` → Tgt: <strong class="t-text">+${petTgtStatPct.toFixed(2)}%</strong>` : ''}</div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-3 min-w-0">
+                  ${renderPetAvatar(pet)}
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(pet.name)}</span>
+                      <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${cfg.badgeCls}">${pet.rarity}</span>
+                    </div>
+                    <div class="text-[9px] font-semibold t-muted mt-1 leading-snug">
+                      <div>Troop ATK &amp; DEF • Max: <strong class="t-text">+${cfg.maxStatPct.toFixed(2)}%</strong></div>
+                      <div>Cur: <strong class="t-text">+${petCurStatPct.toFixed(2)}%</strong>${petTgtStatPct > petCurStatPct ? ` → Tgt: <strong class="t-text">+${petTgtStatPct.toFixed(2)}%</strong>` : ''}</div>
+                    </div>
                   </div>
                 </div>
+                <button type="button" data-pet-max="${pet.id}" aria-pressed="${isPetMaxed}" title="${isPetMaxed ? `Unmax ${pet.name} (reset to Locked)` : `Set ${pet.name} to Max (Lv. ${cfg.maxLv} / Skill Lv. ${maxAdv})`}" class="px-2 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isPetMaxed ? 't-btn-primary' : 't-btn'}">${isPetMaxed ? 'Maxed' : 'Max'}</button>
               </div>
               <div class="t-panel p-2 flex items-start gap-2">
                 ${renderPetSkillIcon(pet, 28)}
@@ -3832,6 +3836,23 @@ function renderPetsTab() {
   container.querySelectorAll('select[data-pet-id]').forEach(sel => {
     sel.addEventListener('change', e => {
       updatePetProgressField(sel.dataset.petId, sel.dataset.petField, e.target.value);
+    });
+  });
+
+  container.querySelectorAll('button[data-pet-max]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const petId = btn.dataset.petMax;
+      const pet = PETS.find(x => x.id === petId);
+      if (!pet) return;
+      const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+      const maxAdv = Math.floor(maxLv / 10);
+      const st = state.pets[petId];
+      const isAlreadyMax = st && st.cur === maxLv && st.curSkill === maxAdv;
+      state.pets[petId] = isAlreadyMax
+        ? { cur: 0, tgt: 0, curSkill: 0, tgtSkill: 0 }
+        : { cur: maxLv, tgt: maxLv, curSkill: maxAdv, tgtSkill: maxAdv };
+      saveState();
+      renderPetsTab();
     });
   });
 }
