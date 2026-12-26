@@ -3820,7 +3820,7 @@ function renderChiefCharmsTab() {
                     <div class="flex items-center justify-between text-[10px] font-bold">
                       <div class="flex items-center gap-1.5">
                         ${renderChiefCharmIcon(grp.troop, cStep, 20)}
-                        <span class="uppercase t-text">Slot ${idx + 1}</span>
+                        <span class="uppercase t-text">${['Top', 'Left', 'Right'][idx] || `Slot ${idx + 1}`}</span>
                       </div>
                       <span class="t-muted">G:${fmtNum(g)} • D:${fmtNum(d)}${sec ? ` • S:${fmtNum(sec)}` : ''}</span>
                     </div>
