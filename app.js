@@ -5,13 +5,15 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v7';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v8';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
 let petPortraitCandidates = {};
 let expertPortraitMap = {};
 let expertPortraitCandidates = {};
+let expertSkillIconMap = {};
+let expertSkillIconCandidates = {};
 let waIconMap = {};
 let waIconCandidates = {};
 
@@ -74,6 +76,26 @@ window.handleExpertPortraitError = function(img) {
     } else {
       img.onerror = null;
       img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleExpertSkillIconError = function(img) {
+  try {
+    const expSkillKey = img.dataset.expSkillKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = expertSkillIconCandidates[expSkillKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.exp-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
     }
   } catch (e) {
     img.onerror = null;
@@ -151,6 +173,37 @@ function buildExpertNormLookup() {
   return normToId;
 }
 
+function buildExpertSkillLookup() {
+  const byExpert = {};
+  const globalExact = {};
+  for (const e of EXPERTS) {
+    const exact = {};
+    const list = [];
+    if (e.talent && e.talent.name) {
+      const tNorm = normalizeHeroKey(e.talent.name);
+      const tKey = `${e.id}:talent`;
+      exact[tNorm] = tKey;
+      exact.talent = tKey;
+      exact.passive = tKey;
+      if (!globalExact[tNorm]) globalExact[tNorm] = tKey;
+      list.push({ norm: tNorm, key: tKey });
+    }
+    e.skills.forEach((sk, idx) => {
+      const sNorm = normalizeHeroKey(sk.name);
+      const sKey = `${e.id}:skill:${idx}`;
+      exact[sNorm] = sKey;
+      exact[`skill${idx + 1}`] = sKey;
+      exact[`s${idx + 1}`] = sKey;
+      exact[`${idx + 1}`] = sKey;
+      if (!globalExact[sNorm]) globalExact[sNorm] = sKey;
+      list.push({ norm: sNorm, key: sKey });
+    });
+    list.sort((a, b) => b.norm.length - a.norm.length);
+    byExpert[e.id] = { exact, list, nameNorm: normalizeHeroKey(e.name) };
+  }
+  return { byExpert, globalExact };
+}
+
 function detectTroopFromPath(cleanPath) {
   const withoutExt = String(cleanPath || '').replace(/\.[^.]+$/, '').toLowerCase();
   const tokens = withoutExt.split(/[^a-z0-9]+/).filter(Boolean);
@@ -209,10 +262,12 @@ function mapPathsToPortraits(paths, baseUrl) {
   const heroLookup = buildHeroNormLookup();
   const petLookup = buildPetNormLookup();
   const expertLookup = buildExpertNormLookup();
+  const { byExpert: expSkillByExpert, globalExact: expSkillGlobal } = buildExpertSkillLookup();
   const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
   const heroes = {};
   const pets = {};
   const experts = {};
+  const expertSkills = {};
   const waTech = {};
   const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
@@ -221,28 +276,70 @@ function mapPathsToPortraits(paths, baseUrl) {
   for (const rawPath of paths) {
     const cleanPath = String(rawPath || '').replace(/^\/+/, '');
     if (!imgExt.test(cleanPath)) continue;
-    const filename = cleanPath.split('/').pop();
+    const pathParts = cleanPath.split('/');
+    const filename = pathParts[pathParts.length - 1];
+    const dirParts = pathParts.slice(0, -1);
     const norm = normalizeHeroKey(filename);
     const stripped = norm
       .replace(/^(pet|pets|expert|experts|wos)/, '')
       .replace(/(pet|pets|expert|experts|avatar|icon|headshot|portrait|img|image)$/, '');
     const waStripped = stripWaDecorators(filename);
     const detectedBranch = detectTroopFromPath(cleanPath);
-    const inExpertsFolder = /(^|\/)experts?\//i.test(cleanPath);
-    const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+    const hasExpertsDir = /(^|\/)experts?\//i.test(cleanPath);
+    let folderExpId = null;
+    if (hasExpertsDir) {
+      for (const seg of dirParts) {
+        const segNorm = normalizeHeroKey(seg);
+        if (expertLookup[segNorm]) {
+          folderExpId = expertLookup[segNorm];
+          break;
+        }
+      }
+    }
+    const inExpertsFolder = hasExpertsDir || !!folderExpId;
+    const encodedPath = pathParts.map(encodeURIComponent).join('/');
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
-      cleanPath, filename, norm, stripped, waStripped, detectedBranch, inExpertsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByExpert: false, usedByWa: false
+      cleanPath, filename, norm, stripped, waStripped, detectedBranch, inExpertsFolder, folderExpId, fullUrl,
+      usedByHero: false, usedByPet: false, usedByExpert: false, usedByExpSkill: false, usedByWa: false
     });
   }
 
-  // Pass 1: Exact normalized matches for heroes, pets, experts, and War Academy tech icons
+  // Pass 1: Exact normalized matches for heroes, pets, experts, expert skill/talent icons, and War Academy tech icons
   for (const item of entries) {
     const expId = expertLookup[item.norm] || expertLookup[item.stripped];
     if (expId && (!experts[expId] || item.inExpertsFolder)) {
       experts[expId] = item.fullUrl;
       item.usedByExpert = true;
+    } else if (item.folderExpId && !experts[item.folderExpId] && /^(portrait|avatar|headshot|icon|profile|hero)$/.test(item.norm)) {
+      experts[item.folderExpId] = item.fullUrl;
+      item.usedByExpert = true;
+    }
+
+    if (item.inExpertsFolder && !item.usedByExpert) {
+      if (item.folderExpId && expSkillByExpert[item.folderExpId]) {
+        const info = expSkillByExpert[item.folderExpId];
+        const withoutExpName = item.norm
+          .replace(new RegExp('^' + info.nameNorm), '')
+          .replace(new RegExp(info.nameNorm + '$'), '');
+        const cleanSkillNorm = withoutExpName
+          .replace(/^(skill|talent)/, '')
+          .replace(/(icon|img|image)$/, '');
+        const matchedKey = info.exact[item.norm]
+          || info.exact[item.stripped]
+          || info.exact[withoutExpName]
+          || info.exact[cleanSkillNorm];
+        if (matchedKey && !expertSkills[matchedKey]) {
+          expertSkills[matchedKey] = item.fullUrl;
+          item.usedByExpSkill = true;
+        }
+      } else {
+        const globalKey = expSkillGlobal[item.norm] || expSkillGlobal[item.stripped];
+        if (globalKey && !expertSkills[globalKey]) {
+          expertSkills[globalKey] = item.fullUrl;
+          item.usedByExpSkill = true;
+        }
+      }
     }
 
     if (!item.inExpertsFolder) {
@@ -259,7 +356,7 @@ function mapPathsToPortraits(paths, baseUrl) {
       }
     }
 
-    if (!item.usedByHero && !item.usedByPet && !item.usedByExpert) {
+    if (!item.usedByHero && !item.usedByPet && !item.usedByExpert && !item.usedByExpSkill) {
       const waCandidates = waExactMap[item.norm] || waStrippedMap[item.waStripped] || null;
       if (waCandidates && waCandidates.length > 0) {
         if (item.detectedBranch) {
@@ -291,11 +388,26 @@ function mapPathsToPortraits(paths, baseUrl) {
     if (!waTech[k]) waTech[k] = url;
   }
 
-  // Pass 2: Flexible substring match for any remaining unmatched pets & experts
+  // Pass 2: Flexible substring match for Expert skill/talent icons inside each Expert subfolder
+  for (const item of entries) {
+    if (!item.folderExpId || item.usedByExpert || item.usedByExpSkill) continue;
+    const info = expSkillByExpert[item.folderExpId];
+    if (!info) continue;
+    for (const sk of info.list) {
+      if (expertSkills[sk.key]) continue;
+      if (sk.norm.length >= 4 && (item.norm.includes(sk.norm) || sk.norm.includes(item.norm))) {
+        expertSkills[sk.key] = item.fullUrl;
+        item.usedByExpSkill = true;
+        break;
+      }
+    }
+  }
+
+  // Pass 3: Flexible substring match for any remaining unmatched pets & expert portraits
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -318,16 +430,17 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, experts, waTech };
+  return { heroes, pets, experts, expertSkills, waTech };
 }
 
 function updatePortraitStatusBadge() {
   const hCount = Object.keys(portraitMap).length;
   const pCount = Object.keys(petPortraitMap).length;
   const eCount = Object.keys(expertPortraitMap).length;
+  const esCount = Object.keys(expertSkillIconMap).length;
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}`];
-  if (eCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}`);
+  if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
   setPortraitStatus(parts.join(' • '));
 }
@@ -346,6 +459,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           portraitMap = parsed.heroes || {};
           petPortraitMap = parsed.pets || {};
           expertPortraitMap = parsed.experts || {};
+          expertSkillIconMap = parsed.expertSkills || {};
           waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
@@ -355,7 +469,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, experts: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, experts: {}, expertSkills: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   // 1. Check live GitHub Trees API first so newly uploaded portraits/icons appear immediately
@@ -367,13 +481,13 @@ async function loadGitHubPortraits(forceRefresh = false) {
       if (treeData && Array.isArray(treeData.tree)) {
         const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
         mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
-        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.waTech).length > 0) break;
+        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.expertSkills).length > 0 || Object.keys(mapped.waTech).length > 0) break;
       }
     } catch (e) {}
   }
 
   // 2. Fallback to jsDelivr CDN if GitHub API is rate-limited or unreachable
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.waTech).length === 0) {
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.expertSkills).length === 0 && Object.keys(mapped.waTech).length === 0) {
     for (const branch of branches) {
       try {
         const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
@@ -382,14 +496,14 @@ async function loadGitHubPortraits(forceRefresh = false) {
         if (data && Array.isArray(data.files) && data.files.length > 0) {
           const paths = data.files.map(f => f.name);
           mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
-          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.waTech).length > 0) break;
+          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0 || Object.keys(mapped.experts).length > 0 || Object.keys(mapped.expertSkills).length > 0 || Object.keys(mapped.waTech).length > 0) break;
         }
       } catch (e) {}
     }
   }
 
   // 3. Final direct-URL fallback if both listing APIs are blocked
-  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.waTech).length === 0) {
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0 && Object.keys(mapped.experts).length === 0 && Object.keys(mapped.expertSkills).length === 0 && Object.keys(mapped.waTech).length === 0) {
     const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
     for (const h of HEROES) {
       const rawName = h.name;
@@ -422,14 +536,40 @@ async function loadGitHubPortraits(forceRefresh = false) {
       const rawName = exp.name;
       const lowerName = rawName.toLowerCase();
       const cands = [
+        `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(rawName)}.png`,
         `${base}/Experts/${encodeURIComponent(rawName)}.png`,
+        `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(rawName)}.jpg`,
         `${base}/Experts/${encodeURIComponent(lowerName)}.png`,
-        `${base}/Experts/${encodeURIComponent(rawName)}.jpg`,
-        `${base}/Experts/${encodeURIComponent(lowerName)}.jpg`,
-        `${base}/Experts/${encodeURIComponent(rawName)}.webp`
+        `${base}/Experts/${encodeURIComponent(rawName)}.jpg`
       ];
       expertPortraitCandidates[exp.id] = cands;
       mapped.experts[exp.id] = cands[0];
+
+      if (exp.talent && exp.talent.name) {
+        const tKey = `${exp.id}:talent`;
+        const tName = exp.talent.name;
+        const tNoApos = tName.replace(/'/g, '');
+        const tCands = [
+          `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(tName)}.png`,
+          `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(tNoApos)}.png`,
+          `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(tName)}.jpg`,
+          `${base}/Experts/${encodeURIComponent(rawName)}/Talent.png`
+        ];
+        expertSkillIconCandidates[tKey] = tCands;
+        mapped.expertSkills[tKey] = tCands[0];
+      }
+      exp.skills.forEach((sk, idx) => {
+        const sKey = `${exp.id}:skill:${idx}`;
+        const sName = sk.name;
+        const sNoApos = sName.replace(/'/g, '');
+        const sCands = [
+          `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(sName)}.png`,
+          `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(sNoApos)}.png`,
+          `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(sName)}.jpg`
+        ];
+        expertSkillIconCandidates[sKey] = sCands;
+        mapped.expertSkills[sKey] = sCands[0];
+      });
     }
     for (const node of WA_NODE_TEMPLATES) {
       if (node.tier !== 't11') continue;
@@ -450,6 +590,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     portraitMap = mapped.heroes;
     petPortraitMap = mapped.pets;
     expertPortraitMap = mapped.experts;
+    expertSkillIconMap = mapped.expertSkills;
     waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
@@ -459,11 +600,12 @@ async function loadGitHubPortraits(forceRefresh = false) {
   portraitMap = mapped.heroes;
   petPortraitMap = mapped.pets;
   expertPortraitMap = mapped.experts;
+  expertSkillIconMap = mapped.expertSkills;
   waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
     try {
-      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap, experts: expertPortraitMap, waTech: waIconMap }));
+      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap, experts: expertPortraitMap, expertSkills: expertSkillIconMap, waTech: waIconMap }));
     } catch (e) {}
   }
   renderActiveTab();
@@ -514,12 +656,22 @@ function renderExpertAvatar(exp) {
   const initials = exp.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const url = expertPortraitMap[exp.id] || '';
   return `
-    <div class="relative shrink-0 overflow-hidden" style="width:52px;height:52px;border:2px solid #6d28d9;background:#4c1d95;">
+    <div class="relative shrink-0 overflow-hidden" style="width:52px;height:52px;border:2px solid #d97706;background:#78350f;">
       <svg viewBox="0 0 64 64" class="w-full h-full block" aria-hidden="true">
-        <rect width="64" height="64" fill="#4c1d95" />
+        <rect width="64" height="64" fill="#78350f" />
         <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
       </svg>
       ${url ? `<img src="${url}" alt="${escapeHtml(exp.name)}" loading="lazy" data-exp-id="${exp.id}" data-cand-idx="0" onerror="window.handleExpertPortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+    </div>
+  `;
+}
+
+function renderExpertSkillIcon(iconKey, altText, size = 32) {
+  const url = expertSkillIconMap[iconKey] || '';
+  if (!url) return '';
+  return `
+    <div class="exp-icon-wrap relative shrink-0 overflow-hidden" style="width:${size}px;height:${size}px;border:1px solid #d97706;background:#78350f;">
+      <img src="${url}" alt="${escapeHtml(altText)}" loading="lazy" data-exp-skill-key="${iconKey}" data-cand-idx="0" onerror="window.handleExpertSkillIconError(this)" class="w-full h-full object-cover block" />
     </div>
   `;
 }
@@ -3574,7 +3726,7 @@ function renderExpertsTab() {
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(exp.name)}</span>
-                      <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-epic">${escapeHtml(exp.role)}</span>
+                      <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-mythic">${escapeHtml(exp.role)}</span>
                       <span class="text-[10px] font-bold t-muted">Day ${exp.day}+</span>
                     </div>
                     <div class="text-[10px] font-semibold t-muted mt-1 leading-snug">
@@ -3614,17 +3766,20 @@ function renderExpertsTab() {
                 const talCur = curTalLv > 0 ? exp.talent.levels[curTalLv - 1] : 'Locked';
                 const talTgt = (tgtTalLv > curTalLv) ? exp.talent.levels[tgtTalLv - 1] : '';
                 return `
-                  <div class="t-panel p-2.5 space-y-1" style="border-left:3px solid var(--accent)">
-                    <div class="flex items-center justify-between gap-2">
-                      <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase t-btn-primary shrink-0">Talent</span>
-                        <span class="text-[11px] font-extrabold t-text truncate">${escapeHtml(exp.talent.name)}</span>
+                  <div class="t-panel p-2.5 flex items-start gap-2.5" style="border-left:3px solid #d97706">
+                    ${renderExpertSkillIcon(`${exp.id}:talent`, exp.talent.name, 38)}
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase badge-mythic shrink-0">Talent</span>
+                          <span class="text-[11px] font-extrabold t-text truncate">${escapeHtml(exp.talent.name)}</span>
+                        </div>
+                        <span class="text-[9px] font-bold t-muted shrink-0">${curTalLv > 0 ? `Lv.${curTalLv}/11` : 'Locked'} • Auto (Rel.)</span>
                       </div>
-                      <span class="text-[9px] font-bold t-muted shrink-0">${curTalLv > 0 ? `Lv.${curTalLv}/11` : 'Locked'} • Auto (Rel.)</span>
-                    </div>
-                    <div class="text-[9px] t-muted leading-snug space-y-0.5">
-                      <div>Max (Lv.11): <strong class="t-text">${escapeHtml(talMax)}</strong></div>
-                      <div>Cur (${curTalLv === 0 ? 'Locked' : `Lv.${curTalLv}`}): <strong class="t-text">${escapeHtml(talCur)}</strong>${talTgt ? ` → Tgt (Lv.${tgtTalLv}): <strong class="t-text">${escapeHtml(talTgt)}</strong>` : ''}</div>
+                      <div class="text-[9px] t-muted leading-snug space-y-0.5">
+                        <div>Max (Lv.11): <strong class="t-text">${escapeHtml(talMax)}</strong></div>
+                        <div>Cur (${curTalLv === 0 ? 'Locked' : `Lv.${curTalLv}`}): <strong class="t-text">${escapeHtml(talCur)}</strong>${talTgt ? ` → Tgt (Lv.${tgtTalLv}): <strong class="t-text">${escapeHtml(talTgt)}</strong>` : ''}</div>
+                      </div>
                     </div>
                   </div>
                 `;
@@ -3640,8 +3795,11 @@ function renderExpertsTab() {
                   const tgtBuff = (sc.tgt > sc.cur && sc.tgt < sk.maxLv) ? sk.levels[sc.tgt - 1] : '';
                   return `
                     <div class="t-panel p-2 space-y-1.5">
-                      <div class="flex items-center justify-between gap-1">
-                        <span class="text-[11px] font-extrabold t-text truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
+                      <div class="flex items-center justify-between gap-1.5">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          ${renderExpertSkillIcon(`${exp.id}:skill:${sIdx}`, sk.name, 28)}
+                          <span class="text-[11px] font-extrabold t-text truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
+                        </div>
                         <button type="button" data-exp-skill-max="${exp.id}" data-exp-skill-idx="${sIdx}" aria-pressed="${isSkMax}" title="${isSkMax ? 'Unmax skill (reset to Locked)' : `Set skill to Max (Lv. ${sk.maxLv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isSkMax ? 't-btn-primary' : 't-btn'}">${isSkMax ? 'Maxed' : 'Max'}</button>
                       </div>
                       <div class="text-[9px] t-muted leading-snug space-y-0.5">
