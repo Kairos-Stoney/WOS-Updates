@@ -2272,29 +2272,75 @@ function saveState() {
   } catch (e) {}
 }
 
+function getHeroSkillUnlockInfo(hero, stars) {
+  const s = (stars === null || stars === undefined || stars === '') ? -1 : Math.min(5, Math.max(0, Number(stars)));
+  if (s < 1) {
+    return { unlockedSlots: 0, maxSkillLv: 0 };
+  }
+  return {
+    unlockedSlots: Math.min(hero.skillSlots, s + 1),
+    maxSkillLv: Math.min(5, s + 1)
+  };
+}
+
+function getHeroTargetStars(p) {
+  const curS = (p.stars === null || p.stars === undefined || p.stars === '') ? -1 : Math.min(5, Math.max(0, Number(p.stars)));
+  let tgtS = curS;
+  if (p.shardTgt && SHARD_INDEX[p.shardTgt] !== undefined) {
+    const step = SHARD_STEPS[SHARD_INDEX[p.shardTgt]];
+    if (step && step[1] > tgtS) tgtS = step[1];
+  }
+  return tgtS;
+}
+
+function getSkillUnlockReqStar(slotIdx) {
+  return slotIdx <= 1 ? 1 : slotIdx;
+}
+
 function getHeroProgress(heroId) {
   const hero = HERO_MAP[heroId];
   const base = createDefaultHeroProgress(hero);
   const saved = state.heroes[heroId];
   if (!saved) return base;
 
+  const stars = (saved.stars === null || saved.stars === undefined || saved.stars === '')
+    ? null
+    : Math.min(5, Math.max(0, Number(saved.stars)));
+  const shardTgt = saved.shardTgt && SHARD_INDEX[saved.shardTgt] !== undefined ? saved.shardTgt : null;
+
+  const curUnlock = getHeroSkillUnlockInfo(hero, stars);
+  const tgtStars = getHeroTargetStars({ stars, shardTgt });
+  const tgtUnlock = getHeroSkillUnlockInfo(hero, tgtStars < 0 ? null : tgtStars);
+
   const expl = Array.isArray(saved.expl) ? saved.expl.slice(0, hero.skillSlots) : base.expl.slice();
   while (expl.length < hero.skillSlots) expl.push(1);
   const expd = Array.isArray(saved.expd) ? saved.expd.slice(0, hero.skillSlots) : base.expd.slice();
   while (expd.length < hero.skillSlots) expd.push(1);
 
+  const clampSkillArr = arr => arr.map((v, idx) => {
+    if (idx >= curUnlock.unlockedSlots || curUnlock.maxSkillLv < 1) return 1;
+    return Math.min(curUnlock.maxSkillLv, Math.max(1, Number(v) || 1));
+  });
+
+  const clampSkillTgt = raw => {
+    if (!raw || tgtUnlock.maxSkillLv < 1) return null;
+    return Math.min(tgtUnlock.maxSkillLv, Math.max(1, Number(raw)));
+  };
+
   return {
     level: Math.min(80, Math.max(1, Number(saved.level) || 1)),
     levelTgt: saved.levelTgt ? Math.min(80, Math.max(1, Number(saved.levelTgt))) : null,
-    stars: (saved.stars === null || saved.stars === undefined || saved.stars === '') ? null : Math.min(5, Math.max(0, Number(saved.stars))),
+    stars,
     tier: saved.tier && /^T[0-5]$/.test(saved.tier) ? saved.tier : 'T0',
-    shardTgt: saved.shardTgt && SHARD_INDEX[saved.shardTgt] !== undefined ? saved.shardTgt : null,
-    expl: expl.map(v => Math.min(5, Math.max(1, Number(v) || 1))),
-    explTgt: saved.explTgt ? Math.min(5, Math.max(1, Number(saved.explTgt))) : null,
-    expd: expd.map(v => Math.min(5, Math.max(1, Number(v) || 1))),
-    expdTgt: saved.expdTgt ? Math.min(5, Math.max(1, Number(saved.expdTgt))) : null,
-    widget: hero.hasWidget ? Math.min(10, Math.max(0, Number(saved.widget) || 0)) : null,
-    widgetTgt: (hero.hasWidget && saved.widgetTgt !== null && saved.widgetTgt !== undefined && saved.widgetTgt !== '')
+    shardTgt,
+    expl: clampSkillArr(expl),
+    explTgt: clampSkillTgt(saved.explTgt),
+    expd: clampSkillArr(expd),
+    expdTgt: clampSkillTgt(saved.expdTgt),
+    widget: hero.hasWidget
+      ? ((stars !== null && stars >= 1) ? Math.min(10, Math.max(0, Number(saved.widget) || 0)) : 0)
+      : null,
+    widgetTgt: (hero.hasWidget && tgtStars >= 1 && saved.widgetTgt !== null && saved.widgetTgt !== undefined && saved.widgetTgt !== '')
       ? Math.min(10, Math.max(0, Number(saved.widgetTgt)))
       : null
   };
@@ -2501,26 +2547,38 @@ function calcHeroStats(hero, p) {
   const tgtShardIdx = p.shardTgt ? (SHARD_INDEX[p.shardTgt] ?? -1) : -1;
   const planShards = tgtShardIdx > curShardIdx ? (SHARD_CUMULATIVE[tgtShardIdx] - curShards) : 0;
 
+  const tgtStars = getHeroTargetStars(p);
+  const tgtUnlock = getHeroSkillUnlockInfo(hero, tgtStars < 0 ? null : tgtStars);
+  const effExplTgt = (p.explTgt && tgtUnlock.maxSkillLv > 0) ? Math.min(tgtUnlock.maxSkillLv, p.explTgt) : null;
+  const effExpdTgt = (p.expdTgt && tgtUnlock.maxSkillLv > 0) ? Math.min(tgtUnlock.maxSkillLv, p.expdTgt) : null;
+
   const maxSkillTotal = hero.skillSlots * 165;
   let curExpl = 0, planExpl = 0;
-  for (const lv of p.expl) {
+  for (let i = 0; i < p.expl.length; i++) {
+    const lv = p.expl[i];
     curExpl += SKILL_BOOKS_CUM[lv - 1];
-    if (p.explTgt && p.explTgt > lv) planExpl += SKILL_BOOKS_CUM[p.explTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
+    if (i < tgtUnlock.unlockedSlots && effExplTgt && effExplTgt > lv) {
+      planExpl += SKILL_BOOKS_CUM[effExplTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
+    }
   }
   const maxExplRem = maxSkillTotal - curExpl;
 
   let curExpd = 0, planExpd = 0;
-  for (const lv of p.expd) {
+  for (let i = 0; i < p.expd.length; i++) {
+    const lv = p.expd[i];
     curExpd += SKILL_BOOKS_CUM[lv - 1];
-    if (p.expdTgt && p.expdTgt > lv) planExpd += SKILL_BOOKS_CUM[p.expdTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
+    if (i < tgtUnlock.unlockedSlots && effExpdTgt && effExpdTgt > lv) {
+      planExpd += SKILL_BOOKS_CUM[effExpdTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
+    }
   }
   const maxExpdRem = maxSkillTotal - curExpd;
 
   let curWid = 0, maxWidRem = 0, planWid = 0;
   if (hero.hasWidget) {
-    curWid = WIDGET_CUM[p.widget || 0];
+    const effCurWid = (p.stars !== null && p.stars >= 1) ? (p.widget || 0) : 0;
+    curWid = WIDGET_CUM[effCurWid];
     maxWidRem = MAX_WIDGETS - curWid;
-    if (p.widgetTgt !== null && p.widgetTgt > (p.widget || 0)) {
+    if (tgtStars >= 1 && p.widgetTgt !== null && p.widgetTgt > effCurWid) {
       planWid = WIDGET_CUM[p.widgetTgt] - curWid;
     }
   }
@@ -3832,15 +3890,39 @@ function renderHeroStudio() {
   const shardTgtOpts = ['<option value="">—</option>']
     .concat(SHARD_STEPS.map(s => `<option value="${s[0]}" ${p.shardTgt === s[0] ? 'selected' : ''}>${s[1]}★ ${s[2]}</option>`)).join('');
 
-  const skillLvOpts = cur => [1,2,3,4,5].map(v => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v}</option>`).join('');
-  const skillTgtOpts = cur => ['<option value="">—</option>']
-    .concat([1,2,3,4,5].map(v => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`)).join('');
+  const curUnlock = getHeroSkillUnlockInfo(hero, p.stars);
+  const tgtStars = getHeroTargetStars(p);
+  const tgtUnlock = getHeroSkillUnlockInfo(hero, tgtStars < 0 ? null : tgtStars);
 
-  const widOpts = cur => Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
-  const widTgtOpts = cur => ['<option value="">— None —</option>']
-    .concat(Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`)).join('');
+  const skillLvOpts = (cur, maxLv) => Array.from({ length: maxLv }, (_, i) => {
+    const v = i + 1;
+    return `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`;
+  }).join('');
+  const skillTgtOpts = (cur, maxLv) => {
+    if (maxLv < 1) return '<option value="" selected>Locked (Req. 1★)</option>';
+    return ['<option value="">—</option>']
+      .concat(Array.from({ length: maxLv }, (_, i) => {
+        const v = i + 1;
+        return `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`;
+      })).join('');
+  };
 
-  const allSkillsMax = p.expl.every(v => v === 5) && p.expd.every(v => v === 5);
+  const curWidgetUnlocked = p.stars !== null && p.stars >= 1;
+  const tgtWidgetUnlocked = tgtStars >= 1;
+  const widOpts = cur => curWidgetUnlocked
+    ? Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('')
+    : '<option value="0" selected>Locked (Req. 1★)</option>';
+  const widTgtOpts = cur => tgtWidgetUnlocked
+    ? ['<option value="">— None —</option>']
+        .concat(Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`)).join('')
+    : '<option value="" selected>Locked (Req. 1★)</option>';
+
+  const allUnlockedSkillsMax = curUnlock.unlockedSlots > 0 &&
+    p.expl.slice(0, curUnlock.unlockedSlots).every(v => v === curUnlock.maxSkillLv) &&
+    p.expd.slice(0, curUnlock.unlockedSlots).every(v => v === curUnlock.maxSkillLv);
+  const maxSkillsLabel = curUnlock.unlockedSlots === 0
+    ? 'Locked (Req. 1★)'
+    : (curUnlock.maxSkillLv < 5 ? `Max Unlocked (Lv. ${curUnlock.maxSkillLv})` : 'Max All Skills');
 
   studio.innerHTML = `
     <div class="t-panel p-3.5 sm:p-5 space-y-4">
@@ -3940,12 +4022,15 @@ function renderHeroStudio() {
         </div>
       </div>
 
-      <!-- Skills (Spreadsheet-Style Exploration & Expedition Columns) -->
+      <!-- Skills (Spreadsheet-Style Exploration & Expedition Columns, Star-Gated) -->
       <div class="t-sub p-3.5 space-y-3">
-        <div class="flex items-center justify-between pb-2 border-b t-border">
-          <span class="text-xs font-extrabold uppercase t-text">Skills (${hero.skillSlots} Expl / ${hero.skillSlots} Expd)</span>
-          <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
-            <input id="studio-max-skills" type="checkbox" ${allSkillsMax ? 'checked' : ''} class="accent-current" /> Max All Skills
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b t-border">
+          <div>
+            <span class="text-xs font-extrabold uppercase t-text">Skills (${curUnlock.unlockedSlots}/${hero.skillSlots} Unlocked • Cap Lv. ${curUnlock.maxSkillLv})</span>
+            <div class="text-[10px] font-semibold t-muted">1★ unlocks Skills 1–2 (Lv. 2) • 2★ unlocks Skill 3 (Lv. 3) • 3★ Lv. 4 • 4★+ Lv. 5</div>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted ${curUnlock.unlockedSlots > 0 ? 'cursor-pointer' : 'opacity-50'}">
+            <input id="studio-max-skills" type="checkbox" ${allUnlockedSkillsMax ? 'checked' : ''} ${curUnlock.unlockedSlots > 0 ? '' : 'disabled'} class="accent-current" /> ${maxSkillsLabel}
           </label>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -3955,15 +4040,21 @@ function renderHeroStudio() {
               <span>Exploration</span>
               <span>Plan: <strong class="t-text">${fmtNum(st.planExpl)}</strong> / Max: ${fmtNum(st.maxExplRem)}</span>
             </div>
-            ${Array.from({ length: hero.skillSlots }, (_, idx) => `
+            ${Array.from({ length: hero.skillSlots }, (_, idx) => {
+              const isLocked = idx >= curUnlock.unlockedSlots;
+              const reqStar = getSkillUnlockReqStar(idx);
+              return `
               <div class="grid grid-cols-12 items-center gap-2">
                 <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
-                <select data-skill-type="expl" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expl[idx])}</select>
+                ${isLocked
+                  ? `<select disabled class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select opacity-50"><option selected>Locked (Req. ${reqStar}★)</option></select>`
+                  : `<select data-skill-type="expl" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expl[idx], curUnlock.maxSkillLv)}</select>`}
               </div>
-            `).join('')}
+              `;
+            }).join('')}
             <div class="grid grid-cols-12 items-center gap-2 pt-1 border-t t-border">
               <label for="studio-expl-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target All</label>
-              <select id="studio-expl-tgt" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillTgtOpts(p.explTgt)}</select>
+              <select id="studio-expl-tgt" ${tgtUnlock.maxSkillLv < 1 ? 'disabled' : ''} class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select ${tgtUnlock.maxSkillLv < 1 ? 'opacity-50' : ''}">${skillTgtOpts(p.explTgt, tgtUnlock.maxSkillLv)}</select>
             </div>
           </div>
 
@@ -3973,37 +4064,46 @@ function renderHeroStudio() {
               <span>Expedition</span>
               <span>Plan: <strong class="t-text">${fmtNum(st.planExpd)}</strong> / Max: ${fmtNum(st.maxExpdRem)}</span>
             </div>
-            ${Array.from({ length: hero.skillSlots }, (_, idx) => `
+            ${Array.from({ length: hero.skillSlots }, (_, idx) => {
+              const isLocked = idx >= curUnlock.unlockedSlots;
+              const reqStar = getSkillUnlockReqStar(idx);
+              return `
               <div class="grid grid-cols-12 items-center gap-2">
                 <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
-                <select data-skill-type="expd" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expd[idx])}</select>
+                ${isLocked
+                  ? `<select disabled class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select opacity-50"><option selected>Locked (Req. ${reqStar}★)</option></select>`
+                  : `<select data-skill-type="expd" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expd[idx], curUnlock.maxSkillLv)}</select>`}
               </div>
-            `).join('')}
+              `;
+            }).join('')}
             <div class="grid grid-cols-12 items-center gap-2 pt-1 border-t t-border">
               <label for="studio-expd-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target All</label>
-              <select id="studio-expd-tgt" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillTgtOpts(p.expdTgt)}</select>
+              <select id="studio-expd-tgt" ${tgtUnlock.maxSkillLv < 1 ? 'disabled' : ''} class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select ${tgtUnlock.maxSkillLv < 1 ? 'opacity-50' : ''}">${skillTgtOpts(p.expdTgt, tgtUnlock.maxSkillLv)}</select>
             </div>
           </div>
         </div>
       </div>
 
       ${hero.hasWidget ? `
-        <!-- Exclusive Gear Widget (Stacked Rows) -->
+        <!-- Exclusive Gear Widget (Stacked Rows, 1★ Gated) -->
         <div class="t-sub p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between pb-2 border-b t-border">
-            <span class="text-xs font-extrabold uppercase t-text">Exclusive Gear Widget (Lv. 0–10)</span>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
-              <input id="studio-max-wid" type="checkbox" ${p.widget === 10 ? 'checked' : ''} class="accent-current" /> Max Widget
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b t-border">
+            <div>
+              <span class="text-xs font-extrabold uppercase t-text">Exclusive Gear Widget (Lv. 0–10)</span>
+              ${!curWidgetUnlocked ? '<div class="text-[10px] font-semibold t-muted">Unlocks at 1★ ascension (full Lv. 0–10 available once unlocked)</div>' : ''}
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted ${curWidgetUnlocked ? 'cursor-pointer' : 'opacity-50'}">
+              <input id="studio-max-wid" type="checkbox" ${curWidgetUnlocked && p.widget === 10 ? 'checked' : ''} ${curWidgetUnlocked ? '' : 'disabled'} class="accent-current" /> ${curWidgetUnlocked ? 'Max Widget' : 'Locked (Req. 1★)'}
             </label>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="grid grid-cols-12 items-center gap-2">
               <label for="studio-wid" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Current</label>
-              <select id="studio-wid" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${widOpts(p.widget || 0)}</select>
+              <select id="studio-wid" ${curWidgetUnlocked ? '' : 'disabled'} class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select ${curWidgetUnlocked ? '' : 'opacity-50'}">${widOpts(p.widget || 0)}</select>
             </div>
             <div class="grid grid-cols-12 items-center gap-2">
               <label for="studio-wid-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target</label>
-              <select id="studio-wid-tgt" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${widTgtOpts(p.widgetTgt)}</select>
+              <select id="studio-wid-tgt" ${tgtWidgetUnlocked ? '' : 'disabled'} class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select ${tgtWidgetUnlocked ? '' : 'opacity-50'}">${widTgtOpts(p.widgetTgt)}</select>
             </div>
           </div>
           <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
@@ -4079,8 +4179,13 @@ function renderHeroStudio() {
     updateHeroProgress(hero.id, cur => ({ ...cur, shardTgt: e.target.value || null }));
   });
   document.getElementById('studio-max-skills').addEventListener('change', e => {
-    const lv = e.target.checked ? 5 : 1;
-    updateHeroProgress(hero.id, cur => ({ ...cur, expl: Array(hero.skillSlots).fill(lv), expd: Array(hero.skillSlots).fill(lv) }));
+    updateHeroProgress(hero.id, cur => {
+      const u = getHeroSkillUnlockInfo(hero, cur.stars);
+      if (u.unlockedSlots === 0) return cur;
+      const lv = e.target.checked ? u.maxSkillLv : 1;
+      const nextArr = Array.from({ length: hero.skillSlots }, (_, idx) => (idx < u.unlockedSlots ? lv : 1));
+      return { ...cur, expl: nextArr.slice(), expd: nextArr.slice() };
+    });
   });
   studio.querySelectorAll('[data-skill-type]').forEach(sel => {
     sel.addEventListener('change', e => {
@@ -4101,7 +4206,10 @@ function renderHeroStudio() {
   });
   if (hero.hasWidget) {
     document.getElementById('studio-max-wid').addEventListener('change', e => {
-      updateHeroProgress(hero.id, cur => ({ ...cur, widget: e.target.checked ? 10 : 0 }));
+      updateHeroProgress(hero.id, cur => {
+        if (cur.stars === null || cur.stars < 1) return cur;
+        return { ...cur, widget: e.target.checked ? 10 : 0 };
+      });
     });
     document.getElementById('studio-wid').addEventListener('change', e => {
       updateHeroProgress(hero.id, cur => ({ ...cur, widget: Number(e.target.value) || 0 }));

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='1XKVZthx/uB67LKhF5JH2A==' src='https://contribution.usercontent.google.com/nD4xakXLOp2R-sink4-h2D4fq2LcRfZgpPOXauv2Nyj_pDQA-rZaCSsvVIOjIqZMJOlf3X1MGX6sGrtRE4jLJMs-_eRRGQV8dyQExqr8M79jbzz9Tm9__N6wLGc0iuvD3P83WAycIMnjueuPyqNSQpfCZ8muhG4DPCWQd1jZayy1KH2goxYxqtZW0KKkEQt7vVBibebre8Q78SU1LgS66tOqkMbm2MNULjoGwzoE1_ct1qK716CUUflDX3ow6UdRkjVIizO936pw8J9BsnKpCtz3RMukibrbIsPBn7aR2qR5z1AeFNBq_pz7_dAknxsKBIMiBljMe4Qes8u4054ViWiBGfXZU9T5ZnqeWzwM5EL5lY2y9EnrIHv1as4r-NZZaAZMmC9IY_6BjeNWlJjYfPtYMGpr9R-9UUNV2Gw_MB_vuiO0rTVH3l5cfG_33hGobfI2QL-WMl1arnh8tjE-L6ZpLfBx-e8OyltZO-grdi-RRn4H6m7nc-ppgmsiuDfRZ09Mfus8F0s4N-KFAP9mxDrD3STSbpNclweEDTr8oHxeLHOWf18420yvk0Yz1ciM0F9qHPjMbazb_uznT7husbIRLLbKqUso-j-TLAXlI0YAviF4b-cTbi6rOnZIZmNpC50ad8OK4kEV7GK_ZHsbE_cj4kZDV9IxJNjc_sxFSVx_COmyW04FsKp7mMiOsadKrXt0TmFIycAfufl0nQ'></script>
+<head><script type='text/javascript' nonce='BkL4Iol0upevnUzeCWl7cw==' src='https://contribution.usercontent.google.com/asapn_e9xwLbdHy19j1A3OyCl4igKWso84ZctkvNkLR5S7V2wTiQ90LvtuaUi5VI74k_9jFVeBH4tciGPILPVqkWdPbIViTQ6v_Z6QC3mcYVr15gC7z9TRr44VXuxhnsDViKYH1tppou_OACs13UBScq0gqiDeSeOVzVWtTnK9qnWxtLDQz6tAQ2aGKAtWLnVHs8z5VEa-Ne5oUHyy1gCLWxSTkIIyLHcp90nzI1YqMayqWqf-D1BaPBM7_5lsrMz7r5dkHFF4jxkA6F0VUfE-xX2qSctE2DZK7agOGOsg8lAr_BnXUzAo-CFvYbDpxUYdZ-MfL6hkmCF7KevI1lFOV07IM0Ru0fZknWI4aObBt3uHBvE2bN6HoGKUvdnTKTlbMPBdodDRdvPVM_ZS6sLumx6cr7XWPNeyTx1an2bQzsYDhsAKNKIiXpWWkwqHPlw-Yw6yyRF6fkC5OAV_fUbnnly9BT22Pbb6KUa_-CgdsXw7scOvRsyT5PdBsjQsLLY4aBxwaT09KZKbQZLwZQNXO7QaV2mkjwzQIZ4RRUTUt81HVYgQroY-QePwXH5r69poOAr6QfoB1xCZFMDnOgHpBgBZqL416DjI0bIjdxlKA6_LAzr1jO_0pU-VzI1Bovnad2VYBLIJsiBrgrPVVLfbcV3q99sZBcO716iWGYyAKA7qB4Gx6GlBIajYzAFkiBAChA57Px2RSTAoSXxg'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -228,30 +228,10 @@
          TAB 1: HERO ROSTER WORKSPACE (STUDIO LEFT/TOP, ROSTER RIGHT/BOTTOM)
          ======================================================================= -->
     <section id="view-roster" class="space-y-4">
-      <!-- Streamlined Hero Selector & Filters Bar (Expert-Select Style) -->
+      <!-- Streamlined Hero Filters & Selector Bar (Expert-Select Style) -->
       <div class="t-panel p-3.5 sm:p-4 space-y-3">
-        <!-- Row 1: Select Hero Picker + Prev/Next -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div class="flex items-center justify-between sm:justify-start gap-2 shrink-0">
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider t-muted">Select Hero</span>
-              <span id="roster-count-badge" class="px-1.5 py-0.5 text-[10px] font-bold t-sub t-text">1 / 68</span>
-            </div>
-            <button id="roster-clear-filters" type="button" class="hidden px-2 py-0.5 text-[10px] font-extrabold uppercase t-btn">Reset Filters</button>
-          </div>
-
-          <div class="flex items-stretch gap-1.5 flex-1 sm:max-w-xl">
-            <button id="hero-prev-btn" type="button" title="Previous Hero" aria-label="Previous Hero" class="px-2.5 py-1.5 text-xs font-extrabold t-btn shrink-0">&#9664;</button>
-            <div id="hero-picker-wrap" class="relative flex-1 min-w-0">
-              <button id="hero-picker-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 t-select cursor-pointer text-left" style="border-left:4px solid var(--accent)"></button>
-              <div id="hero-picker-menu" role="listbox" aria-label="Select Hero" class="hidden absolute left-0 right-0 top-full mt-1 z-30 t-panel shadow-xl max-h-96 overflow-y-auto custom-scroll"></div>
-            </div>
-            <button id="hero-next-btn" type="button" title="Next Hero" aria-label="Next Hero" class="px-2.5 py-1.5 text-xs font-extrabold t-btn shrink-0">&#9654;</button>
-          </div>
-        </div>
-
-        <!-- Row 2: Streamlined Multi-Filter Strip -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2.5 border-t t-border">
+        <!-- Row 1: Streamlined Multi-Filter Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pb-2.5 border-b t-border">
           <input id="roster-search" type="text" placeholder="Search hero or gen..." aria-label="Search heroes" class="col-span-2 sm:col-span-1 w-full px-2.5 py-1.5 text-xs font-semibold t-input" />
           <select id="roster-gen-filter" aria-label="Filter by Generation" class="w-full px-2 py-1.5 text-xs font-bold t-select"></select>
           <select id="roster-rarity-filter" aria-label="Filter by Rarity" class="w-full px-2 py-1.5 text-xs font-bold t-select">
@@ -281,6 +261,26 @@
             <option value="progress_desc">Sort: Progress (High → Low)</option>
             <option value="progress_asc">Sort: Progress (Low → High)</option>
           </select>
+        </div>
+
+        <!-- Row 2: Select Hero Picker + Prev/Next -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider t-muted">Select Hero</span>
+              <span id="roster-count-badge" class="px-1.5 py-0.5 text-[10px] font-bold t-sub t-text">1 / 68</span>
+            </div>
+            <button id="roster-clear-filters" type="button" class="hidden px-2 py-0.5 text-[10px] font-extrabold uppercase t-btn">Reset Filters</button>
+          </div>
+
+          <div class="flex items-stretch gap-1.5 flex-1 sm:max-w-xl">
+            <button id="hero-prev-btn" type="button" title="Previous Hero" aria-label="Previous Hero" class="px-2.5 py-1.5 text-xs font-extrabold t-btn shrink-0">&#9664;</button>
+            <div id="hero-picker-wrap" class="relative flex-1 min-w-0">
+              <button id="hero-picker-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 t-select cursor-pointer text-left" style="border-left:4px solid var(--accent)"></button>
+              <div id="hero-picker-menu" role="listbox" aria-label="Select Hero" class="hidden absolute left-0 right-0 top-full mt-1 z-30 t-panel shadow-xl max-h-96 overflow-y-auto custom-scroll"></div>
+            </div>
+            <button id="hero-next-btn" type="button" title="Next Hero" aria-label="Next Hero" class="px-2.5 py-1.5 text-xs font-extrabold t-btn shrink-0">&#9654;</button>
+          </div>
         </div>
       </div>
 
@@ -1235,6 +1235,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=10"></script>
-  <script src="app.js?v=42"></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>
