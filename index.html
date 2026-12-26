@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='HUdhgeaq9tYPU011jxMoAw==' src='https://contribution.usercontent.google.com/YupEi_qdQ1GoctUmWkTXdW62HBEwXj-iheqWQ3C6C9MHQPT1aaynJhCx2-PUUqqI44NovvX5VTe2awCOhUPHsxr4u0LIGzQ_DZwm6SQv7iSCoY4n-nBnSmlvi2_k3snGZMpMITfLkkug3btOy6Q25laNNCP9pmVdVDqwNqw3umuCD9YxX0EHNzKpxGXblWLmo5OSG0I4Co4KeI7pVbEySuRMr8HZo-PR8CFO7_WubShT97_3hRQGz5pF9vYvgmX9s3PcKgIJWdf5eZDJL0GgqT2Ca8iOXdGzNgPj0iiHG3R1kf-JfaQHDGPmRJB3aUGic_DYUMa_5x99_jRjpVhe62M8ZOBydoFICKxpl8tGIpFsDH1ipbijUBMPqtr1i7s1emrA8V9V2RlhsUzgz2xr4qXIovuHd9mFBdXIH8gx90hwD7T4ZpzaHKi_fS-YXqTWwgOW3NLM0h_HSnFml9RGHfzeBc1kY4sqP2SPysRXU24WPjApOgvv9ytFuFXJSI6JnrA6Kr7xZ77ZcWhyGFqrVwRKO6RNkvxpuT6PfSUJpD5jbC_XB3wSbkDMyVJ-u2x-eDkeVeXlonY6Ftc01vj1utGHwD748T3DT4gBUBc-7WR02xk-N-4Ye-b89NFhcl4zMVsg4-PKR7pp4kMZoCpiVZnxqmYQzAyDbvw2cLJ9uE-cd70d5oQwPXOozk2cw6WTr9zcaS4G-INe-eiJ_g'></script>
+<head><script type='text/javascript' nonce='fBrMOtFzRb7w9jQ9BtCX9g==' src='https://contribution.usercontent.google.com/xW1FzmMSK47zjHHG-ot88BPtR1O0BApQ3fDgfsTWsQlxecl23JA9lNVppC5XbEql5_TlV4PYdADkYoY9xe4RvljkjrCAcCVgr4OkDlgjeiw1mtYmIFMbrQYsd3lUXpK25OnwJ2_NBXjke9gGCDrYvr-ooby3uqn7sDzdbitF1kF7IHyBNeBdVJUuhITUZKNwQ2dbc9YhM47BFTfNnY5SQ2NULatX1MUsERowQdPDJgtBirVbHnBZ_31KQOs9CQU8Vk4RVYh74uXeRkzrdzIgKsU3GwLbZ29MtCfPKPlMRzc19LIE7gm7ZtHi5Mh05GLzJTdmELaYMHLCGnkN_xR44dUnTjZzwE8FlLEldIDFuzgUwbb60Odij3UZj-MVM8FK8JqY-zP9O-Ke7c6bMtj3ELDF3OmmorKSmdnNUKg1SAvJPYlNpxkjCROTJ5Bq9rg9HIvI6blqyQvhBdgC3X7uuqkRQConeGSULJJ2wCl_03jWufvc7TSv2tdR8I3d5TaV9Nli4RXvk9_qgmtNVU1QbbtrXuofX8GoJjoZP599CbeeXakXYD3_zB2xk_RxWEg5_7SDGBZgTvQmaCB2Bklkdywm-QGu44nXpa8vlMdZLhi7S6fDiK3dx8tnzFcpfYAjJTHnwDkA3YCXOr_DBiJNZ9ThltQQvFkLYh2UmCBhhcWffWqXy1ikPZM8KVhg3Wg07zGelRXUIrBwGhTYMA'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -987,7 +987,7 @@
         <div class="t-panel p-4 sm:p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b t-border">
             <div>
-              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Unequipped Hero Gear</h3>
+              <h3 id="inv-spare-gear-title" class="flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Unequipped Hero Gear</h3>
               <p class="text-[11px] t-muted">Enter spare unequipped Hero Gear in your Backpack. Grey–Purple pieces automatically convert into Enhancement XP, and Gold (Mythic) pieces subtract from Mastery M11–M20 &amp; Red Empowerment needs.</p>
             </div>
             <span id="inv-gear-fodder-badge" class="text-xs font-extrabold t-text shrink-0">Fodder XP: 0</span>
@@ -1008,7 +1008,7 @@
         <!-- General Hero Shards -->
         <div class="t-panel p-4 sm:p-5 space-y-3">
           <div class="pb-2.5 border-b t-border">
-            <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">General Hero Shards</h3>
+            <h3 id="inv-gen-shards-title" class="flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">General Hero Shards</h3>
             <p class="text-[11px] t-muted">Post-unlock only (excludes VIP). Enter Hero-Exclusive Shards below.</p>
           </div>
           <div id="inv-gen-shards-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
@@ -1017,7 +1017,7 @@
         <!-- Hero Skill Manuals -->
         <div class="t-panel p-4 sm:p-5 space-y-3">
           <div class="pb-2.5 border-b t-border">
-            <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Hero Skill Manuals</h3>
+            <h3 id="inv-manuals-title" class="flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Hero Skill Manuals</h3>
             <p class="text-[11px] t-muted">Scoped by hero rarity and subtracted automatically from Hero Upgrades.</p>
           </div>
           <div id="inv-manuals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -1094,7 +1094,7 @@
         <div class="t-panel p-4 sm:p-5 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2.5 border-b t-border">
             <div>
-              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Generation Widget Chests</h3>
+              <h3 id="inv-gen-widgets-title" class="flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Generation Widget Chests</h3>
               <p class="text-[11px] t-muted">Selectable chests applicable to any hero from that generation (excludes VIP).</p>
             </div>
             <span id="inv-gen-widget-total" class="text-xs font-extrabold t-text">Total: 0</span>
@@ -1211,6 +1211,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=8"></script>
-  <script src="app.js?v=35"></script>
+  <script src="app.js?v=36"></script>
 </body>
 </html>

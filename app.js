@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v13';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v14';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -26,6 +26,8 @@ let charmMaterialIconMap = {};
 let charmMaterialIconCandidates = {};
 let gearMaterialIconMap = {};
 let gearMaterialIconCandidates = {};
+let itemIconMap = {};
+let itemIconCandidates = {};
 let waIconMap = {};
 let waIconCandidates = {};
 
@@ -226,6 +228,26 @@ window.handleGearMaterialIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.gm-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleItemIconError = function(img) {
+  try {
+    const itemKey = img.dataset.itemKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = itemIconCandidates[itemKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.item-icon-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -469,6 +491,97 @@ function buildWaNodeLookup() {
   return { exactMap, strippedMap };
 }
 
+function matchBackpackItemKey(filename, norm) {
+  const lower = String(filename || '').replace(/\.[^.]+$/, '').toLowerCase();
+
+  // 1. Chests first (so chest filenames don't collide with raw materials)
+  if (/warchant/i.test(norm)) return 'warChantChest';
+  if (/petadv|petmaterial|petchest|petadvancement/i.test(norm)) return 'petAdvChest';
+  if (/chiefgear.*chest|gearmaterial.*chest/i.test(norm)) return 'cgMatChest';
+  if (/widget.*chest|chest.*widget|exclusivegear.*chest/i.test(norm)) {
+    const sm = /(?:^|[^a-z0-9])(?:s|gen|season)[\s_-]*([1-9]|1[0-8])(?:$|[^0-9])/i.exec(lower);
+    if (sm) return 'widgetChestS' + Number(sm[1]);
+    return 'widgetChest';
+  }
+
+  // 2. Fire Crystals & War Academy Shards
+  if (/refined.*fire|refined.*crystal|\brfc\b/i.test(lower)) return 'rfc';
+  if (/fire.*crystal.*shard|fc.*shard/i.test(lower)) return 'fcShards';
+  if (/fire.*crystal|\bfc\b/i.test(lower) && !/shard|refined/i.test(lower)) return 'fc';
+
+  // 3. Hero XP (general single photo -> header only)
+  if (/hero.*xp|hero.*exp|\bheroxp\b|^xp$|^exp$|xpbottle|expbottle/i.test(norm)) return 'heroXp';
+
+  // 4. Hero Gear Upgrade Materials
+  if (/essencestone|essence/i.test(norm)) return 'essenceStone';
+  if (/mithril/i.test(norm)) return 'mithril';
+  if (/(?:100.*xp|xp.*100|comp.*100|100.*comp)/i.test(norm) && /gear|enhanc|comp/i.test(norm)) return 'comp100';
+  if (/(?:10.*xp|xp.*10|comp.*10|10.*comp)/i.test(norm) && /gear|enhanc|comp/i.test(norm)) return 'comp10';
+  if (/enhanc.*xp|gear.*xp|gear.*exp|enhanc.*comp/i.test(norm)) return 'gearXp';
+
+  // 5. Unequipped Hero Gear by rarity (or general)
+  if (/herogear|sparegear|equipment/i.test(norm) || (/gear/i.test(norm) && !/chief/i.test(norm))) {
+    if (/grey|gray|common/i.test(norm)) return 'gearGrey';
+    if (/green|uncommon/i.test(norm)) return 'gearGreen';
+    if (/blue|rare/i.test(norm)) return 'gearBlue';
+    if (/purple|epic/i.test(norm)) return 'gearPurple';
+    if (/gold|orange|mythic/i.test(norm)) return 'gearGold';
+    return 'heroGear';
+  }
+
+  // 6. General Hero Shards
+  if (/shard/i.test(norm) && !/crystal|fc/i.test(norm)) {
+    if (/rare|blue/i.test(norm)) return 'shardRare';
+    if (/epic|purple/i.test(norm)) return 'shardEpic';
+    if (/mythic|gold|orange/i.test(norm)) return 'shardMythic';
+    return 'genShard';
+  }
+
+  // 7. Pet Materials (before generic manual checks so Taming Manual matches here)
+  if (/taming|petmanual/i.test(norm)) return 'tamingManual';
+  if (/petfood|food/i.test(norm)) return 'petFood';
+  if (/energizing|potion/i.test(norm)) return 'energizingPotion';
+  if (/strengthening|serum/i.test(norm)) return 'strengtheningSerum';
+
+  // 8. Hero Skill Manuals (Exploration / Expedition)
+  if (/explor/i.test(norm) && /manual|book|skill/i.test(norm)) {
+    if (/rare|blue/i.test(norm)) return 'explRare';
+    if (/epic|purple/i.test(norm)) return 'explEpic';
+    if (/mythic|gold|orange/i.test(norm)) return 'explMythic';
+    return 'explManual';
+  }
+  if (/exped/i.test(norm) && /manual|book|skill/i.test(norm)) {
+    if (/rare|blue/i.test(norm)) return 'expdRare';
+    if (/epic|purple/i.test(norm)) return 'expdEpic';
+    if (/mythic|gold|orange/i.test(norm)) return 'expdMythic';
+    return 'expdManual';
+  }
+  if (/skillmanual|heromanual|manual/i.test(norm) && !/taming/i.test(norm)) return 'skillManual';
+
+  // 9. Chief Gear Materials
+  if (/alloy|hardened/i.test(norm)) return 'alloy';
+  if (/solution|polish/i.test(norm)) return 'solution';
+  if (/designplan|plans|plan/i.test(norm) && !/charm/i.test(norm)) return 'plans';
+  if (/amber|lunar/i.test(norm)) return 'amber';
+
+  // 10. Chief Charm Materials
+  if (/charmguide|guide/i.test(norm)) return 'charmGuides';
+  if (/charmdesign|design/i.test(norm)) return 'charmDesigns';
+  if (/charmsecret|secret/i.test(norm)) return 'charmSecrets';
+
+  // 11. Dawn Academy Expert Materials
+  if (/compass/i.test(norm)) return 'compass';
+  if (/fieryheart|heart/i.test(norm)) return 'fieryHeart';
+  if (/sailofconquest|conquest|sail/i.test(norm)) return 'sailOfConquest';
+  if (/commonsigil|expertsigil|sigil/i.test(norm)) return 'commonSigil';
+  if (/bookofknowledge|knowledge/i.test(norm)) return 'bookOfKnowledge';
+
+  // 12. War Academy Steel
+  if (/steel/i.test(norm)) return 'steel';
+
+  return null;
+}
+
 function mapPathsToPortraits(paths, baseUrl) {
   const heroLookup = buildHeroNormLookup();
   const petLookup = buildPetNormLookup();
@@ -488,6 +601,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const chiefCharms = {};
   const charmMaterials = {};
   const gearMaterials = {};
+  const items = {};
   const waTech = {};
   const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
@@ -510,6 +624,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     const inPetSkillsFolder = /(^|\/)pets?\/pet[\s_-]*skills?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*skills?\//i.test(cleanPath);
     const inCharmMaterialsFolder = /(^|\/)charm[\s_-]*materials?\//i.test(cleanPath);
     const inGearMaterialsFolder = /(^|\/)gear[\s_-]*materials?\//i.test(cleanPath);
+    const inItemsFolder = /(^|\/)items?\//i.test(cleanPath);
     const inChiefGearCharmsFolder = !inCharmMaterialsFolder && !inGearMaterialsFolder && (
       /(^|\/)chief[\s_-]*gear[\s_-]*(?:and|&)?[\s_-]*charms?\//i.test(cleanPath)
       || /(^|\/)chief[\s_-]*(?:gear|charms?)\//i.test(cleanPath)
@@ -539,8 +654,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByWa: false
+      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
     });
   }
 
@@ -598,7 +713,17 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
-    // 1A2a. Gear Materials folder (Chief Gear and Charms/Gear Materials/)
+    // 1A2z. Backpack Items folder (Items/)
+    if (item.inItemsFolder) {
+      const itemKey = matchBackpackItemKey(item.filename, item.norm);
+      if (itemKey && !items[itemKey]) {
+        items[itemKey] = item.fullUrl;
+        item.usedByItem = true;
+      }
+      continue;
+    }
+
+        // 1A2a. Gear Materials folder (Chief Gear and Charms/Gear Materials/)
     if (item.inGearMaterialsFolder) {
       let matKey = null;
       if (/alloy|hardened/i.test(item.norm)) matKey = 'alloy';
@@ -786,7 +911,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -809,7 +934,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, charmMaterials, gearMaterials, waTech };
+  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -822,11 +947,13 @@ function updatePortraitStatusBadge() {
   const cgSlots = CHIEF_GEAR_GROUPS.flatMap(g => g.slots);
   const cgCount = cgSlots.filter(s => !!chiefGearIconMap[s.id]).length;
   const ccCount = Object.keys(chiefCharmIconMap).length + Object.keys(charmMaterialIconMap).length + Object.keys(gearMaterialIconMap).length;
+  const itemCount = Object.keys(itemIconMap).length;
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
   if (fcCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}`);
   if (cgCount > 0 || ccCount > 0) parts.push(`CG: ${cgCount}/${cgSlots.length}${ccCount > 0 ? ` (+${ccCount})` : ''}`);
+  if (itemCount > 0) parts.push(`Items: ${itemCount}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
   setPortraitStatus(parts.join(' • '));
 }
@@ -852,6 +979,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           chiefCharmIconMap = parsed.chiefCharms || {};
           charmMaterialIconMap = parsed.charmMaterials || {};
           gearMaterialIconMap = parsed.gearMaterials || {};
+          itemIconMap = parsed.items || {};
           waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
@@ -861,7 +989,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -875,6 +1003,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     Object.keys(m.chiefCharms).length > 0 ||
     Object.keys(m.charmMaterials).length > 0 ||
     Object.keys(m.gearMaterials).length > 0 ||
+    Object.keys(m.items).length > 0 ||
     Object.keys(m.waTech).length > 0
   );
 
@@ -1046,6 +1175,44 @@ async function loadGitHubPortraits(forceRefresh = false) {
       gearMaterialIconCandidates[mKey] = cands;
       mapped.gearMaterials[mKey] = cands[0];
     }
+    const itemDefs = [
+      ['fc', ['Fire Crystal', 'Fire Crystals']],
+      ['fcShards', ['Fire Crystal Shard', 'Fire Crystal Shards']],
+      ['rfc', ['Refined Fire Crystal', 'Refined Fire Crystals']],
+      ['heroXp', ['Hero XP', 'Hero EXP']],
+      ['shardRare', ['Rare General Hero Shard', 'Rare General Shard', 'Rare Shard']],
+      ['shardEpic', ['Epic General Hero Shard', 'Epic General Shard', 'Epic Shard']],
+      ['shardMythic', ['Mythic General Hero Shard', 'Mythic General Shard', 'Mythic Shard']],
+      ['explManual', ['Exploration Manual', 'Exploration Manuals']],
+      ['expdManual', ['Expedition Manual', 'Expedition Manuals']],
+      ['warChantChest', ['War Chant Custom Chest', 'War Chant Chest']],
+      ['petAdvChest', ['Pet Advancement Materials Custom Chest', 'Pet Advancement Chest']],
+      ['cgMatChest', ['Chief Gear Materials Chest', 'Chief Gear Chest']],
+      ['gearXp', ['Enhancement XP Component', 'Enhancement XP']],
+      ['essenceStone', ['Essence Stone', 'Essence Stones']],
+      ['mithril', ['Mithril']],
+      ['petFood', ['Pet Food']],
+      ['tamingManual', ['Taming Manual', 'Taming Manuals']],
+      ['energizingPotion', ['Energizing Potion', 'Energizing Potions']],
+      ['strengtheningSerum', ['Strengthening Serum', 'Strengthening Serums']],
+      ['compass', ['Compass']],
+      ['fieryHeart', ['Fiery Heart']],
+      ['sailOfConquest', ['Sail of Conquest']],
+      ['commonSigil', ['Common Sigil', 'Common Sigils']],
+      ['bookOfKnowledge', ['Book of Knowledge', 'Books of Knowledge']],
+      ['steel', ['Steel']],
+      ['widgetChest', ['Widget Chest', 'Generation Widget Chest']]
+    ];
+    for (const [iKey, names] of itemDefs) {
+      const cands = [];
+      for (const nm of names) {
+        cands.push(`${base}/Items/${encodeURIComponent(nm)}.png`);
+        cands.push(`${base}/Items/${encodeURIComponent(nm)}.jpg`);
+        cands.push(`${base}/Items/${encodeURIComponent(nm)}.webp`);
+      }
+      itemIconCandidates[iKey] = cands;
+      mapped.items[iKey] = cands[0];
+    }
     for (const node of WA_NODE_TEMPLATES) {
       if (node.tier !== 't11') continue;
       for (const br of WA_BRANCHES) {
@@ -1072,6 +1239,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     chiefCharmIconMap = mapped.chiefCharms;
     charmMaterialIconMap = mapped.charmMaterials;
     gearMaterialIconMap = mapped.gearMaterials;
+    itemIconMap = mapped.items;
     waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
@@ -1088,6 +1256,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
   chiefCharmIconMap = mapped.chiefCharms;
   charmMaterialIconMap = mapped.charmMaterials;
   gearMaterialIconMap = mapped.gearMaterials;
+  itemIconMap = mapped.items;
   waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
@@ -1103,6 +1272,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         chiefCharms: chiefCharmIconMap,
         charmMaterials: charmMaterialIconMap,
         gearMaterials: gearMaterialIconMap,
+        items: itemIconMap,
         waTech: waIconMap
       }));
     } catch (e) {}
@@ -1258,6 +1428,27 @@ function renderGearMaterialIcon(matKey, label, size = 20) {
   return `
     <span class="gm-icon-wrap relative inline-block shrink-0 overflow-hidden t-panel align-middle" style="width:${size}px;height:${size}px;border:1px solid var(--border-strong);">
       <img src="${url}" alt="${escapeHtml(label)}" loading="lazy" data-gm-key="${matKey}" data-cand-idx="0" onerror="window.handleGearMaterialIconError(this)" class="w-full h-full object-contain block" />
+    </span>
+  `;
+}
+
+function getItemIconUrl(itemKey) {
+  if (itemIconMap[itemKey]) return itemIconMap[itemKey];
+  if (itemKey === 'alloy' || itemKey === 'solution' || itemKey === 'plans' || itemKey === 'amber') {
+    return gearMaterialIconMap[itemKey] || '';
+  }
+  if (itemKey === 'charmGuides') return charmMaterialIconMap.guides || '';
+  if (itemKey === 'charmDesigns') return charmMaterialIconMap.designs || '';
+  if (itemKey === 'charmSecrets') return charmMaterialIconMap.secrets || '';
+  return '';
+}
+
+function renderItemIcon(itemKey, label, size = 22) {
+  const url = getItemIconUrl(itemKey);
+  if (!url) return '';
+  return `
+    <span class="item-icon-wrap relative inline-block shrink-0 overflow-hidden t-panel align-middle" style="width:${size}px;height:${size}px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(label)}" loading="lazy" data-item-key="${itemKey}" data-cand-idx="0" onerror="window.handleItemIconError(this)" class="w-full h-full object-contain block" />
     </span>
   `;
 }
@@ -6147,6 +6338,14 @@ function renderInventoryTab() {
 
   applyInventorySubTab();
 
+  // Helper for optional general icons on static Backpack section headers
+  const setHeaderWithIcon = (elId, itemKey, titleText, showIcon = true) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const icon = showIcon ? renderItemIcon(itemKey, titleText, 22) : '';
+    el.innerHTML = `${icon}<span>${titleText}</span>`;
+  };
+
   // ---- SUB-TAB 1: RESOURCES (FC, RFC, Fire Crystal Shards, Hero XP) ----
   document.getElementById('inv-res-core-grid').innerHTML = `
     <!-- Fire Crystals, Refined Fire Crystals & Fire Crystal Shards -->
@@ -6158,18 +6357,18 @@ function renderInventoryTab() {
       ${fcUnlocked ? `
         <div class="space-y-2">
           <div>
-            <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Fire Crystals (FC)</label>
+            <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted mb-0.5">${renderItemIcon('fc', 'Fire Crystals', 20)}<span>Fire Crystals (FC)</span></label>
             <input data-inv-path="fc.fc" type="number" min="0" value="${inv.fc.fc || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
           </div>
           ${waUnlocked ? `
             <div>
-              <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Fire Crystal Shards (War Academy)</label>
+              <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted mb-0.5">${renderItemIcon('fcShards', 'Fire Crystal Shards', 20)}<span>Fire Crystal Shards (War Academy)</span></label>
               <input data-inv-path="warAcademy.fcShards" type="number" min="0" value="${inv.warAcademy.fcShards || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
             </div>
           ` : `<div class="t-sub p-2 text-[10px] font-semibold t-muted">Fire Crystal Shards unlock in S4 (War Academy).</div>`}
           ${rfcUnlocked ? `
             <div>
-              <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Refined Fire Crystals (RFC)</label>
+              <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted mb-0.5">${renderItemIcon('rfc', 'Refined Fire Crystals', 20)}<span>Refined Fire Crystals (RFC)</span></label>
               <input data-inv-path="fc.rfc" type="number" min="0" value="${inv.fc.rfc || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
             </div>
           ` : `<div class="t-sub p-2 text-[10px] font-semibold t-muted">Refined Fire Crystals unlock in S5 (FC 6).</div>`}
@@ -6177,10 +6376,10 @@ function renderInventoryTab() {
       ` : `<div class="t-sub p-3 text-[11px] font-semibold t-muted">Fire Crystals unlock in S2 (Day 60) • FC Shards unlock in S4.</div>`}
     </div>
 
-    <!-- Universal Hero XP -->
+    <!-- Universal Hero XP (General icon in section header only) -->
     <div class="t-panel p-4 space-y-2.5">
-      <div class="flex items-center justify-between pb-2 border-b t-border">
-        <span class="text-xs font-extrabold uppercase t-text">Hero XP</span>
+      <div class="flex items-center justify-between gap-2 pb-2 border-b t-border">
+        <span class="flex items-center gap-2 text-xs font-extrabold uppercase t-text">${renderItemIcon('heroXp', 'Hero XP', 24)}<span>Hero XP</span></span>
         <span id="inv-xp-total-badge" class="text-[11px] font-extrabold t-text"></span>
       </div>
       <div>
@@ -6210,10 +6409,12 @@ function renderInventoryTab() {
   `;
 
   // ---- SUB-TAB 4: GEAR (UNEQUIPPED SPARE HERO GEAR BY RARITY) ----
+  const hasSpecificSpareGear = !!(getItemIconUrl('gearGrey') || getItemIconUrl('gearGreen') || getItemIconUrl('gearBlue') || getItemIconUrl('gearPurple') || getItemIconUrl('gearGold'));
+  setHeaderWithIcon('inv-spare-gear-title', 'heroGear', 'Unequipped Hero Gear', !hasSpecificSpareGear);
   document.getElementById('inv-spare-gear-grid').innerHTML = `
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #64748b">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-extrabold uppercase t-text">Grey</span>
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">${renderItemIcon('gearGrey', 'Grey Hero Gear', 20)}<span>Grey</span></span>
         <span class="text-[10px] font-bold t-muted">10 XP ea</span>
       </div>
       <div class="text-[10px] t-muted">Common Hero Gear</div>
@@ -6221,8 +6422,8 @@ function renderInventoryTab() {
       <div id="inv-spare-grey-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #15803d">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-extrabold uppercase" style="color:#15803d">Green</span>
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="flex items-center gap-1.5 text-xs font-extrabold uppercase" style="color:#15803d">${renderItemIcon('gearGreen', 'Green Hero Gear', 20)}<span>Green</span></span>
         <span class="text-[10px] font-bold t-muted">30 XP ea</span>
       </div>
       <div class="text-[10px] t-muted">Uncommon Hero Gear</div>
@@ -6230,8 +6431,8 @@ function renderInventoryTab() {
       <div id="inv-spare-green-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #1d4ed8">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-extrabold uppercase" style="color:#1d4ed8">Blue</span>
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="flex items-center gap-1.5 text-xs font-extrabold uppercase" style="color:#1d4ed8">${renderItemIcon('gearBlue', 'Blue Hero Gear', 20)}<span>Blue</span></span>
         <span class="text-[10px] font-bold t-muted">60 XP ea</span>
       </div>
       <div class="text-[10px] t-muted">Rare Hero Gear</div>
@@ -6239,8 +6440,8 @@ function renderInventoryTab() {
       <div id="inv-spare-blue-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #6d28d9">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-extrabold uppercase" style="color:#6d28d9">Purple</span>
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="flex items-center gap-1.5 text-xs font-extrabold uppercase" style="color:#6d28d9">${renderItemIcon('gearPurple', 'Purple Hero Gear', 20)}<span>Purple</span></span>
         <span class="text-[10px] font-bold t-muted">150 XP ea</span>
       </div>
       <div class="text-[10px] t-muted">Epic Hero Gear</div>
@@ -6248,8 +6449,8 @@ function renderInventoryTab() {
       <div id="inv-spare-purple-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #b45309">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-extrabold uppercase" style="color:#b45309">Gold</span>
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="flex items-center gap-1.5 text-xs font-extrabold uppercase" style="color:#b45309">${renderItemIcon('gearGold', 'Gold Hero Gear', 20)}<span>Gold</span></span>
         <span class="text-[10px] font-bold t-muted">M11+ / Red</span>
       </div>
       <div class="text-[10px] t-muted">Mythic Hero Gear</div>
@@ -6259,60 +6460,72 @@ function renderInventoryTab() {
   `;
 
   // ---- SUB-TAB 5: OTHER (General Shards, Manuals, Chests, Gear Mats, Chief, Pets, Experts, WA, Widgets) ----
+  const hasSpecificShards = !!(getItemIconUrl('shardRare') || getItemIconUrl('shardEpic') || getItemIconUrl('shardMythic'));
+  setHeaderWithIcon('inv-gen-shards-title', 'genShard', 'General Hero Shards', !hasSpecificShards);
   document.getElementById('inv-gen-shards-grid').innerHTML = `
     <div class="t-sub p-3 space-y-1">
-      <label class="block text-[10px] font-extrabold uppercase" style="color:#1d4ed8">Rare General Shards</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase" style="color:#1d4ed8">${renderItemIcon('shardRare', 'Rare General Shards', 20)}<span>Rare General Shards</span></label>
       <input data-inv-path="genShards.Rare" type="number" min="0" value="${inv.genShards.Rare || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
     </div>
     <div class="t-sub p-3 space-y-1">
-      <label class="block text-[10px] font-extrabold uppercase" style="color:#6d28d9">Epic General Shards</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase" style="color:#6d28d9">${renderItemIcon('shardEpic', 'Epic General Shards', 20)}<span>Epic General Shards</span></label>
       <input data-inv-path="genShards.Epic" type="number" min="0" value="${inv.genShards.Epic || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
     </div>
     <div class="t-sub p-3 space-y-1.5">
-      <label class="block text-[10px] font-extrabold uppercase" style="color:#b45309">Mythic General Shards</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase" style="color:#b45309">${renderItemIcon('shardMythic', 'Mythic General Shards', 20)}<span>Mythic General Shards</span></label>
       <input data-inv-path="genShards.Mythic" type="number" min="0" value="${inv.genShards.Mythic || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       <div id="inv-mythic-shards-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
   `;
 
+  const hasSpecificExpl = !!(getItemIconUrl('explRare') || getItemIconUrl('explEpic') || getItemIconUrl('explMythic'));
+  const hasSpecificExpd = !!(getItemIconUrl('expdRare') || getItemIconUrl('expdEpic') || getItemIconUrl('expdMythic'));
+  const hasAnyManualSubIcon = hasSpecificExpl || hasSpecificExpd || !!getItemIconUrl('explManual') || !!getItemIconUrl('expdManual');
+  setHeaderWithIcon('inv-manuals-title', 'skillManual', 'Hero Skill Manuals', !hasAnyManualSubIcon);
   document.getElementById('inv-manuals-grid').innerHTML = `
     <div class="t-sub p-3.5 space-y-2.5">
-      <div>
-        <span class="text-xs font-extrabold uppercase t-text">Exploration Manuals</span>
-        <p class="text-[10px] t-muted">Scoped by hero rarity.</p>
+      <div class="flex items-center gap-2">
+        ${!hasSpecificExpl ? renderItemIcon('explManual', 'Exploration Manuals', 24) : ''}
+        <div>
+          <span class="text-xs font-extrabold uppercase t-text">Exploration Manuals</span>
+          <p class="text-[10px] t-muted">Scoped by hero rarity.</p>
+        </div>
       </div>
       <div class="grid grid-cols-3 gap-2">
         <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">Rare</label>
+          <label class="flex items-center gap-1 text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">${renderItemIcon('explRare', 'Rare Exploration Manual', 16)}<span>Rare</span></label>
           <input data-inv-path="explBooks.Rare" type="number" min="0" value="${inv.explBooks.Rare || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
         <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">Epic</label>
+          <label class="flex items-center gap-1 text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">${renderItemIcon('explEpic', 'Epic Exploration Manual', 16)}<span>Epic</span></label>
           <input data-inv-path="explBooks.Epic" type="number" min="0" value="${inv.explBooks.Epic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
         <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">Mythic</label>
+          <label class="flex items-center gap-1 text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">${renderItemIcon('explMythic', 'Mythic Exploration Manual', 16)}<span>Mythic</span></label>
           <input data-inv-path="explBooks.Mythic" type="number" min="0" value="${inv.explBooks.Mythic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
       </div>
     </div>
 
     <div class="t-sub p-3.5 space-y-2.5">
-      <div>
-        <span class="text-xs font-extrabold uppercase t-text">Expedition Manuals</span>
-        <p class="text-[10px] t-muted">Scoped by hero rarity.</p>
+      <div class="flex items-center gap-2">
+        ${!hasSpecificExpd ? renderItemIcon('expdManual', 'Expedition Manuals', 24) : ''}
+        <div>
+          <span class="text-xs font-extrabold uppercase t-text">Expedition Manuals</span>
+          <p class="text-[10px] t-muted">Scoped by hero rarity.</p>
+        </div>
       </div>
       <div class="grid grid-cols-3 gap-2">
         <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">Rare</label>
+          <label class="flex items-center gap-1 text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">${renderItemIcon('expdRare', 'Rare Expedition Manual', 16)}<span>Rare</span></label>
           <input data-inv-path="expdBooks.Rare" type="number" min="0" value="${inv.expdBooks.Rare || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
         <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">Epic</label>
+          <label class="flex items-center gap-1 text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">${renderItemIcon('expdEpic', 'Epic Expedition Manual', 16)}<span>Epic</span></label>
           <input data-inv-path="expdBooks.Epic" type="number" min="0" value="${inv.expdBooks.Epic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
         <div>
-          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">Mythic</label>
+          <label class="flex items-center gap-1 text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">${renderItemIcon('expdMythic', 'Mythic Expedition Manual', 16)}<span>Mythic</span></label>
           <input data-inv-path="expdBooks.Mythic" type="number" min="0" value="${inv.expdBooks.Mythic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
       </div>
@@ -6326,9 +6539,12 @@ function renderInventoryTab() {
   document.getElementById('inv-custom-chests-grid').innerHTML = `
     <div class="t-sub p-3.5 space-y-2.5">
       <div class="flex items-start justify-between gap-2">
-        <div>
-          <div class="text-xs font-extrabold uppercase t-text">War Chant Custom Chest</div>
-          <div class="text-[10px] t-muted">Choose 1 reward per chest (excludes random/speedup picks).</div>
+        <div class="flex items-center gap-2 min-w-0">
+          ${renderItemIcon('warChantChest', 'War Chant Custom Chest', 28)}
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold uppercase t-text">War Chant Custom Chest</div>
+            <div class="text-[10px] t-muted">Choose 1 reward per chest (excludes random/speedup picks).</div>
+          </div>
         </div>
         <span id="inv-wc-yield-badge" class="text-[10px] font-extrabold t-text shrink-0"></span>
       </div>
@@ -6353,9 +6569,12 @@ function renderInventoryTab() {
     ${petsUnlocked ? `
       <div class="t-sub p-3.5 space-y-2.5">
         <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="text-xs font-extrabold uppercase t-text">Pet Advancement Materials Custom Chest</div>
-            <div class="text-[10px] t-muted">Choose 1 pet advancement material per chest (Unlocks S2).</div>
+          <div class="flex items-center gap-2 min-w-0">
+            ${renderItemIcon('petAdvChest', 'Pet Advancement Materials Custom Chest', 28)}
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold uppercase t-text">Pet Advancement Materials Custom Chest</div>
+              <div class="text-[10px] t-muted">Choose 1 pet advancement material per chest (Unlocks S2).</div>
+            </div>
           </div>
           <span id="inv-pa-yield-badge" class="text-[10px] font-extrabold t-text shrink-0"></span>
         </div>
@@ -6394,11 +6613,11 @@ function renderInventoryTab() {
     });
   }
 
-  // Hero Gear Upgrade Materials (Components, Stones, Mithril)
+  // Hero Gear Upgrade Materials (General Enhancement XP icon in header; specific comp10/comp100 if present)
   document.getElementById('inv-gear-grid').innerHTML = `
     <div class="t-sub p-3 space-y-2 col-span-2">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-extrabold uppercase t-text">Enhancement XP</span>
+      <div class="flex items-center justify-between gap-2">
+        <span class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">${renderItemIcon('gearXp', 'Enhancement XP', 22)}<span>Enhancement XP</span></span>
         <span id="inv-gear-xp-total-badge" class="text-[11px] font-extrabold t-text"></span>
       </div>
       <div class="grid grid-cols-3 gap-2">
@@ -6407,24 +6626,24 @@ function renderInventoryTab() {
           <input data-inv-path="gear.xp" type="number" min="0" value="${inv.gear.xp || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
         <div>
-          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">10 XP Comp.</label>
+          <label class="flex items-center gap-1 text-[9px] font-bold uppercase t-muted mb-0.5">${renderItemIcon('comp10', '10 XP Component', 15)}<span>10 XP Comp.</span></label>
           <input data-inv-path="gear.comp10" type="number" min="0" value="${inv.gear.comp10 || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
         <div>
-          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">100 XP Comp.</label>
+          <label class="flex items-center gap-1 text-[9px] font-bold uppercase t-muted mb-0.5">${renderItemIcon('comp100', '100 XP Component', 15)}<span>100 XP Comp.</span></label>
           <input data-inv-path="gear.comp100" type="number" min="0" value="${inv.gear.comp100 || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
       </div>
       <div id="inv-gear-xp-breakdown" class="pt-1 border-t t-border text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5">
-      <label class="block text-[10px] font-extrabold uppercase t-muted">Essence Stones</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('essenceStone', 'Essence Stones', 20)}<span>Essence Stones</span></label>
       <input data-inv-path="gear.stones" type="number" min="0" value="${inv.gear.stones || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       <div id="inv-gear-stones-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     ${redHeroGearUnlocked ? `
       <div class="t-sub p-3 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Mithril</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('mithril', 'Mithril', 20)}<span>Mithril</span></label>
         <input data-inv-path="gear.mithril" type="number" min="0" value="${inv.gear.mithril || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       </div>
     ` : `<div class="t-sub p-3 flex items-center text-[11px] font-semibold t-muted">Mithril unlocks in S2</div>`}
@@ -6434,31 +6653,34 @@ function renderInventoryTab() {
   const cgChests = inv.chiefGear.matChests || 0;
   document.getElementById('inv-chief-gear-grid').innerHTML = `
     <div class="t-sub p-3 space-y-1.5">
-      <label class="block text-[10px] font-extrabold uppercase t-muted">Hardened Alloy</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('alloy', 'Hardened Alloy', 20)}<span>Hardened Alloy</span></label>
       <input data-inv-path="chiefGear.alloy" type="number" min="0" value="${inv.chiefGear.alloy || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       <div id="inv-cg-alloy-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5">
-      <label class="block text-[10px] font-extrabold uppercase t-muted">Polishing Solution</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('solution', 'Polishing Solution', 20)}<span>Polishing Solution</span></label>
       <input data-inv-path="chiefGear.solution" type="number" min="0" value="${inv.chiefGear.solution || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       <div id="inv-cg-solution-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5">
-      <label class="block text-[10px] font-extrabold uppercase t-muted">Design Plans</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('plans', 'Design Plans', 20)}<span>Design Plans</span></label>
       <input data-inv-path="chiefGear.plans" type="number" min="0" value="${inv.chiefGear.plans || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       <div id="inv-cg-plans-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     ${redChiefGearUnlocked ? `
       <div class="t-sub p-3 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Lunar Amber</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('amber', 'Lunar Amber', 20)}<span>Lunar Amber</span></label>
         <input data-inv-path="chiefGear.amber" type="number" min="0" value="${inv.chiefGear.amber || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       </div>
     ` : `<div class="t-sub p-3 flex items-center text-[11px] font-semibold t-muted">Lunar Amber unlocks in S3</div>`}
     <div class="t-sub p-3 col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-      <div class="space-y-0.5">
-        <div class="text-xs font-extrabold uppercase t-text">Chief Gear Materials Chest <span class="text-[10px] font-bold t-muted">(Fixed Yield)</span></div>
-        <div class="text-[10px] t-muted">Each chest grants 400 Hardened Alloy, 4 Polishing Solution &amp; 1 Design Plan.</div>
-        <div id="inv-cg-chest-yield" class="text-[10px] font-bold t-text"></div>
+      <div class="flex items-center gap-2.5 min-w-0">
+        ${renderItemIcon('cgMatChest', 'Chief Gear Materials Chest', 28)}
+        <div class="space-y-0.5 min-w-0">
+          <div class="text-xs font-extrabold uppercase t-text">Chief Gear Materials Chest <span class="text-[10px] font-bold t-muted">(Fixed Yield)</span></div>
+          <div class="text-[10px] t-muted">Each chest grants 400 Hardened Alloy, 4 Polishing Solution &amp; 1 Design Plan.</div>
+          <div id="inv-cg-chest-yield" class="text-[10px] font-bold t-text"></div>
+        </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <label class="text-[10px] font-extrabold uppercase t-muted">Chests</label>
@@ -6470,28 +6692,28 @@ function renderInventoryTab() {
   // Chief Charm Materials
   document.getElementById('inv-chief-charms-grid').innerHTML = `
     <div class="t-sub p-3 space-y-1.5">
-      <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Guides</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('charmGuides', 'Charm Guides', 20)}<span>Charm Guides</span></label>
       <input data-inv-path="chiefCharms.guides" type="number" min="0" value="${inv.chiefCharms.guides || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       <div id="inv-cc-guides-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5">
-      <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Designs</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('charmDesigns', 'Charm Designs', 20)}<span>Charm Designs</span></label>
       <input data-inv-path="chiefCharms.designs" type="number" min="0" value="${inv.chiefCharms.designs || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       <div id="inv-cc-designs-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     <div class="t-sub p-3 space-y-1">
-      <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Secrets</label>
+      <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('charmSecrets', 'Charm Secrets', 20)}<span>Charm Secrets</span></label>
       <input data-inv-path="chiefCharms.secrets" type="number" min="0" value="${inv.chiefCharms.secrets || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
     </div>
   `;
 
-  // Pet Materials (S2+)
+  // Pet Materials (S2+ — Pet Food icon in header only)
   document.getElementById('inv-pets-panel').classList.toggle('hidden', !petsUnlocked);
   if (petsUnlocked) {
     document.getElementById('inv-pets-grid').innerHTML = `
       <div class="t-sub p-3 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[10px] font-extrabold uppercase t-muted">Pet Food</span>
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('petFood', 'Pet Food', 20)}<span>Pet Food</span></span>
           <span id="inv-pet-food-total-badge" class="text-[10px] font-extrabold t-text"></span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
@@ -6507,17 +6729,17 @@ function renderInventoryTab() {
         <div id="inv-pet-food-breakdown" class="pt-1 border-t t-border text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
       <div class="t-sub p-3 space-y-1.5">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Taming Manuals</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('tamingManual', 'Taming Manuals', 20)}<span>Taming Manuals</span></label>
         <input data-inv-path="pets.manuals" type="number" min="0" value="${inv.pets.manuals || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
         <div id="inv-pet-manuals-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
       <div class="t-sub p-3 space-y-1.5">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Energizing Potions</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('energizingPotion', 'Energizing Potions', 20)}<span>Energizing Potions</span></label>
         <input data-inv-path="pets.potions" type="number" min="0" value="${inv.pets.potions || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
         <div id="inv-pet-potions-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
       <div class="t-sub p-3 space-y-1.5">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Strengthening Serums</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('strengtheningSerum', 'Strengthening Serums', 20)}<span>Strengthening Serums</span></label>
         <input data-inv-path="pets.serums" type="number" min="0" value="${inv.pets.serums || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
         <div id="inv-pet-serums-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
@@ -6529,28 +6751,26 @@ function renderInventoryTab() {
   if (expertsUnlocked) {
     document.getElementById('inv-exp-general-grid').innerHTML = `
       <div class="t-sub p-2.5 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Compass (10 Aff)</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('compass', 'Compass', 20)}<span>Compass (10 Aff)</span></label>
         <input data-inv-path="experts.compass" type="number" min="0" value="${inv.experts.compass || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         <div id="inv-exp-compass-yield" class="text-[10px] font-bold t-muted"></div>
       </div>
       <div class="t-sub p-2.5 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Fiery Heart (100)</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('fieryHeart', 'Fiery Heart', 20)}<span>Fiery Heart (100)</span></label>
         <input data-inv-path="experts.heart" type="number" min="0" value="${inv.experts.heart || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         <div id="inv-exp-heart-yield" class="text-[10px] font-bold t-muted"></div>
       </div>
       <div class="t-sub p-2.5 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Sail of Conq. (1K)</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('sailOfConquest', 'Sail of Conquest', 20)}<span>Sail of Conq. (1K)</span></label>
         <input data-inv-path="experts.sail" type="number" min="0" value="${inv.experts.sail || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         <div id="inv-exp-sail-yield" class="text-[10px] font-bold t-muted"></div>
       </div>
       <div class="t-sub p-2.5 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Common Sigils</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('commonSigil', 'Common Sigils', 20)}<span>Common Sigils</span></label>
         <input data-inv-path="experts.commonSigils" type="number" min="0" value="${inv.experts.commonSigils || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
       </div>
       <div class="t-sub p-2.5 space-y-1">
-        <div class="flex items-center justify-between gap-1">
-          <label class="block text-[10px] font-extrabold uppercase t-muted">Books of Know.</label>
-        </div>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('bookOfKnowledge', 'Books of Knowledge', 20)}<span>Books of Know.</span></label>
         <input data-inv-path="experts.books" type="number" min="0" value="${inv.experts.books || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         <div id="inv-exp-aff-badge" class="text-[10px] font-bold t-text"></div>
       </div>
@@ -6558,7 +6778,7 @@ function renderInventoryTab() {
 
     document.getElementById('inv-exp-sigils-grid').innerHTML = getAvailableExperts().map(exp => `
       <div class="t-sub p-2 space-y-1">
-        <label class="block text-[10px] font-extrabold t-text truncate">${escapeHtml(exp.name)}</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold t-text truncate">${renderExpertAvatar(exp, 20)}<span class="truncate">${escapeHtml(exp.name)}</span></label>
         <input data-inv-path="experts.specificSigils.${exp.id}" type="number" min="0" value="${(inv.experts.specificSigils && inv.experts.specificSigils[exp.id]) || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
       </div>
     `).join('');
@@ -6569,21 +6789,30 @@ function renderInventoryTab() {
   if (waUnlocked) {
     document.getElementById('inv-wa-grid').innerHTML = `
       <div class="t-sub p-3 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">Steel</label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('steel', 'Steel', 20)}<span>Steel</span></label>
         <input data-inv-path="warAcademy.steel" type="number" min="0" value="${inv.warAcademy.steel || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       </div>
     `;
   }
 
-  // Generation Widget Chests
+  // Generation Widget Chests (General icon in header unless per-season chest images exist)
+  let hasPerSeasonWidgetChests = false;
+  for (let s = 1; s <= state.seasonCap; s++) {
+    if (getItemIconUrl('widgetChestS' + s)) {
+      hasPerSeasonWidgetChests = true;
+      break;
+    }
+  }
+  setHeaderWithIcon('inv-gen-widgets-title', 'widgetChest', 'Generation Widget Chests', !hasPerSeasonWidgetChests);
   const genWidGrid = document.getElementById('inv-gen-widgets-grid');
   let genWidHtml = '';
   for (let s = 1; s <= state.seasonCap; s++) {
     const k = 'S' + s;
     const val = inv.genWidgets[k] || 0;
+    const seasonIcon = hasPerSeasonWidgetChests ? renderItemIcon('widgetChestS' + s, `${k} Widget Chest`, 16) : '';
     genWidHtml += `
       <div class="t-sub p-2 space-y-1">
-        <label class="block text-[10px] font-extrabold uppercase t-muted">${k} Chests</label>
+        <label class="flex items-center gap-1 text-[10px] font-extrabold uppercase t-muted">${seasonIcon}<span>${k} Chests</span></label>
         <input data-inv-path="genWidgets.${k}" type="number" min="0" value="${val}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
       </div>
     `;
