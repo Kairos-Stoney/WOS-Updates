@@ -2543,7 +2543,7 @@ function initHeaderControls() {
 
   // Chief Gear Controls
   document.getElementById('cg-max-all').addEventListener('click', () => {
-    const capIdx = state.seasonCap >= 3 ? CG_MAX_IDX : CG_MYTHIC_MAX_IDX;
+    const capIdx = getChiefGearMaxIdxForSeason(state.seasonCap);
     for (const k of Object.keys(state.chiefGear)) {
       state.chiefGear[k].tgt = capIdx;
     }
@@ -3898,20 +3898,52 @@ function renderGearTab() {
 /* =========================================================================
    9. TAB 4: CHIEF GEAR CALCULATOR
    ========================================================================= */
-function buildChiefGearOptions(selectedIdx, maxIdx) {
-  const grouped = new Map();
+const CG_T5_MAX_IDX = (() => {
+  const idx = CHIEF_GEAR_STEPS.findIndex(s => s.label === 'Legendary T5 3★');
+  return idx >= 0 ? idx : CG_MAX_IDX;
+})();
+
+function getChiefGearMaxIdxForSeason(seasonCap) {
+  if (seasonCap < 3) return CG_MYTHIC_MAX_IDX;
+  if (seasonCap < 6) return CG_T5_MAX_IDX;
+  return CG_MAX_IDX;
+}
+
+function getChiefGearGroups(maxIdx) {
+  const groups = [];
+  const seen = new Set();
+  for (let i = 0; i <= maxIdx; i++) {
+    const g = CHIEF_GEAR_STEPS[i].group;
+    if (!seen.has(g)) {
+      seen.add(g);
+      groups.push(g);
+    }
+  }
+  return groups;
+}
+
+function getChiefGearStepsForGroup(groupName, maxIdx) {
+  const out = [];
   for (let i = 0; i <= maxIdx; i++) {
     const s = CHIEF_GEAR_STEPS[i];
-    if (!grouped.has(s.group)) grouped.set(s.group, []);
-    grouped.get(s.group).push(s);
-  }
-  let out = '';
-  for (const [grp, items] of grouped.entries()) {
-    out += `<optgroup label="${escapeHtml(grp)}">` +
-      items.map(s => `<option value="${s.idx}" ${s.idx === selectedIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('') +
-      `</optgroup>`;
+    if (s.group === groupName) out.push(s);
   }
   return out;
+}
+
+function buildChiefGearGroupOptions(selectedGroup, minGroupIdx, maxIdx) {
+  const groups = getChiefGearGroups(maxIdx);
+  return groups
+    .filter((_, idx) => idx >= minGroupIdx)
+    .map(g => `<option value="${escapeHtml(g)}" ${g === selectedGroup ? 'selected' : ''}>${escapeHtml(g)}</option>`)
+    .join('');
+}
+
+function buildChiefGearStepOptions(groupName, selectedIdx, minIdx, maxIdx) {
+  const steps = getChiefGearStepsForGroup(groupName, maxIdx).filter(s => s.idx >= minIdx);
+  return steps
+    .map(s => `<option value="${s.idx}" ${s.idx === selectedIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`)
+    .join('');
 }
 
 let lastCgNeeds = { alloy: 0, solution: 0, plans: 0, amber: 0 };
@@ -4017,8 +4049,19 @@ function updateChiefGearExchangeUI(syncInputs = false) {
 
 function renderChiefGearTab() {
   const redUnlocked = state.seasonCap >= 3;
-  const maxIdx = redUnlocked ? CG_MAX_IDX : CG_MYTHIC_MAX_IDX;
-  document.getElementById('cg-max-all').textContent = redUnlocked ? 'Target All Red T6 3★' : 'Target All Mythic T2 3★';
+  const t6Unlocked = state.seasonCap >= 6;
+  const maxIdx = getChiefGearMaxIdxForSeason(state.seasonCap);
+  document.getElementById('cg-max-all').textContent = !redUnlocked
+    ? 'Target All Mythic T2 3★'
+    : (t6Unlocked ? 'Target All Red T6 3★' : 'Target All Red T5 3★');
+  const cgSubEl = document.getElementById('cg-subtitle');
+  if (cgSubEl) {
+    cgSubEl.textContent = !redUnlocked
+      ? `Current State Season S${state.seasonCap} cap: Mythic T2 3★ (Legendary Red unlocks in S3).`
+      : (t6Unlocked
+          ? 'Track all 6 Chief Gear pieces from Common 0★ through Legendary T6 3★ (including Red sub-stages).'
+          : `Current State Season S${state.seasonCap} cap: Legendary T5 3★ (Legendary T6 unlocks in S6).`);
+  }
 
   let totAlloy = 0, totSol = 0, totPlans = 0, totAmber = 0;
   let curPower = 0, tgtPower = 0, curCap = 0, tgtCap = 0;
@@ -4077,6 +4120,10 @@ function renderChiefGearTab() {
           const t = Math.min(maxIdx, Math.max(c, item.tgt || 0));
           const cStep = CHIEF_GEAR_STEPS[c];
           const tStep = CHIEF_GEAR_STEPS[t];
+          const allGroups = getChiefGearGroups(maxIdx);
+          const cGrpIdx = Math.max(0, allGroups.indexOf(cStep.group));
+          const cGroupSteps = getChiefGearStepsForGroup(cStep.group, maxIdx);
+          const tGroupSteps = getChiefGearStepsForGroup(tStep.group, maxIdx).filter(st => st.idx >= c);
           const al = CG_CUM[t].alloy - CG_CUM[c].alloy;
           const so = CG_CUM[t].solution - CG_CUM[c].solution;
           const pl = CG_CUM[t].plans - CG_CUM[c].plans;
@@ -4095,12 +4142,20 @@ function renderChiefGearTab() {
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Current</label>
-                  <select data-cg-slot="${s.id}" data-cg-field="cur" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildChiefGearOptions(c, maxIdx)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Rarity / Tier</label>
+                  <select data-cg-slot="${s.id}" data-cg-field="curGroup" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildChiefGearGroupOptions(cStep.group, 0, maxIdx)}</select>
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Target</label>
-                  <select data-cg-slot="${s.id}" data-cg-field="tgt" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildChiefGearOptions(t, maxIdx)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Star / Stage</label>
+                  <select data-cg-slot="${s.id}" data-cg-field="cur" ${cGroupSteps.length <= 1 ? 'disabled' : ''} class="w-full px-2 py-1.5 text-xs font-bold t-select ${cGroupSteps.length <= 1 ? 'opacity-50' : ''}">${buildChiefGearStepOptions(cStep.group, c, 0, maxIdx)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Rarity / Tier</label>
+                  <select data-cg-slot="${s.id}" data-cg-field="tgtGroup" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildChiefGearGroupOptions(tStep.group, cGrpIdx, maxIdx)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Star / Stage</label>
+                  <select data-cg-slot="${s.id}" data-cg-field="tgt" ${tGroupSteps.length <= 1 ? 'disabled' : ''} class="w-full px-2 py-1.5 text-xs font-bold t-select ${tGroupSteps.length <= 1 ? 'opacity-50' : ''}">${buildChiefGearStepOptions(tStep.group, t, c, maxIdx)}</select>
                 </div>
               </div>
               <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
@@ -4119,9 +4174,25 @@ function renderChiefGearTab() {
   container.querySelectorAll('select[data-cg-slot]').forEach(sel => {
     sel.addEventListener('change', e => {
       const { cgSlot, cgField } = sel.dataset;
-      const val = Number(e.target.value) || 0;
-      state.chiefGear[cgSlot][cgField] = val;
-      if (cgField === 'cur' && state.chiefGear[cgSlot].tgt < val) state.chiefGear[cgSlot].tgt = val;
+      const item = state.chiefGear[cgSlot];
+
+      if (cgField === 'curGroup') {
+        const steps = getChiefGearStepsForGroup(e.target.value, maxIdx);
+        if (steps.length > 0) {
+          item.cur = steps[0].idx;
+          if (item.tgt < item.cur) item.tgt = item.cur;
+        }
+      } else if (cgField === 'tgtGroup') {
+        const steps = getChiefGearStepsForGroup(e.target.value, maxIdx).filter(st => st.idx >= (item.cur || 0));
+        if (steps.length > 0) {
+          item.tgt = steps[0].idx;
+        }
+      } else {
+        const val = Math.min(maxIdx, Math.max(0, Number(e.target.value) || 0));
+        item[cgField] = val;
+        if (cgField === 'cur' && item.tgt < val) item.tgt = val;
+      }
+
       saveState();
       renderChiefGearTab();
     });
