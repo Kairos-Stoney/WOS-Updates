@@ -508,9 +508,13 @@ function createEmptyFcBuildings() {
 function createEmptyExperts() {
   const items = {};
   for (const e of EXPERTS) {
-    items[e.id] = { curAff: 0, tgtAff: 0, curSkill: 0, tgtSkill: 0 };
+    items[e.id] = {
+      curAff: 0,
+      tgtAff: 0,
+      skills: e.skills.map(() => ({ cur: 0, tgt: 0 }))
+    };
   }
-  return { speedBonusPct: 0, items };
+  return { items };
 }
 
 function createEmptyWarAcademy() {
@@ -806,16 +810,24 @@ function normalizeFcBuildings(raw) {
 function normalizeExperts(raw) {
   const base = createEmptyExperts();
   if (!raw || typeof raw !== 'object') return base;
-  base.speedBonusPct = clampSpeedPct(raw.speedBonusPct);
   const src = raw.items && typeof raw.items === 'object' ? raw.items : {};
   for (const e of EXPERTS) {
     const it = src[e.id];
     if (it && typeof it === 'object') {
       const curAff = Math.min(100, Math.max(0, Number(it.curAff) || 0));
       const tgtAff = Math.min(100, Math.max(curAff, Number(it.tgtAff) || 0));
-      const curSkill = Math.min(10, Math.max(0, Number(it.curSkill) || 0));
-      const tgtSkill = Math.min(10, Math.max(curSkill, Number(it.tgtSkill) || 0));
-      base.items[e.id] = { curAff, tgtAff, curSkill, tgtSkill };
+      const skills = e.skills.map((sk, idx) => {
+        if (Array.isArray(it.skills) && it.skills[idx] && typeof it.skills[idx] === 'object') {
+          const cur = Math.min(sk.maxLv, Math.max(0, Number(it.skills[idx].cur) || 0));
+          const tgt = Math.min(sk.maxLv, Math.max(cur, Number(it.skills[idx].tgt) || 0));
+          return { cur, tgt };
+        }
+        // Migrate legacy single curSkill/tgtSkill smoothly
+        const legCur = Math.min(sk.maxLv, Math.max(0, Number(it.curSkill) || 0));
+        const legTgt = Math.min(sk.maxLv, Math.max(legCur, Number(it.tgtSkill) || 0));
+        return { cur: legCur, tgt: legTgt };
+      });
+      base.items[e.id] = { curAff, tgtAff, skills };
     }
   }
   return base;
@@ -1250,8 +1262,6 @@ function calcPetCost(pet, curLv, tgtLv, curSkill, tgtSkill) {
 function calcExpertCost(exp, prog) {
   const cA = Math.min(100, Math.max(0, Number(prog.curAff) || 0));
   const tA = Math.min(100, Math.max(cA, Number(prog.tgtAff) || 0));
-  const cS = Math.min(10, Math.max(0, Number(prog.curSkill) || 0));
-  const tS = Math.min(10, Math.max(cS, Number(prog.tgtSkill) || 0));
 
   const wSum = EXP_AFFINITY_WEIGHTS.reduce((a, b) => a + b, 0);
   let affinity = 0, sigils = 0;
@@ -1268,14 +1278,19 @@ function calcExpertCost(exp, prog) {
     }
   }
 
-  const swSum = EXP_SKILL_WEIGHTS.reduce((a, b) => a + b, 0);
   let books = 0, baseSec = 0;
-  for (let lv = cS; lv < tS; lv++) {
-    const frac = EXP_SKILL_WEIGHTS[lv] / swSum;
-    books += Math.round(exp.totalBooks * frac);
-    baseSec += Math.round(exp.totalDays * 86400 * frac);
-  }
-  return { affinity, sigils, books, baseSec };
+  const skillCosts = exp.skills.map((sk, idx) => {
+    const sProg = (prog.skills && prog.skills[idx]) || { cur: 0, tgt: 0 };
+    const c = Math.min(sk.maxLv, Math.max(0, Number(sProg.cur) || 0));
+    const t = Math.min(sk.maxLv, Math.max(c, Number(sProg.tgt) || 0));
+    const b = sk.booksCum[t] - sk.booksCum[c];
+    const sec = sk.timeCum[t] - sk.timeCum[c];
+    books += b;
+    baseSec += sec;
+    return { cur: c, tgt: t, books: b, sec };
+  });
+
+  return { affinity, sigils, books, baseSec, skillCosts };
 }
 
 function formatGearLevelLabel(lv) {
@@ -1683,22 +1698,14 @@ function initHeaderControls() {
   });
 
   // Experts Controls
-  const expSpeedInput = document.getElementById('exp-speed-input');
-  expSpeedInput.addEventListener('input', e => {
-    state.experts.speedBonusPct = clampSpeedPct(e.target.value);
-    saveState();
-    renderExpertsTab();
-  });
-  expSpeedInput.addEventListener('change', e => {
-    state.experts.speedBonusPct = clampSpeedPct(e.target.value);
-    e.target.value = String(state.experts.speedBonusPct);
-    saveState();
-    renderExpertsTab();
-  });
   document.getElementById('exp-max-all').addEventListener('click', () => {
     for (const exp of getAvailableExperts()) {
-      state.experts.items[exp.id].tgtAff = 100;
-      state.experts.items[exp.id].tgtSkill = 10;
+      const it = state.experts.items[exp.id];
+      it.tgtAff = 100;
+      it.skills = exp.skills.map((sk, idx) => ({
+        cur: (it.skills && it.skills[idx] ? it.skills[idx].cur : 0),
+        tgt: sk.maxLv
+      }));
     }
     saveState();
     renderExpertsTab();
@@ -3344,9 +3351,6 @@ function renderFcBuildingsTab() {
    ========================================================================= */
 function renderExpertsTab() {
   const availExperts = getAvailableExperts();
-  const speedMult = 1 + (state.experts.speedBonusPct || 0) / 100;
-  const expSpeedEl = document.getElementById('exp-speed-input');
-  if (expSpeedEl && document.activeElement !== expSpeedEl) expSpeedEl.value = String(state.experts.speedBonusPct || 0);
 
   let totAffinity = 0, totSigilsGross = 0, remSigilsAfterSpecific = 0, totBooks = 0, totBaseSec = 0;
   const specSigilsInv = state.inventory.experts.specificSigils || {};
@@ -3368,14 +3372,13 @@ function renderExpertsTab() {
   const netAffinity = Math.max(0, totAffinity - ownAffinity);
   const netSigils = Math.max(0, remSigilsAfterSpecific - ownCommonSigils);
   const netBooks = Math.max(0, totBooks - ownBooks);
-  const effSec = totBaseSec / speedMult;
-  const svsPts = totSigilsGross * 6000 + totBooks * 60 + Math.round((effSec / 60) * 30);
+  const svsPts = totSigilsGross * 6000 + totBooks * 60 + Math.round((totBaseSec / 60) * 30);
 
   document.getElementById('exp-kpi-cards').innerHTML = [
     renderKpiCard('Affinity Needed', fmtCompact(netAffinity), `Gross: ${fmtCompact(totAffinity)} • Own Gifts: ${fmtCompact(ownAffinity)}`),
     renderKpiCard('Expert Sigils', fmtNum(netSigils), `Gross: ${fmtNum(totSigilsGross)} • Common Own: ${fmtNum(ownCommonSigils)}`),
     renderKpiCard('Books of Knowledge', fmtNum(netBooks), `Gross: ${fmtNum(totBooks)} • Own: ${fmtNum(ownBooks)}`),
-    renderKpiCard('Learning Time', fmtDuration(effSec), `Base: ${fmtDuration(totBaseSec)} (+${state.experts.speedBonusPct || 0}% speed)`)
+    renderKpiCard('Learning Time', fmtDuration(totBaseSec), 'Base learning time across all planned skills')
   ].join('');
 
   document.getElementById('exp-stats-bar').innerHTML = `
@@ -3390,8 +3393,8 @@ function renderExpertsTab() {
     byGen.get(key).push(exp);
   }
 
-  const affOpts = cur => Array.from({ length: 101 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v === 0 ? 'Lv. 0' : `Lv. ${v}`}</option>`).join('');
-  const skOpts = cur => Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
+  const affOpts = cur => Array.from({ length: 101 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
+  const skOpts = (cur, maxLv) => Array.from({ length: maxLv + 1 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v === 0 ? 'Locked' : `Lv. ${v}`}</option>`).join('');
 
   const container = document.getElementById('exp-gen-sections');
   let html = '';
@@ -3401,46 +3404,75 @@ function renderExpertsTab() {
         <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${genTitle}</h3>
         <span class="text-[11px] font-bold t-muted">${list.length} Expert${list.length === 1 ? '' : 's'}</span>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
         ${list.map(exp => {
           const prog = state.experts.items[exp.id];
           const cost = calcExpertCost(exp, prog);
           const ownSpec = Number(specSigilsInv[exp.id]) || 0;
+          const isMaxed = prog.curAff === 100 && exp.skills.every((sk, i) => prog.skills[i] && prog.skills[i].cur === sk.maxLv);
+
           return `
-            <div class="t-sub p-3.5 space-y-2.5">
+            <div class="t-sub p-3.5 space-y-3">
               <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="flex items-center gap-1.5">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-sm font-extrabold t-text">${escapeHtml(exp.name)}</span>
                     <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-epic">${escapeHtml(exp.role)}</span>
+                    <span class="text-[10px] font-bold t-muted">Day ${exp.day}+</span>
                   </div>
                   <div class="text-[10px] t-muted mt-0.5">${escapeHtml(exp.summary)}</div>
                 </div>
-                <span class="text-[10px] font-bold t-muted shrink-0">Day ${exp.day}+</span>
+                <button type="button" data-exp-max="${exp.id}" title="Set Affinity & all 4 skills to Max" class="px-2 py-1 text-[9px] font-extrabold uppercase shrink-0 ${isMaxed ? 't-btn-primary' : 't-btn'}">${isMaxed ? 'Maxed' : 'Max'}</button>
               </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+
+              <!-- Relationship Affinity (0–100) -->
+              <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Aff</label>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Affinity (0–100)</label>
                   <select data-exp-id="${exp.id}" data-exp-field="curAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOpts(prog.curAff)}</select>
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Aff</label>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Affinity (0–100)</label>
                   <select data-exp-id="${exp.id}" data-exp-field="tgtAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOpts(prog.tgtAff)}</select>
                 </div>
-                <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Skill</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skOpts(prog.curSkill)}</select>
-                </div>
-                <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Skill</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="tgtSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skOpts(prog.tgtSkill)}</select>
-                </div>
               </div>
-              <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
+
+              <!-- 4 Individual Upgradeable Skills -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${exp.skills.map((sk, sIdx) => {
+                  const sc = cost.skillCosts[sIdx];
+                  return `
+                    <div class="t-panel p-2 space-y-1.5">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="text-[11px] font-extrabold t-text truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
+                        <span class="text-[9px] font-bold t-muted shrink-0">Max ${sk.maxLv}</span>
+                      </div>
+                      <div class="text-[9px] t-muted leading-tight">${escapeHtml(sk.desc)}</div>
+                      <div class="grid grid-cols-2 gap-1">
+                        <div>
+                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Cur</label>
+                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="cur" class="w-full px-1 py-0.5 text-[11px] font-bold t-select">${skOpts(sc.cur, sk.maxLv)}</select>
+                        </div>
+                        <div>
+                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Tgt</label>
+                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="tgt" class="w-full px-1 py-0.5 text-[11px] font-bold t-select">${skOpts(sc.tgt, sk.maxLv)}</select>
+                        </div>
+                      </div>
+                      <div class="text-[9px] font-semibold t-muted flex items-center justify-between gap-1 pt-0.5 border-t t-border">
+                        <span>Books: <strong class="t-text">${fmtNum(sc.books)}</strong></span>
+                        <span>Time: <strong class="t-text">${fmtDuration(sc.sec)}</strong></span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Expert Totals Footer -->
+              <div class="text-[10px] font-semibold t-muted pt-1.5 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
                 <span>Aff: <strong class="t-text">${fmtCompact(cost.affinity)}</strong></span>
                 <span>Sigils: <strong class="t-text">${fmtNum(cost.sigils)}</strong>${ownSpec ? ` (Own ${fmtNum(ownSpec)})` : ''}</span>
                 <span>Books: <strong class="t-text">${fmtNum(cost.books)}</strong></span>
-                <span>Time: <strong class="t-text">${fmtDuration(cost.baseSec / speedMult)}</strong></span>
+                <span>Time: <strong class="t-text">${fmtDuration(cost.baseSec)}</strong></span>
               </div>
             </div>
           `;
@@ -3450,14 +3482,42 @@ function renderExpertsTab() {
   }
   container.innerHTML = html;
 
-  container.querySelectorAll('select[data-exp-id]').forEach(sel => {
+  container.querySelectorAll('select[data-exp-field]').forEach(sel => {
     sel.addEventListener('change', e => {
       const { expId, expField } = sel.dataset;
       const val = Number(e.target.value) || 0;
       const prog = state.experts.items[expId];
       prog[expField] = val;
       if (expField === 'curAff' && prog.tgtAff < val) prog.tgtAff = val;
-      if (expField === 'curSkill' && prog.tgtSkill < val) prog.tgtSkill = val;
+      saveState();
+      renderExpertsTab();
+    });
+  });
+
+  container.querySelectorAll('select[data-exp-skill-idx]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { expId, expSkillIdx, expSkillField } = sel.dataset;
+      const idx = Number(expSkillIdx);
+      const val = Number(e.target.value) || 0;
+      const prog = state.experts.items[expId];
+      if (!Array.isArray(prog.skills)) prog.skills = EXPERTS.find(x => x.id === expId).skills.map(() => ({ cur: 0, tgt: 0 }));
+      prog.skills[idx][expSkillField] = val;
+      if (expSkillField === 'cur' && prog.skills[idx].tgt < val) prog.skills[idx].tgt = val;
+      saveState();
+      renderExpertsTab();
+    });
+  });
+
+  container.querySelectorAll('button[data-exp-max]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const expId = btn.dataset.expMax;
+      const exp = EXPERTS.find(x => x.id === expId);
+      if (!exp) return;
+      state.experts.items[expId] = {
+        curAff: 100,
+        tgtAff: 100,
+        skills: exp.skills.map(sk => ({ cur: sk.maxLv, tgt: sk.maxLv }))
+      };
       saveState();
       renderExpertsTab();
     });

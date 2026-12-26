@@ -546,22 +546,250 @@ function buildScaledLevelArray(maxLv, total, ratio) {
   return arr;
 }
 
-// Dawn Academy Experts (Unlocks S3 / Day 120)
+// Dawn Academy Experts (Unlocks S3 / Day 120) — Exact 4-Skill Wiki Tables
 const EXP_AFFINITY_WEIGHTS = Object.freeze([1, 2, 4, 6, 8, 10, 13, 16, 19, 21]);
-const EXP_SKILL_WEIGHTS = Object.freeze([1, 2, 4, 6, 8, 10, 13, 16, 19, 21]);
 const EXPERTS = Object.freeze([
-  { id: 'cyrille', name: 'Cyrille', gen: 1, minSeason: 3, day: 114, role: 'Bear Hunt', summary: 'Bear Hunt rally damage & trap efficiency', totalSigils: 275, totalBooks: 21150, totalAffinity: 100000, totalDays: 24 },
-  { id: 'agnes', name: 'Agnes', gen: 1, minSeason: 3, day: 114, role: 'City Economy', summary: '+8 Intel/day, +120 Mystery Badges, Stamina & build speed', totalSigils: 275, totalBooks: 21000, totalAffinity: 100000, totalDays: 24 },
-  { id: 'holger', name: 'Holger', gen: 1, minSeason: 3, day: 114, role: 'Arena', summary: '+50% Arena Tokens & Arena combat stats', totalSigils: 440, totalBooks: 81000, totalAffinity: 160000, totalDays: 72 },
-  { id: 'romulus', name: 'Romulus', gen: 1, minSeason: 3, day: 155, role: 'PvP / Military', summary: 'Heavy PvP combat attack, lethality & troop stats', totalSigils: 1820, totalBooks: 413500, totalAffinity: 450000, totalDays: 340 },
-  { id: 'baldur', name: 'Baldur', gen: 2, minSeason: 4, day: 197, role: 'Alliance Events', summary: 'Alliance Showdown, Mobilization & event bonuses', totalSigils: 330, totalBooks: 63000, totalAffinity: 120000, totalDays: 58 },
-  { id: 'fabian', name: 'Fabian', gen: 2, minSeason: 4, day: 197, role: 'Foundry Battle', summary: 'Foundry Battle combat stats & healing speed', totalSigils: 660, totalBooks: 156500, totalAffinity: 220000, totalDays: 135 },
-  { id: 'valeria', name: 'Valeria', gen: 2, minSeason: 4, day: 197, role: 'SvS Battle Phase', summary: 'State vs. State castle battle lethality & defense', totalSigils: 1100, totalBooks: 345000, totalAffinity: 320000, totalDays: 285 },
-  { id: 'ronne', name: 'Ronne', gen: 2, minSeason: 4, day: 225, role: 'Tundra Trade Route', summary: 'Tundra Trade Route rewards & convoy capacity', totalSigils: 440, totalBooks: 108000, totalAffinity: 160000, totalDays: 96 },
-  { id: 'kathy', name: 'Kathy', gen: 3, minSeason: 4, day: 225, role: 'Mining Specialist', summary: 'Frostfire Mine gathering & vein combat boosts', totalSigils: 550, totalBooks: 126000, totalAffinity: 190000, totalDays: 112 },
-  { id: 'gareth', name: 'Gareth', gen: 3, minSeason: 5, day: 281, role: 'Troop Survivability', summary: 'Always-on Troops Defense & Health bonuses', totalSigils: 2730, totalBooks: 1313500, totalAffinity: 650000, totalDays: 920 },
-  { id: 'justus', name: 'Justus', gen: 3, minSeason: 6, day: 365, role: 'Expert Growth', summary: 'Dynasty Honor Chests & Dawn Academy growth', totalSigils: 440, totalBooks: 73500, totalAffinity: 160000, totalDays: 68 }
-].map(e => Object.freeze({ ...e, sigilSteps: Object.freeze(buildScaledLevelArray(10, e.totalSigils, 1.32)) })));
+  {
+    id: 'cyrille', name: 'Cyrille', gen: 1, minSeason: 3, day: 114, role: 'Bear Hunt',
+    summary: 'Bear Hunt rally damage, capacity & extra Essence Stones / Gear XP',
+    totalSigils: 275, totalBooks: 21150, totalAffinity: 100000,
+    sigilSteps: [5,10,15,20,25,30,35,40,45,50],
+    skills: [
+      { name: 'Entrapment', desc: 'Bear Hunt Rally Capacity (+30K–300K)',
+        books: [0,70,140,210,280,350,420,490,560,630],
+        timeSec: [0,3600,7200,10800,14400,18000,21600,25200,28800,32400] },
+      { name: 'Scavenging', desc: 'Bear Hunt 100-XP Comp. (+1–5)',
+        books: [0,400,800,1600,3200],
+        timeSec: [0,27600,55200,110400,220800] },
+      { name: 'Weapon Master', desc: 'Bear Hunt Essence Stones (+1–5)',
+        books: [0,500,1000,2000,4000],
+        timeSec: [0,43200,86400,172800,345600] },
+      { name: "Ursa's Bane", desc: 'Bear Hunt Deploy Cap (+3K–30K)',
+        books: [0,100,200,300,400,500,600,700,800,900],
+        timeSec: [0,10200,20400,30600,41400,51600,61800,72600,82800,93000] }
+    ]
+  },
+  {
+    id: 'agnes', name: 'Agnes', gen: 1, minSeason: 3, day: 114, role: 'City Economy',
+    summary: '+8 Intel/day, +120 Mystery Badges, Stamina & construction/research boosts',
+    totalSigils: 275, totalBooks: 21000, totalAffinity: 100000,
+    sigilSteps: [5,10,15,20,25,30,35,40,45,50],
+    skills: [
+      { name: 'Efficient Recon', desc: 'Extra Intel missions/day (+2–8)',
+        books: [0,500,1000,2000,4000],
+        timeSec: [0,43200,86400,172800,345600] },
+      { name: 'Optimization', desc: 'Storehouse Chief Stamina (+10–40)',
+        books: [0,400,800,1600,3200],
+        timeSec: [0,34200,69000,138000,276000] },
+      { name: 'Project Management', desc: 'Build time -2–8h & Research +1–5%',
+        books: [0,200,400,800,1600],
+        timeSec: [0,13800,27600,55200,110400] },
+      { name: 'Covert Knowledge', desc: 'Mystery Badges (+20–120) & +1–4 refreshes',
+        books: [0,100,200,300,400,500,600,700,800,900],
+        timeSec: [0,10200,20400,30600,41400,51600,61800,72600,82800,93000] }
+    ]
+  },
+  {
+    id: 'holger', name: 'Holger', gen: 1, minSeason: 3, day: 114, role: 'Arena',
+    summary: '+50% Arena Tokens, Arena Shop discounts & Arena combat stats',
+    totalSigils: 440, totalBooks: 81000, totalAffinity: 160000,
+    sigilSteps: [8,16,24,32,40,48,56,64,72,80],
+    skills: [
+      { name: 'Arena Elite', desc: 'Arena Escort/Troop Atk & Def/HP (+2–20%)',
+        books: [0,600,1200,1800,2400,3000,3600,4200,4800,5400],
+        timeSec: [0,82800,165600,248400,331800,414600,497400,580200,663600,746400] },
+      { name: 'Crowd Pleaser', desc: 'Daily & Weekly Arena Tokens (+5–50%)',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,30600,61800,93000,124200,155400,186600,217200,248400,279600] },
+      { name: 'Arena Star', desc: 'Arena Shop +0–3 items & 5–50% discount',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,30600,61800,93000,124200,155400,186600,217200,248400,279600] },
+      { name: 'Legacy', desc: 'Arena Hero/Troop Lethality & HP (+2–20%)',
+        books: [0,600,1200,1800,2400,3000,3600,4200,4800,5400],
+        timeSec: [0,82800,165600,248400,331800,414600,497400,580200,663600,746400] }
+    ]
+  },
+  {
+    id: 'romulus', name: 'Romulus', gen: 1, minSeason: 3, day: 155, role: 'PvP / Military',
+    summary: 'Free daily troops, Loyalty Tags, all-troop combat stats & +100K Rally Cap',
+    totalSigils: 1820, totalBooks: 413500, totalAffinity: 450000,
+    sigilSteps: [20,40,80,120,160,200,240,280,320,360],
+    skills: [
+      { name: 'Call of War', desc: 'Free Troops/d (+150–600) & Loyalty Tags (+1–10)',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,30600,61800,93000,124200,155400,186600,217200,248400,279600] },
+      { name: 'Last Line', desc: 'Troops Attack & Defense (+0.5–10%)',
+        books: [0,500,1000,1500,2000,2500,3000,3500,4000,4500,5000,5500,6000,7000,8000,8000,9000,9000,10000,10000],
+        timeSec: [0,86400,172800,259200,345600,432000,518400,604800,691200,777600,864000,950400,1036800,1209600,1382400,1382400,1555200,1555200,1728000,1728000] },
+      { name: 'Spirit of Aeetis', desc: 'Troops Lethality & Health (+0.5–10%)',
+        books: [0,800,1500,2200,3000,3800,4500,5200,6000,6800,7500,8200,9000,10500,12000,12000,13500,13500,15000,15000],
+        timeSec: [0,159000,297600,436800,595800,754800,894000,1033200,1192200,1351200,1490400,1629000,1788000,2086200,2384400,2384400,2682600,2682600,2980800,2980800] },
+      { name: 'One Heart', desc: 'Rally Capacity (+5K–100K)',
+        books: [0,800,1500,2200,3000,3800,4500,5200,6000,6800,7500,8200,9000,10500,12000,12000,13500,13500,15000,15000],
+        timeSec: [0,179400,336600,493800,673800,853200,1010400,1167600,1347600,1527600,1684800,1842000,2021400,2358600,2695200,2695200,3032400,3032400,3369600,3369600] }
+    ]
+  },
+  {
+    id: 'baldur', name: 'Baldur', gen: 2, minSeason: 4, day: 197, role: 'Alliance Events',
+    summary: 'Alliance Mobilization, Championship, Crazy Joe & Showdown bonuses',
+    totalSigils: 330, totalBooks: 63000, totalAffinity: 120000,
+    sigilSteps: [6,12,18,24,30,36,42,48,54,60],
+    skills: [
+      { name: 'Blazing Sunrise', desc: 'Alliance Mobilization Pts (+20%) & +3 tiers',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,25800,51600,77400,103200,129600,155400,181200,207000,232800] },
+      { name: 'Honored Conquest', desc: 'Alliance Champ. Badges (+50%) & +3 shop items',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,25800,51600,77400,103200,129600,155400,181200,207000,232800] },
+      { name: 'Bounty Hunter', desc: 'Crazy Joe Pts (+50%) & bonus Chests',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,25800,51600,77400,103200,129600,155400,181200,207000,232800] },
+      { name: 'Dawn Hymn', desc: 'Alliance Showdown Pts (+50%) & +3 tiers',
+        books: [0,500,1000,1500,2000,2500,3000,3500,4000,4500],
+        timeSec: [0,51600,103200,155400,207000,259200,310800,362400,414600,466200] }
+    ]
+  },
+  {
+    id: 'fabian', name: 'Fabian', gen: 2, minSeason: 4, day: 197, role: 'Foundry Battle',
+    summary: 'Arsenal Tokens, Foundry / Tundra Hellfire recovery, stats & Rally Cap',
+    totalSigils: 660, totalBooks: 156500, totalAffinity: 220000,
+    sigilSteps: [12,24,36,48,60,72,84,96,108,120],
+    skills: [
+      { name: 'Salvager', desc: 'Arsenal Tokens (+10–100%)',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,25800,51600,77400,103200,129600,155400,181200,207000,232800] },
+      { name: 'Crisis Rescue', desc: 'Foundry/Hellfire instant recovery (100K–1M)',
+        books: [0,500,1000,1500,2000,2500,3000,3500,4000,4500],
+        timeSec: [0,33053,107400,160800,214800,268800,322200,376200,429600,483600] },
+      { name: 'Heightened Firepower', desc: 'Foundry/Hellfire Lethality & HP (+1.5–30%)',
+        books: [0,200,500,700,1000,1200,1500,1700,2000,2300,2500,2700,3000,3500,4000,4000,4500,4500,5100,5100],
+        timeSec: [0,27600,69000,96600,138000,165600,207000,234600,276000,318000,345600,373200,414600,483600,552600,552600,621600,621600,705000,705000] },
+      { name: 'Battle Bulwark', desc: 'Foundry/Hellfire Rally Cap (+7.5K–150K)',
+        books: [0,300,700,1000,1400,1800,2100,2400,2800,3200,3500,3800,4200,4900,5700,5700,6400,6400,7100,7100],
+        timeSec: [0,46200,108600,155400,217200,279600,326400,373200,435000,497400,544200,591000,652800,762000,886200,886200,994800,994800,1104000,1104000] }
+    ]
+  },
+  {
+    id: 'valeria', name: 'Valeria', gen: 2, minSeason: 4, day: 197, role: 'SvS Battle Phase',
+    summary: '+20% SvS Prep Points, Sunfire Tokens, Battle Phase stats & Rally Cap',
+    totalSigils: 1100, totalBooks: 345000, totalAffinity: 320000,
+    sigilSteps: [20,40,60,80,100,120,140,160,180,200],
+    skills: [
+      { name: 'Well Prepared', desc: 'SvS Prep Phase Pts (+20%) & +3 tiers',
+        books: [0,500,1000,1500,2000,2500,3000,3500,4000,4500],
+        timeSec: [0,43200,86400,129600,172800,216000,259200,302400,345600,388800] },
+      { name: 'Radiant Honor', desc: 'Sunfire Tokens (+50) & +3 SvS Shop items',
+        books: [0,500,1000,1500,2000,2500,3000,3500,4000,4500],
+        timeSec: [0,60000,120600,181200,241800,302400,362400,423000,483600,544200] },
+      { name: 'Battle Concerto', desc: 'SvS Battle Lethality & Health (+30%)',
+        books: [0,800,1500,2200,3000,3800,4500,5200,6000,6800,7500,8200,9000,10500,12000,12000,13500,13500,15000,15000],
+        timeSec: [0,110400,207000,303600,414600,525000,621600,718800,829200,939600,1036800,1133400,1243800,1451400,1658400,1658400,1866000,1866000,2073600,2073600] },
+      { name: 'Crushing Force', desc: 'SvS Battle Rally Capacity (+150K)',
+        books: [0,800,1500,2200,3000,3800,4500,5200,6000,6800,7500,8200,9000,10500,12000,12000,13500,13500,15000,15000],
+        timeSec: [0,124200,232800,342000,466200,591000,699600,808200,933000,1057200,1166400,1275000,1399200,1632600,1866000,1866000,2099400,2099400,2332800,2332800] }
+    ]
+  },
+  {
+    id: 'ronne', name: 'Ronne', gen: 2, minSeason: 4, day: 225, role: 'Tundra Trade Route',
+    summary: 'Tundra Trade Route speed, raid loot, cargo recovery & Legendary trucks',
+    totalSigils: 440, totalBooks: 108000, totalAffinity: 160000,
+    sigilSteps: [8,16,24,32,40,48,56,64,72,80],
+    skills: [
+      { name: 'Cartographic Memory', desc: 'Truck arrival (+2–20%) & +1–3 refreshes',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,25800,51600,77400,103200,129600,155400,181200,207000,232800] },
+      { name: 'Treasure Scent', desc: 'Raid 1 extra cargo chance (10–100%)',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,36000,72600,108600,145200,181200,217200,253800,289800,326400] },
+      { name: 'Giving Back', desc: 'Recover cargo (5–50%) & Elite Guardbox',
+        books: [0,600,1200,1800,2400,3000,3600,4200,4800,5400],
+        timeSec: [0,82800,165600,248400,331800,414600,497400,580200,663600,746400] },
+      { name: 'Gold Class', desc: 'Legendary Truck guarantee & +1 daily truck',
+        books: [0,1200,2400,3600,4800,6000,7200,8400,9600,10800],
+        timeSec: [0,186600,373200,559800,746400,933000,1119600,1306200,1492800,1679400] }
+    ]
+  },
+  {
+    id: 'kathy', name: 'Kathy', gen: 3, minSeason: 4, day: 225, role: 'Mining Specialist',
+    summary: 'Frostfire Mine Patrol XP, capacity, passive Orichalcum & Charm rewards',
+    totalSigils: 550, totalBooks: 126000, totalAffinity: 190000,
+    sigilSteps: [10,20,30,40,50,60,70,80,90,100],
+    skills: [
+      { name: 'Icefire Hunter', desc: 'Frostfire Patrol XP (+5–50%)',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,25800,51600,77400,103200,129600,155400,181200,207000,232800] },
+      { name: 'Valorous Cold', desc: 'Frostfire Cap (+5K–50K) & recovery -6–60%',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,36000,72600,108600,145200,181200,217200,253800,289800,326400] },
+      { name: 'Winter Treasures', desc: 'Frostfire Charm Designs (+6–60)',
+        books: [0,1000,2000,3000,4000,5000,6000,7000,8000,9000],
+        timeSec: [0,138000,276000,414600,552600,691200,829200,967200,1105800,1243800] },
+      { name: 'Efficient Mining', desc: 'Orichalcum (+500–5K/m) & Charm Guides (+10–100)',
+        books: [0,1200,2400,3600,4800,6000,7200,8400,9600,10800],
+        timeSec: [0,186600,373200,559800,746400,933000,1119600,1306200,1492800,1679400] }
+    ]
+  },
+  {
+    id: 'gareth', name: 'Gareth', gen: 3, minSeason: 5, day: 281, role: 'Troop Survivability',
+    summary: 'Ironwrought Chests, +50% Troops Def & HP, and Enemy Lethality debuff',
+    totalSigils: 2730, totalBooks: 1313500, totalAffinity: 650000,
+    sigilSteps: [30,60,120,180,240,300,360,420,480,540],
+    skills: [
+      { name: 'Gifts of Iron', desc: 'Ironwrought Chests on training (6–30/day)',
+        books: [0,300,600,900,1200,1500,1800,2100,2400,2700],
+        timeSec: [0,25800,51600,77400,103200,129600,155400,181200,207000,232800] },
+      { name: 'Porcupine', desc: 'Troops Defense (+1–50%)',
+        books: [0,1250,2500,3750,5000,6250,7500,8750,10000,11250,12500,13750,15000,17500,20000,20000,22500,22500,25000,25000],
+        timeSec: [0,172800,345600,518400,691200,864000,1036800,1209600,1382400,1555200,1728000,1900800,2073600,2419200,2764800,2764800,3110400,3110400,3456000,3456000] },
+      { name: 'Undefeated Will', desc: 'Troops Health (+1–50%)',
+        books: [0,1250,2500,3750,5000,6250,7500,8750,10000,11250,12500,13750,15000,17500,20000,20000,22500,22500,25000,25000],
+        timeSec: [0,194400,388800,583200,777600,972000,1166400,1360800,1555200,1749600,1944000,2138400,2332800,2721600,3110400,3110400,3499200,3499200,3888000,3888000] },
+      { name: 'Fearsome Reputation', desc: 'Enemy Troops Lethality (-0.25–5%)',
+        books: [0,4000,8000,12000,16000,20000,24000,28000,32000,36000,40000,44000,48000,56000,64000,64000,72000,72000,80000,80000],
+        timeSec: [0,760200,1520400,2280600,3040800,3801600,4561800,5322000,6082200,6842400,7603200,8363400,9123600,10644000,12165000,12165000,13685400,13685400,15205800,15206400] }
+    ]
+  },
+  {
+    id: 'justus', name: 'Justus', gen: 3, minSeason: 6, day: 365, role: 'Expert Growth',
+    summary: 'Labyrinth Glowstones, Pet Adventure bonus & Dynasty Honor Chests',
+    totalSigils: 440, totalBooks: 73500, totalAffinity: 160000,
+    sigilSteps: [8,16,24,32,40,48,56,64,72,80],
+    skills: [
+      { name: 'Glorious Gains', desc: 'Labyrinth Raid Glowstones (+4–20%)',
+        books: [0,1200,2400,3600,4800],
+        timeSec: [0,103200,207360,311040,414720] },
+      { name: 'Treasure Seeker', desc: 'Pet Adv. attempts (+1–2) & 15–35% double',
+        books: [0,1500,3000,4500,6000],
+        timeSec: [0,181440,362880,544320,725760] },
+      { name: 'Master Diplomat', desc: 'Dynasty Honor Chests from beast rallies',
+        books: [0,1500,3000,4500,6000],
+        timeSec: [0,207360,414720,622080,829440] },
+      { name: 'Fortune Wayfarer', desc: 'Dynasty Honor Chests from Trek Encounters',
+        books: [0,700,1400,2100,2800,3500,4200,4900,5600,6300],
+        timeSec: [0,108900,217740,326640,435480,544320,653220,762060,870960,979800] }
+    ]
+  }
+].map(e => {
+  const skills = Object.freeze(e.skills.map(sk => {
+    const maxLv = sk.books.length;
+    const booksCum = [0];
+    const timeCum = [0];
+    for (let i = 0; i < maxLv; i++) {
+      booksCum.push(booksCum[i] + sk.books[i]);
+      timeCum.push(timeCum[i] + sk.timeSec[i]);
+    }
+    return Object.freeze({
+      name: sk.name,
+      desc: sk.desc,
+      maxLv,
+      books: Object.freeze(sk.books),
+      timeSec: Object.freeze(sk.timeSec),
+      booksCum: Object.freeze(booksCum),
+      timeCum: Object.freeze(timeCum)
+    });
+  }));
+  return Object.freeze({ ...e, sigilSteps: Object.freeze(e.sigilSteps), skills });
+}));
 
 // War Academy Tech (Helios T11 — Unlocks S4 / Day 220; Exalted T12 — Unlocks S10 / Day 680)
 const WA_BRANCHES = Object.freeze(['Infantry', 'Lancer', 'Marksman']);
