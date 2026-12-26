@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v14';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v15';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -18,6 +18,8 @@ let expertSkillIconMap = {};
 let expertSkillIconCandidates = {};
 let fcBuildingIconMap = {};
 let fcBuildingIconCandidates = {};
+let fcMaterialIconMap = {};
+let fcMaterialIconCandidates = {};
 let chiefGearIconMap = {};
 let chiefGearIconCandidates = {};
 let chiefCharmIconMap = {};
@@ -248,6 +250,26 @@ window.handleItemIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.item-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleFcMaterialIconError = function(img) {
+  try {
+    const fcmKey = img.dataset.fcmKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = fcMaterialIconCandidates[fcmKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.fcm-icon-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -597,6 +619,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const experts = {};
   const expertSkills = {};
   const fcBuildings = {};
+  const fcMaterials = {};
   const chiefGear = {};
   const chiefCharms = {};
   const charmMaterials = {};
@@ -620,7 +643,9 @@ function mapPathsToPortraits(paths, baseUrl) {
     const waStripped = stripWaDecorators(filename);
     const detectedBranch = detectTroopFromPath(cleanPath);
     const hasExpertsDir = /(^|\/)experts?\//i.test(cleanPath);
-    const inFcBuildingsFolder = /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
+    const inFcUpgradeMaterialsFolder = /(^|\/)fc[\s_-]*buildings?\/upgrade[\s_-]*materials?\//i.test(cleanPath)
+      || /(^|\/)upgrade[\s_-]*materials?\//i.test(cleanPath);
+    const inFcBuildingsFolder = !inFcUpgradeMaterialsFolder && /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
     const inPetSkillsFolder = /(^|\/)pets?\/pet[\s_-]*skills?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*skills?\//i.test(cleanPath);
     const inCharmMaterialsFolder = /(^|\/)charm[\s_-]*materials?\//i.test(cleanPath);
     const inGearMaterialsFolder = /(^|\/)gear[\s_-]*materials?\//i.test(cleanPath);
@@ -654,15 +679,34 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
+      inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByFcMat: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
     });
   }
 
   // Pass 1: Exact normalized matches
   const fcKeysSorted = Object.entries(fcBuildingLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    // 1A. Fire Crystal Buildings folder (FC Buildings/)
+    // 1A0. FC Upgrade Materials folder (FC Buildings/Upgrade Materials/)
+    if (item.inFcUpgradeMaterialsFolder) {
+      const lowerNoExt = item.filename.replace(/\.[^.]+$/, '').toLowerCase();
+      let matKey = null;
+      if (/refined|\brfc\b/i.test(lowerNoExt)) matKey = 'rfc';
+      else if (/shard/i.test(lowerNoExt)) matKey = 'fcShards';
+      else if (/steel/i.test(lowerNoExt)) matKey = 'steel';
+      else if (/fire.*crystal|crystal|\bfc\b/i.test(lowerNoExt)) matKey = 'fc';
+      else if (/meat/i.test(lowerNoExt)) matKey = 'meat';
+      else if (/wood/i.test(lowerNoExt)) matKey = 'wood';
+      else if (/coal/i.test(lowerNoExt)) matKey = 'coal';
+      else if (/iron/i.test(lowerNoExt)) matKey = 'iron';
+      if (matKey && !fcMaterials[matKey]) {
+        fcMaterials[matKey] = item.fullUrl;
+        item.usedByFcMat = true;
+      }
+      continue;
+    }
+
+        // 1A. Fire Crystal Buildings folder (FC Buildings/)
     if (item.inFcBuildingsFolder) {
       const tierMatch = /(?:^|[^a-z0-9])fc[\s_-]*([1-9]|10)(?:$|[^0-9])/i.exec(item.filename.replace(/\.[^.]+$/, ''));
       const tierNum = tierMatch ? Number(tierMatch[1]) : null;
@@ -911,7 +955,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByFcMat || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -934,7 +978,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
+  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, fcMaterials, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -944,6 +988,7 @@ function updatePortraitStatusBadge() {
   const eCount = Object.keys(expertPortraitMap).length;
   const esCount = Object.keys(expertSkillIconMap).length;
   const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
+  const fcmCount = Object.keys(fcMaterialIconMap).length;
   const cgSlots = CHIEF_GEAR_GROUPS.flatMap(g => g.slots);
   const cgCount = cgSlots.filter(s => !!chiefGearIconMap[s.id]).length;
   const ccCount = Object.keys(chiefCharmIconMap).length + Object.keys(charmMaterialIconMap).length + Object.keys(gearMaterialIconMap).length;
@@ -951,7 +996,7 @@ function updatePortraitStatusBadge() {
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
-  if (fcCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}`);
+  if (fcCount > 0 || fcmCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}${fcmCount > 0 ? ` (+${fcmCount})` : ''}`);
   if (cgCount > 0 || ccCount > 0) parts.push(`CG: ${cgCount}/${cgSlots.length}${ccCount > 0 ? ` (+${ccCount})` : ''}`);
   if (itemCount > 0) parts.push(`Items: ${itemCount}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
@@ -975,6 +1020,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           expertPortraitMap = parsed.experts || {};
           expertSkillIconMap = parsed.expertSkills || {};
           fcBuildingIconMap = parsed.fcBuildings || {};
+          fcMaterialIconMap = parsed.fcMaterials || {};
           chiefGearIconMap = parsed.chiefGear || {};
           chiefCharmIconMap = parsed.chiefCharms || {};
           charmMaterialIconMap = parsed.charmMaterials || {};
@@ -989,7 +1035,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, fcMaterials: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -999,6 +1045,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     Object.keys(m.experts).length > 0 ||
     Object.keys(m.expertSkills).length > 0 ||
     Object.keys(m.fcBuildings).length > 0 ||
+    Object.keys(m.fcMaterials).length > 0 ||
     Object.keys(m.chiefGear).length > 0 ||
     Object.keys(m.chiefCharms).length > 0 ||
     Object.keys(m.charmMaterials).length > 0 ||
@@ -1130,6 +1177,22 @@ async function loadGitHubPortraits(forceRefresh = false) {
       fcBuildingIconCandidates[b.id] = cands;
       mapped.fcBuildings[b.id] = cands[0];
     }
+    const fcMatDefs = [
+      ['fc', ['Fire Crystal', 'Fire Crystals', 'FC']],
+      ['rfc', ['Refined Fire Crystal', 'Refined Fire Crystals', 'RFC']],
+      ['fcShards', ['Fire Crystal Shard', 'Fire Crystal Shards', 'FC Shard', 'FC Shards']],
+      ['steel', ['Steel']]
+    ];
+    for (const [mKey, names] of fcMatDefs) {
+      const cands = [];
+      for (const nm of names) {
+        cands.push(`${base}/FC%20Buildings/Upgrade%20Materials/${encodeURIComponent(nm)}.png`);
+        cands.push(`${base}/FC%20Buildings/Upgrade%20Materials/${encodeURIComponent(nm)}.jpg`);
+        cands.push(`${base}/FC%20Buildings/Upgrade%20Materials/${encodeURIComponent(nm)}.webp`);
+      }
+      fcMaterialIconCandidates[mKey] = cands;
+      mapped.fcMaterials[mKey] = cands[0];
+    }
     for (const grp of CHIEF_GEAR_GROUPS) {
       for (const s of grp.slots) {
         const rawName = s.name;
@@ -1235,6 +1298,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     expertPortraitMap = mapped.experts;
     expertSkillIconMap = mapped.expertSkills;
     fcBuildingIconMap = mapped.fcBuildings;
+    fcMaterialIconMap = mapped.fcMaterials;
     chiefGearIconMap = mapped.chiefGear;
     chiefCharmIconMap = mapped.chiefCharms;
     charmMaterialIconMap = mapped.charmMaterials;
@@ -1252,6 +1316,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
   expertPortraitMap = mapped.experts;
   expertSkillIconMap = mapped.expertSkills;
   fcBuildingIconMap = mapped.fcBuildings;
+  fcMaterialIconMap = mapped.fcMaterials;
   chiefGearIconMap = mapped.chiefGear;
   chiefCharmIconMap = mapped.chiefCharms;
   charmMaterialIconMap = mapped.charmMaterials;
@@ -1268,6 +1333,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         experts: expertPortraitMap,
         expertSkills: expertSkillIconMap,
         fcBuildings: fcBuildingIconMap,
+        fcMaterials: fcMaterialIconMap,
         chiefGear: chiefGearIconMap,
         chiefCharms: chiefCharmIconMap,
         charmMaterials: charmMaterialIconMap,
@@ -1432,8 +1498,25 @@ function renderGearMaterialIcon(matKey, label, size = 20) {
   `;
 }
 
+function getFcMaterialIconUrl(matKey) {
+  return fcMaterialIconMap[matKey] || itemIconMap[matKey] || '';
+}
+
+function renderFcMaterialIcon(matKey, label, size = 20) {
+  const url = getFcMaterialIconUrl(matKey);
+  if (!url) return '';
+  return `
+    <span class="fcm-icon-wrap relative inline-block shrink-0 overflow-hidden t-panel align-middle" style="width:${size}px;height:${size}px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(label)}" loading="lazy" data-fcm-key="${matKey}" data-cand-idx="0" onerror="window.handleFcMaterialIconError(this)" class="w-full h-full object-contain block" />
+    </span>
+  `;
+}
+
 function getItemIconUrl(itemKey) {
   if (itemIconMap[itemKey]) return itemIconMap[itemKey];
+  if (itemKey === 'fc' || itemKey === 'rfc' || itemKey === 'fcShards' || itemKey === 'steel') {
+    return fcMaterialIconMap[itemKey] || '';
+  }
   if (itemKey === 'alloy' || itemKey === 'solution' || itemKey === 'plans' || itemKey === 'amber') {
     return gearMaterialIconMap[itemKey] || '';
   }
@@ -5137,6 +5220,23 @@ function updateFcRfcPlannerUI(syncInputs = false) {
     targetEl.classList.toggle('opacity-60', !!rp.syncNeeded);
   }
 
+  // Render FC / RFC icons from FC Buildings/Upgrade Materials/
+  const fcIconSm = renderFcMaterialIcon('fc', 'Fire Crystals', 18);
+  const rfcIconSm = renderFcMaterialIcon('rfc', 'Refined Fire Crystals', 18);
+  const rfcHeaderEl = document.getElementById('fc-rfc-header-title');
+  if (rfcHeaderEl) {
+    const pair = (fcIconSm || rfcIconSm) ? `<span class="inline-flex items-center gap-1">${fcIconSm}${fcIconSm && rfcIconSm ? '<span class="t-muted text-[10px]">→</span>' : ''}${rfcIconSm}</span>` : '';
+    rfcHeaderEl.innerHTML = `${pair}<span>Refined Fire Crystal (RFC) Conversion &amp; Strategy Planner</span>`;
+  }
+  const rfcOptTitleEl = document.getElementById('fc-rfc-opt-title');
+  if (rfcOptTitleEl) {
+    rfcOptTitleEl.innerHTML = `${rfcIconSm}<span>Optimal Refining Strategy by Deadline</span>`;
+  }
+  const rfcTargetLbl = document.getElementById('fc-rfc-target-lbl');
+  if (rfcTargetLbl) {
+    rfcTargetLbl.innerHTML = `${renderFcMaterialIcon('rfc', 'Refined Fire Crystals', 14)}<span>Refined Fire Crystals Needed</span>`;
+  }
+
   // Highlight active day preset button
   document.querySelectorAll('#fc-rfc-panel [data-rfc-days]').forEach(btn => {
     const isAct = Number(btn.dataset.rfcDays) === Number(rp.days);
@@ -5878,6 +5978,30 @@ function updateWaConverterUI(syncInputs = false) {
     targetEl.classList.toggle('opacity-60', !!conv.syncNeeded);
   }
 
+  // Render FC Upgrade Material icons in War Academy Converter & Accumulation Planner
+  const waHeaderEl = document.getElementById('wa-conv-header-title');
+  if (waHeaderEl) {
+    waHeaderEl.innerHTML = `${renderFcMaterialIcon('fcShards', 'FC Shards', 18)}<span>FC Shard Conversions &amp; Accumulation Planner</span>`;
+  }
+  const setWaTitle = (elId, fromKey, fromLbl, toKey, toLbl) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.innerHTML = `${renderFcMaterialIcon(fromKey, fromLbl, 20)}<span>${fromLbl}</span><span class="t-muted">→</span>${renderFcMaterialIcon(toKey, toLbl, 20)}<span>${toLbl}</span>`;
+  };
+  setWaTitle('wa-conv-steel-title', 'steel', 'Steel', 'fcShards', 'FC Shards');
+  setWaTitle('wa-conv-fc-title', 'fc', 'Fire Crystals', 'fcShards', 'FC Shards');
+
+  const waAccTitleEl = document.getElementById('wa-acc-title');
+  if (waAccTitleEl) waAccTitleEl.innerHTML = `${renderFcMaterialIcon('fcShards', 'FC Shards', 18)}<span>FC Shard Accumulation Time Calculator</span>`;
+  const waAccTgtLbl = document.getElementById('wa-acc-target-lbl');
+  if (waAccTgtLbl) waAccTgtLbl.innerHTML = `${renderFcMaterialIcon('fcShards', 'FC Shards', 14)}<span>Desired FC Shards</span>`;
+  const waAccSteelLbl = document.getElementById('wa-acc-steel-lbl');
+  if (waAccSteelLbl) waAccSteelLbl.innerHTML = `${renderFcMaterialIcon('steel', 'Steel', 14)}<span>Steel Exchanges / Day (0–100)</span>`;
+  const waAccFcLbl = document.getElementById('wa-acc-fc-lbl');
+  if (waAccFcLbl) waAccFcLbl.innerHTML = `${renderFcMaterialIcon('fc', 'Fire Crystals', 14)}<span>Total FC Willing to Use</span>`;
+
+  const shardOutIcon = renderFcMaterialIcon('fcShards', 'FC Shards', 16);
+
   // 1A. Steel -> FC Shards conversion readout
   const steelAmt = Math.max(0, Number(conv.steelAmt) || 0);
   const steelEx = Math.floor(steelAmt / WA_STEEL_PER_SHARD);
@@ -5886,7 +6010,7 @@ function updateWaConverterUI(syncInputs = false) {
   const steelOut = document.getElementById('wa-conv-steel-out');
   if (steelOut) {
     steelOut.innerHTML = `
-      <div>FC Shards Gained: <strong class="t-text">${fmtNum(steelEx)}</strong> <span class="text-[10px]">(${fmtNum(steelEx)} exchanges${steelRem ? `, ${fmtNum(steelRem)} leftover Steel` : ''})</span></div>
+      <div class="flex items-center gap-1.5 flex-wrap">${shardOutIcon}<span>FC Shards Gained: <strong class="t-text">${fmtNum(steelEx)}</strong> <span class="text-[10px]">(${fmtNum(steelEx)} exchanges${steelRem ? `, ${fmtNum(steelRem)} leftover Steel` : ''})</span></span></div>
       <div>Exchange Time (100/day cap): <strong class="t-text">${steelDays} ${steelDays === 1 ? 'Day' : 'Days'}</strong>${steelEx > WA_STEEL_DAILY_LIMIT ? ` <span class="text-[10px]">(max 100 shards/day)</span>` : ''}</div>
     `;
   }
@@ -5900,7 +6024,7 @@ function updateWaConverterUI(syncInputs = false) {
   const fcOut = document.getElementById('wa-conv-fc-out');
   if (fcOut) {
     fcOut.innerHTML = `
-      <div>FC Shards Gained: <strong class="t-text">${fmtNum(fcShards)}</strong> <span class="text-[10px]">(${fmtNum(fcEx)} exchanges${fcRem ? `, ${fmtNum(fcRem)} leftover FC` : ''})</span></div>
+      <div class="flex items-center gap-1.5 flex-wrap">${shardOutIcon}<span>FC Shards Gained: <strong class="t-text">${fmtNum(fcShards)}</strong> <span class="text-[10px]">(${fmtNum(fcEx)} exchanges${fcRem ? `, ${fmtNum(fcRem)} leftover FC` : ''})</span></span></div>
       <div>Exchange Time (500/day cap): <strong class="t-text">${fcDays} ${fcDays === 1 ? 'Day' : 'Days'}</strong>${fcEx > WA_FC_DAILY_LIMIT ? ` <span class="text-[10px]">(max 6,500 shards/day)</span>` : ''}</div>
     `;
   }
