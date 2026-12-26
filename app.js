@@ -1100,7 +1100,6 @@ function createDefaultState() {
       activeTab: 'roster',
       selectedHeroId: HEROES[0].id,
       selectedExpertId: EXPERTS[0].id,
-      petsSkillsOpen: false,
       rosterSearch: '',
       rosterGen: 'All',
       rosterTroop: 'All',
@@ -2197,12 +2196,6 @@ function initHeaderControls() {
     state.pets = createEmptyPets();
     saveState();
     renderPetsTab();
-  });
-
-  document.getElementById('pets-skills-toggle').addEventListener('click', () => {
-    state.ui.petsSkillsOpen = !state.ui.petsSkillsOpen;
-    saveState();
-    updatePetsSkillsToggleUI();
   });
 
   // Fire Crystal Buildings Controls
@@ -3646,18 +3639,6 @@ function renderChiefCharmsTab() {
 /* =========================================================================
    11. TAB 6: PETS CALCULATOR (S2+)
    ========================================================================= */
-function updatePetsSkillsToggleUI() {
-  const isOpen = state.ui.petsSkillsOpen === true;
-  const bodyEl = document.getElementById('pets-skills-body');
-  const toggleBtn = document.getElementById('pets-skills-toggle');
-  const toggleLbl = document.getElementById('pets-skills-toggle-label');
-  const chevronEl = document.getElementById('pets-skills-chevron');
-  if (bodyEl) bodyEl.classList.toggle('hidden', !isOpen);
-  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isOpen));
-  if (toggleLbl) toggleLbl.textContent = isOpen ? 'Collapse' : 'Expand';
-  if (chevronEl) chevronEl.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
-}
-
 function updatePetProgressField(petId, petField, rawVal) {
   const pet = PETS.find(x => x.id === petId);
   if (!pet) return;
@@ -3684,7 +3665,6 @@ function renderPetsTab() {
   const availPets = getAvailablePets();
   let totFood = 0, totMan = 0, totPot = 0, totSer = 0, totAdvScore = 0;
   let curStatPct = 0, tgtStatPct = 0;
-  let unlockedSkillsCount = 0;
 
   for (const pet of availPets) {
     const cfg = PET_RARITY_DATA[pet.rarity];
@@ -3697,7 +3677,6 @@ function renderPetsTab() {
     const c = Math.min(cRange.max, Math.max(cRange.min, Number(p.cur) || 0));
     const t = Math.min(tRange.max, Math.max(Math.max(c, tRange.min), Number(p.tgt) || 0));
 
-    if (cS > 0) unlockedSkillsCount++;
 
     const cost = calcPetCost(pet, c, t, cS, tS);
     totFood += cost.food;
@@ -3728,11 +3707,6 @@ function renderPetsTab() {
     <span>Advancement Score: <strong class="t-text">+${fmtNum(totAdvScore)}</strong> <span class="t-muted">(SvS Day 3/5 Points: ${fmtCompact(totAdvScore * 50)})</span></span>
   `;
 
-  // Collapsible Pet Skills Section (Two-Way Synced)
-  updatePetsSkillsToggleUI();
-  const countBadge = document.getElementById('pets-skills-count-badge');
-  if (countBadge) countBadge.textContent = `${unlockedSkillsCount} / ${availPets.length} Active`;
-
   const getPetSkillBuff = (pet, lv) => {
     const arr = Array.isArray(pet.skillLevels) ? pet.skillLevels : [];
     if (lv <= 0) return 'Locked';
@@ -3742,77 +3716,6 @@ function renderPetsTab() {
     const arr = Array.isArray(pet.skillLevels) ? pet.skillLevels : [];
     return arr.length > 0 ? arr[arr.length - 1] : pet.effect;
   };
-
-  const skillsGrid = document.getElementById('pets-skills-grid');
-  skillsGrid.innerHTML = availPets.map(pet => {
-    const cfg = PET_RARITY_DATA[pet.rarity];
-    const maxAdv = Math.floor(cfg.maxLv / 10);
-    const p = state.pets[pet.id];
-    const cS = Math.min(maxAdv, Math.max(0, Number(p.curSkill) || 0));
-    const isMaxSkill = cS === maxAdv;
-    const maxBuff = getPetMaxSkillBuff(pet);
-    const curBuff = getPetSkillBuff(pet, cS);
-
-    const skLvOpts = selected => {
-      let out = '';
-      for (let s = 0; s <= maxAdv; s++) {
-        out += `<option value="${s}" ${selected === s ? 'selected' : ''}>${s === 0 ? 'Lv. 0 (Locked)' : `Skill Lv. ${s}${s === maxAdv ? ' (Max)' : ''}`}</option>`;
-      }
-      return out;
-    };
-
-    return `
-      <div class="t-sub p-3 flex flex-col justify-between gap-2.5">
-        <div class="space-y-2">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex items-start gap-2.5 min-w-0">
-              ${renderPetSkillIcon(pet, 40)}
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1">
-                  <span class="text-xs font-extrabold t-text leading-tight">${escapeHtml(pet.skill)}</span>
-                  <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${cfg.badgeCls}">${pet.skillType}</span>
-                </div>
-                <div class="text-[10px] font-bold t-muted mt-0.5 truncate">${escapeHtml(pet.name)} • Gen ${pet.petGen}</div>
-              </div>
-            </div>
-            <button type="button" data-pet-skill-max="${pet.id}" aria-pressed="${isMaxSkill}" title="${isMaxSkill ? 'Reset pet skill to Lv. 0' : `Set ${pet.name} skill to Max (Lv. ${maxAdv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isMaxSkill ? 't-btn-primary' : 't-btn'}">${isMaxSkill ? 'Maxed' : 'Max'}</button>
-          </div>
-          <div class="text-[10px] t-muted leading-snug space-y-0.5">
-            <div>Max (Lv.${maxAdv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
-            <div>Cur (${cS === 0 ? 'Locked' : `Lv.${cS}`}): <strong class="t-text">${escapeHtml(curBuff)}</strong></div>
-          </div>
-        </div>
-        <div class="pt-1.5 border-t t-border">
-          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Skill Lvl (0–${maxAdv})</label>
-          <select data-pet-id="${pet.id}" data-pet-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skLvOpts(cS)}</select>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  skillsGrid.querySelectorAll('select[data-pet-id]').forEach(sel => {
-    sel.addEventListener('change', e => {
-      updatePetProgressField(sel.dataset.petId, sel.dataset.petField, e.target.value);
-    });
-  });
-
-  skillsGrid.querySelectorAll('button[data-pet-skill-max]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const petId = btn.dataset.petSkillMax;
-      const pet = PETS.find(x => x.id === petId);
-      if (!pet) return;
-      const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
-      const maxAdv = Math.floor(maxLv / 10);
-      const st = state.pets[petId];
-      if (st.curSkill === maxAdv) {
-        state.pets[petId] = { cur: 0, tgt: 0, curSkill: 0, tgtSkill: 0 };
-      } else {
-        state.pets[petId] = { cur: maxLv, tgt: maxLv, curSkill: maxAdv, tgtSkill: maxAdv };
-      }
-      saveState();
-      renderPetsTab();
-    });
-  });
 
   const byGen = new Map();
   for (const pet of availPets) {
