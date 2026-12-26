@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='UGgWMqGa9QlC64Kiacq68Q==' src='https://contribution.usercontent.google.com/M_PJsnC3_Ys_JmPyrM_5gI9IZoj1lV2_rz4nFVAM0n2q5a_QlWmYoUphUdEoCQ5_R0ZNg7TasSDykyRYVKJ28GUMxuaYO4QSsdW1xvgnT8dAGQ8QRv2VaXh3FSgqQhn3ZGeAyxi2ruP3e7hFtopuWYnP1TF6GBBulxFOxlfnbDkqXQou_UEQjhwqhd1k_EFZWgshgpA_rW5LLflSYe6nxiYZR8WVOMN4iQbi4UQxDEYm0ZfRv3Yu1up-HB2KwLjJKqmYbGaoGN-LD-Hjz3pitzXXZfQF9rnB3cqtdYryOJZwLVvAooUOtpEBNtCBs6HcsCo5NF9NNSxq3wM8_831o9X-0Y8THs9cBDejWPE3JFAZOZVJHcRC9_DpQlZ9jYsTSPNB3-AiPijguibvVoczpACF2-0j8fxMeJ_K7MfLeOpYXPbrinKngR9vi1gMZneFxgPY0v9utWJb82I5YqQDfURGYhLMdbwjCM1-B_Tbcq--p4khoHDvgfAhwrCgQZ10xHNUiRDTbE12ALsHORH_imLgNZRmwiot6lGUqNXcNpP_g82z2uR-DZIQ9sSbk3l_QuiEzkegfs8o9dpGi61CI00lpAWnlS2vmohlFrJHaQtpDUxqvYgWOUVSsTpKp11vo_N3CGG2h2dsobZB4GedVTehXyECfBnj-RnPVY0Wl6PTho8-ItYXidTbI29_pGR6mXcjQngf0FWuljEJhw'></script>
+<head><script type='text/javascript' nonce='SqIin8unK7zElzvQvZuxmw==' src='https://contribution.usercontent.google.com/gpV0brLluebjzd2NivL56Vs47Uk8nyKvNeLqvzVM8i2_7y8DzLaqsmGH8XKLcyn8v_d-crcI0cpp5uxejTeqTjtKkPLeqZVh4uXlkUkztQES677K-CHKiLbl2twY9y-lFHPzbCkxQQfy73TrWYUKTuaRaCUN8W1ZY9y1NBFoAhMys4PvcJOlhPXdK7uPO4SDDZidPPlQyCjW0WHfYsCCuUMVvrXCZuqadSMSSFUAwwKLTfcaJzj5Ko9YtjIusHop3mrK9V2ZRoSb47XxxqInafjAw5qmsIMinJOSzSdVK59ECucQ9fMaCkhGTAYZd4c_2rCZxKXf8dnDGKPmZ6so_nVS4l90JwNCkLqTpQ9K7hGqcZk4gHcgKHCC7vvl8XvI1mDfXRQWfrYb_o5USKHoRTckZp3ab2TZXbN_IWteoBUXRSzeQilzs3Yc96pTCdD06-4ghl3SlPCqaxq--YO1-gbI8QeI5kYKQVGIrLtqkB17njyFiS75gGhizx0cILbR_Bb8r9mHqgguFiRTczk1lb6MfZiTZPwTWPBk-J1PSHp23YBjzjJxna_i5rIZ8n-yBvaIoXSCsKCsid1_eQNM5UZRK90kZy2fRtM_xnsnsep_mN7T3aN9qiJvHPqg-933rzEmAjF12SdGIn_v7Jk7JgsMs9zjAx9XL6TSgmyZsBqQl3Dbfvb6koFQMaCcI6z3l3m1D7Vr2vTY6GQJYw'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -366,6 +366,151 @@
 
         <div id="cg-kpi-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
         <div id="cg-stats-bar" class="t-sub p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold"></div>
+      </div>
+
+      <!-- Chief Gear Material Exchanges (Collapsible) -->
+      <div id="cg-exchange-panel" class="t-panel">
+        <button id="cg-ex-toggle" type="button" aria-expanded="false" aria-controls="cg-ex-body" class="w-full text-left p-3.5 sm:p-4 flex items-center justify-between gap-3 t-row cursor-pointer">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="cg-ex-chevron" class="text-xs font-extrabold t-text inline-block transition-transform duration-150" aria-hidden="true">&#9656;</span>
+              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Chief Gear Material Exchanges</h3>
+            </div>
+            <p class="text-[11px] t-muted mt-0.5">10 Plans → 1 Amber (500/wk) • 1 Plan → 3 Sol or 300 Alloy (500/wk) • 10 Sol → 1 Plan (50/wk) • 1 Sol → 50 Alloy (1K/wk) • 1K Alloy → 1 Plan (50/wk) • 200 Alloy → 1 Sol (500/wk).</p>
+          </div>
+          <span id="cg-ex-toggle-label" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-sub t-text shrink-0">Expand</span>
+        </button>
+
+        <div id="cg-ex-body" class="hidden p-4 sm:p-5 border-t t-border space-y-4">
+          <div class="t-sub p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div id="cg-ex-plan-summary" class="text-[11px] font-semibold t-muted flex flex-wrap items-center gap-x-3 gap-y-1"></div>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold t-text cursor-pointer shrink-0">
+              <input id="cg-ex-sync" type="checkbox" checked class="accent-current" />
+              <span id="cg-ex-sync-label">Use Materials Needed</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- 1. 10 Design Plans -> 1 Lunar Amber (500/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cg-ex-p2a-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Design Plans → Lunar Amber</span>
+                <span class="text-[10px] font-bold t-muted">10:1 • 500/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cg-ex-p2a-in" class="block text-[9px] font-bold uppercase t-muted">Design Plans to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cg-ex-p2a-in" type="number" min="0" step="10" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cg-ex-p2a-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cg-ex-p2a-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cg-ex-p2a-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 2. 1 Design Plan -> 3 Polishing Solutions (500/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cg-ex-p2s-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Design Plans → Polishing Solution</span>
+                <span class="text-[10px] font-bold t-muted">1:3 • 500/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cg-ex-p2s-in" class="block text-[9px] font-bold uppercase t-muted">Design Plans to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cg-ex-p2s-in" type="number" min="0" step="1" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cg-ex-p2s-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cg-ex-p2s-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cg-ex-p2s-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 3. 1 Design Plan -> 300 Hardened Alloy (500/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cg-ex-p2al-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Design Plans → Hardened Alloy</span>
+                <span class="text-[10px] font-bold t-muted">1:300 • 500/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cg-ex-p2al-in" class="block text-[9px] font-bold uppercase t-muted">Design Plans to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cg-ex-p2al-in" type="number" min="0" step="1" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cg-ex-p2al-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cg-ex-p2al-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cg-ex-p2al-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 4. 10 Polishing Solutions -> 1 Design Plan (50/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cg-ex-s2p-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Polishing Solution → Design Plans</span>
+                <span class="text-[10px] font-bold t-muted">10:1 • 50/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cg-ex-s2p-in" class="block text-[9px] font-bold uppercase t-muted">Polishing Solution to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cg-ex-s2p-in" type="number" min="0" step="10" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cg-ex-s2p-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cg-ex-s2p-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cg-ex-s2p-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 5. 1 Polishing Solution -> 50 Hardened Alloy (1,000/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cg-ex-s2al-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Polishing Solution → Hardened Alloy</span>
+                <span class="text-[10px] font-bold t-muted">1:50 • 1,000/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cg-ex-s2al-in" class="block text-[9px] font-bold uppercase t-muted">Polishing Solution to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cg-ex-s2al-in" type="number" min="0" step="1" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cg-ex-s2al-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cg-ex-s2al-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cg-ex-s2al-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 6. 1,000 Hardened Alloy -> 1 Design Plan (50/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cg-ex-al2p-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Hardened Alloy → Design Plans</span>
+                <span class="text-[10px] font-bold t-muted">1K:1 • 50/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cg-ex-al2p-in" class="block text-[9px] font-bold uppercase t-muted">Hardened Alloy to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cg-ex-al2p-in" type="number" min="0" step="1000" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cg-ex-al2p-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cg-ex-al2p-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cg-ex-al2p-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+
+            <!-- 7. 200 Hardened Alloy -> 1 Polishing Solution (500/wk) -->
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="cg-ex-al2s-title" class="flex items-center gap-1.5 text-xs font-extrabold uppercase t-text">Hardened Alloy → Polishing Solution</span>
+                <span class="text-[10px] font-bold t-muted">200:1 • 500/wk</span>
+              </div>
+              <div class="space-y-1.5">
+                <label for="cg-ex-al2s-in" class="block text-[9px] font-bold uppercase t-muted">Hardened Alloy to Exchange</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="cg-ex-al2s-in" type="number" min="0" step="200" value="0" class="flex-1 min-w-0 px-2 py-1.5 text-xs font-bold t-input" />
+                  <button id="cg-ex-al2s-maxwk" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">1wk Max</button>
+                  <button id="cg-ex-al2s-owned" type="button" class="px-2 py-1.5 text-[10px] font-extrabold uppercase t-btn shrink-0">Owned</button>
+                </div>
+              </div>
+              <div id="cg-ex-al2s-out" class="pt-2 border-t t-border text-[11px] font-semibold t-muted space-y-0.5"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="cg-troop-sections" class="space-y-5"></div>
@@ -1066,6 +1211,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=8"></script>
-  <script src="app.js?v=32"></script>
+  <script src="app.js?v=33"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v12';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v13';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
@@ -24,6 +24,8 @@ let chiefCharmIconMap = {};
 let chiefCharmIconCandidates = {};
 let charmMaterialIconMap = {};
 let charmMaterialIconCandidates = {};
+let gearMaterialIconMap = {};
+let gearMaterialIconCandidates = {};
 let waIconMap = {};
 let waIconCandidates = {};
 
@@ -204,6 +206,26 @@ window.handleCharmMaterialIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.cm-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleGearMaterialIconError = function(img) {
+  try {
+    const gmKey = img.dataset.gmKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = gearMaterialIconCandidates[gmKey] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.gm-icon-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -465,6 +487,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const chiefGear = {};
   const chiefCharms = {};
   const charmMaterials = {};
+  const gearMaterials = {};
   const waTech = {};
   const waGenericFallback = {};
   const imgExt = /\.(png|jpe?g|webp|gif)$/i;
@@ -486,7 +509,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const inFcBuildingsFolder = /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
     const inPetSkillsFolder = /(^|\/)pets?\/pet[\s_-]*skills?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*skills?\//i.test(cleanPath);
     const inCharmMaterialsFolder = /(^|\/)charm[\s_-]*materials?\//i.test(cleanPath);
-    const inChiefGearCharmsFolder = !inCharmMaterialsFolder && (
+    const inGearMaterialsFolder = /(^|\/)gear[\s_-]*materials?\//i.test(cleanPath);
+    const inChiefGearCharmsFolder = !inCharmMaterialsFolder && !inGearMaterialsFolder && (
       /(^|\/)chief[\s_-]*gear[\s_-]*(?:and|&)?[\s_-]*charms?\//i.test(cleanPath)
       || /(^|\/)chief[\s_-]*(?:gear|charms?)\//i.test(cleanPath)
     );
@@ -515,8 +539,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByCm: false, usedByWa: false
+      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByWa: false
     });
   }
 
@@ -574,7 +598,21 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
-    // 1A2b. Charm Materials folder (Chief Gear and Charms/Charm Materials/)
+    // 1A2a. Gear Materials folder (Chief Gear and Charms/Gear Materials/)
+    if (item.inGearMaterialsFolder) {
+      let matKey = null;
+      if (/alloy|hardened/i.test(item.norm)) matKey = 'alloy';
+      else if (/solution|polish/i.test(item.norm)) matKey = 'solution';
+      else if (/plan|design/i.test(item.norm)) matKey = 'plans';
+      else if (/amber|lunar/i.test(item.norm)) matKey = 'amber';
+      if (matKey && !gearMaterials[matKey]) {
+        gearMaterials[matKey] = item.fullUrl;
+        item.usedByGm = true;
+      }
+      continue;
+    }
+
+        // 1A2b. Charm Materials folder (Chief Gear and Charms/Charm Materials/)
     if (item.inCharmMaterialsFolder) {
       let matKey = null;
       if (/guide/i.test(item.norm)) matKey = 'guides';
@@ -748,7 +786,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg || item.usedByCm) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -771,7 +809,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, charmMaterials, waTech };
+  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, chiefGear, chiefCharms, charmMaterials, gearMaterials, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -783,7 +821,7 @@ function updatePortraitStatusBadge() {
   const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
   const cgSlots = CHIEF_GEAR_GROUPS.flatMap(g => g.slots);
   const cgCount = cgSlots.filter(s => !!chiefGearIconMap[s.id]).length;
-  const ccCount = Object.keys(chiefCharmIconMap).length + Object.keys(charmMaterialIconMap).length;
+  const ccCount = Object.keys(chiefCharmIconMap).length + Object.keys(charmMaterialIconMap).length + Object.keys(gearMaterialIconMap).length;
   const waCount = Object.keys(waIconMap).length;
   const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
@@ -813,6 +851,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           chiefGearIconMap = parsed.chiefGear || {};
           chiefCharmIconMap = parsed.chiefCharms || {};
           charmMaterialIconMap = parsed.charmMaterials || {};
+          gearMaterialIconMap = parsed.gearMaterials || {};
           waIconMap = parsed.waTech || {};
           updatePortraitStatusBadge();
           renderActiveTab();
@@ -822,7 +861,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -835,6 +874,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     Object.keys(m.chiefGear).length > 0 ||
     Object.keys(m.chiefCharms).length > 0 ||
     Object.keys(m.charmMaterials).length > 0 ||
+    Object.keys(m.gearMaterials).length > 0 ||
     Object.keys(m.waTech).length > 0
   );
 
@@ -990,6 +1030,22 @@ async function loadGitHubPortraits(forceRefresh = false) {
       charmMaterialIconCandidates[mKey] = cands;
       mapped.charmMaterials[mKey] = cands[0];
     }
+    const gearMatDefs = [
+      ['alloy', ['Hardened Alloy', 'Alloy']],
+      ['solution', ['Polishing Solution', 'Polishing Solutions', 'Solution']],
+      ['plans', ['Design Plans', 'Design Plan', 'Plans', 'Plan']],
+      ['amber', ['Lunar Amber', 'Amber']]
+    ];
+    for (const [mKey, names] of gearMatDefs) {
+      const cands = [];
+      for (const nm of names) {
+        cands.push(`${base}/Chief%20Gear%20and%20Charms/Gear%20Materials/${encodeURIComponent(nm)}.png`);
+        cands.push(`${base}/Chief%20Gear%20and%20Charms/Gear%20Materials/${encodeURIComponent(nm)}.jpg`);
+        cands.push(`${base}/Chief%20Gear%20and%20Charms/Gear%20Materials/${encodeURIComponent(nm)}.webp`);
+      }
+      gearMaterialIconCandidates[mKey] = cands;
+      mapped.gearMaterials[mKey] = cands[0];
+    }
     for (const node of WA_NODE_TEMPLATES) {
       if (node.tier !== 't11') continue;
       for (const br of WA_BRANCHES) {
@@ -1015,6 +1071,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     chiefGearIconMap = mapped.chiefGear;
     chiefCharmIconMap = mapped.chiefCharms;
     charmMaterialIconMap = mapped.charmMaterials;
+    gearMaterialIconMap = mapped.gearMaterials;
     waIconMap = mapped.waTech;
     setPortraitStatus('Portraits: Direct');
     renderActiveTab();
@@ -1030,6 +1087,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
   chiefGearIconMap = mapped.chiefGear;
   chiefCharmIconMap = mapped.chiefCharms;
   charmMaterialIconMap = mapped.charmMaterials;
+  gearMaterialIconMap = mapped.gearMaterials;
   waIconMap = mapped.waTech;
   updatePortraitStatusBadge();
   if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
@@ -1044,6 +1102,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         chiefGear: chiefGearIconMap,
         chiefCharms: chiefCharmIconMap,
         charmMaterials: charmMaterialIconMap,
+        gearMaterials: gearMaterialIconMap,
         waTech: waIconMap
       }));
     } catch (e) {}
@@ -1193,6 +1252,16 @@ function renderCharmMaterialIcon(matKey, label, size = 20) {
   `;
 }
 
+function renderGearMaterialIcon(matKey, label, size = 20) {
+  const url = gearMaterialIconMap[matKey] || '';
+  if (!url) return '';
+  return `
+    <span class="gm-icon-wrap relative inline-block shrink-0 overflow-hidden t-panel align-middle" style="width:${size}px;height:${size}px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(label)}" loading="lazy" data-gm-key="${matKey}" data-cand-idx="0" onerror="window.handleGearMaterialIconError(this)" class="w-full h-full object-contain block" />
+    </span>
+  `;
+}
+
 function renderWaNodeIcon(branch, node) {
   const waKey = `${branch}:${node.id}`;
   const url = waIconMap[waKey] || '';
@@ -1229,6 +1298,20 @@ function createEmptyChiefGear() {
     watch: { cur: 0, tgt: 0 },
     belt: { cur: 0, tgt: 0 },
     weapon: { cur: 0, tgt: 0 }
+  };
+}
+
+function createEmptyChiefGearExchange() {
+  return {
+    open: false,
+    syncNeeded: true,
+    p2a: 0,
+    p2s: 0,
+    p2al: 0,
+    s2p: 0,
+    s2al: 0,
+    al2p: 0,
+    al2s: 0
   };
 }
 
@@ -1370,6 +1453,7 @@ function createDefaultState() {
     activeGearSetId: 'set_1',
     gearScope: 'active',
     chiefGear: createEmptyChiefGear(),
+    chiefGearExchange: createEmptyChiefGearExchange(),
     chiefCharms: createEmptyChiefCharms(),
     chiefCharmExchange: createEmptyChiefCharmExchange(),
     pets: createEmptyPets(),
@@ -1502,6 +1586,17 @@ function normalizeChiefGear(raw) {
       const tgt = Math.min(CG_MAX_IDX, Math.max(cur, Number(item.tgt) || 0));
       base[k] = { cur, tgt };
     }
+  }
+  return base;
+}
+
+function normalizeChiefGearExchange(raw) {
+  const base = createEmptyChiefGearExchange();
+  if (!raw || typeof raw !== 'object') return base;
+  base.open = raw.open === true;
+  base.syncNeeded = raw.syncNeeded !== false;
+  for (const k of ['p2a', 'p2s', 'p2al', 's2p', 's2al', 'al2p', 'al2s']) {
+    base[k] = Math.max(0, Number(raw[k]) || 0);
   }
   return base;
 }
@@ -1700,6 +1795,7 @@ function loadState() {
       activeGearSetId: parsed.activeGearSetId || def.activeGearSetId,
       gearScope: parsed.gearScope === 'all' ? 'all' : 'active',
       chiefGear: normalizeChiefGear(parsed.chiefGear),
+      chiefGearExchange: normalizeChiefGearExchange(parsed.chiefGearExchange),
       chiefCharms: normalizeChiefCharms(parsed.chiefCharms),
       chiefCharmExchange: normalizeChiefCharmExchange(parsed.chiefCharmExchange),
       pets: normalizePets(parsed.pets),
@@ -2459,6 +2555,61 @@ function initHeaderControls() {
     saveState();
     renderChiefGearTab();
   });
+
+  // Chief Gear Material Exchanges Controls
+  document.getElementById('cg-ex-toggle').addEventListener('click', () => {
+    state.chiefGearExchange.open = !state.chiefGearExchange.open;
+    saveState();
+    updateChiefGearExchangeUI();
+  });
+  document.getElementById('cg-ex-sync').addEventListener('change', e => {
+    const ex = state.chiefGearExchange;
+    ex.syncNeeded = !!e.target.checked;
+    if (!ex.syncNeeded && ex.p2a === 0 && ex.p2s === 0 && ex.p2al === 0 && ex.s2p === 0 && ex.s2al === 0 && ex.al2p === 0 && ex.al2s === 0) {
+      ex.p2a = (lastCgNeeds.amber || 0) * 10;
+      ex.p2s = Math.ceil((lastCgNeeds.solution || 0) / 3);
+      ex.p2al = Math.ceil((lastCgNeeds.alloy || 0) / 300);
+      ex.s2p = (lastCgNeeds.plans || 0) * 10;
+      ex.s2al = Math.ceil((lastCgNeeds.alloy || 0) / 50);
+      ex.al2p = (lastCgNeeds.plans || 0) * 1000;
+      ex.al2s = (lastCgNeeds.solution || 0) * 200;
+    }
+    saveState();
+    updateChiefGearExchangeUI(true);
+  });
+
+  const bindCgExchange = (key, inputId, maxWkBtnId, maxWkVal, ownedBtnId, getOwnedFn) => {
+    const inp = document.getElementById(inputId);
+    inp.addEventListener('input', e => {
+      state.chiefGearExchange.syncNeeded = false;
+      state.chiefGearExchange[key] = Math.max(0, Number(e.target.value) || 0);
+      document.getElementById('cg-ex-sync').checked = false;
+      saveState();
+      updateChiefGearExchangeUI();
+    });
+    document.getElementById(maxWkBtnId).addEventListener('click', () => {
+      state.chiefGearExchange.syncNeeded = false;
+      state.chiefGearExchange[key] = maxWkVal;
+      document.getElementById('cg-ex-sync').checked = false;
+      saveState();
+      updateChiefGearExchangeUI(true);
+    });
+    document.getElementById(ownedBtnId).addEventListener('click', () => {
+      const owned = Math.max(0, Number(getOwnedFn()) || 0);
+      state.chiefGearExchange.syncNeeded = false;
+      state.chiefGearExchange[key] = owned;
+      document.getElementById('cg-ex-sync').checked = false;
+      saveState();
+      updateChiefGearExchangeUI(true);
+    });
+  };
+  bindCgExchange('p2a', 'cg-ex-p2a-in', 'cg-ex-p2a-maxwk', 5000, 'cg-ex-p2a-owned', () => getEffectiveChiefGearOwned(state.inventory).plans);
+  bindCgExchange('p2s', 'cg-ex-p2s-in', 'cg-ex-p2s-maxwk', 500, 'cg-ex-p2s-owned', () => getEffectiveChiefGearOwned(state.inventory).plans);
+  bindCgExchange('p2al', 'cg-ex-p2al-in', 'cg-ex-p2al-maxwk', 500, 'cg-ex-p2al-owned', () => getEffectiveChiefGearOwned(state.inventory).plans);
+  bindCgExchange('s2p', 'cg-ex-s2p-in', 'cg-ex-s2p-maxwk', 500, 'cg-ex-s2p-owned', () => getEffectiveChiefGearOwned(state.inventory).solution);
+  bindCgExchange('s2al', 'cg-ex-s2al-in', 'cg-ex-s2al-maxwk', 1000, 'cg-ex-s2al-owned', () => getEffectiveChiefGearOwned(state.inventory).solution);
+  bindCgExchange('al2p', 'cg-ex-al2p-in', 'cg-ex-al2p-maxwk', 50000, 'cg-ex-al2p-owned', () => getEffectiveChiefGearOwned(state.inventory).alloy);
+  bindCgExchange('al2s', 'cg-ex-al2s-in', 'cg-ex-al2s-maxwk', 100000, 'cg-ex-al2s-owned', () => getEffectiveChiefGearOwned(state.inventory).alloy);
 
   // Chief Charms Controls
   document.getElementById('cc-max-all').addEventListener('click', () => {
@@ -3763,6 +3914,107 @@ function buildChiefGearOptions(selectedIdx, maxIdx) {
   return out;
 }
 
+let lastCgNeeds = { alloy: 0, solution: 0, plans: 0, amber: 0 };
+
+function updateChiefGearExchangeUI(syncInputs = false) {
+  const ex = state.chiefGearExchange || createEmptyChiefGearExchange();
+  state.chiefGearExchange = ex;
+
+  const isOpen = ex.open === true;
+  const bodyEl = document.getElementById('cg-ex-body');
+  const toggleBtn = document.getElementById('cg-ex-toggle');
+  const toggleLbl = document.getElementById('cg-ex-toggle-label');
+  const chevronEl = document.getElementById('cg-ex-chevron');
+  if (bodyEl) bodyEl.classList.toggle('hidden', !isOpen);
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  if (toggleLbl) toggleLbl.textContent = isOpen ? 'Collapse' : 'Expand';
+  if (chevronEl) chevronEl.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
+
+  const isSync = ex.syncNeeded !== false;
+  const nAl = lastCgNeeds.alloy || 0;
+  const nSol = lastCgNeeds.solution || 0;
+  const nPl = lastCgNeeds.plans || 0;
+  const nAmb = lastCgNeeds.amber || 0;
+
+  const effP2a = isSync ? nAmb * 10 : Math.max(0, Number(ex.p2a) || 0);
+  const effP2s = isSync ? Math.ceil(nSol / 3) : Math.max(0, Number(ex.p2s) || 0);
+  const effP2al = isSync ? Math.ceil(nAl / 300) : Math.max(0, Number(ex.p2al) || 0);
+  const effS2p = isSync ? nPl * 10 : Math.max(0, Number(ex.s2p) || 0);
+  const effS2al = isSync ? Math.ceil(nAl / 50) : Math.max(0, Number(ex.s2al) || 0);
+  const effAl2p = isSync ? nPl * 1000 : Math.max(0, Number(ex.al2p) || 0);
+  const effAl2s = isSync ? nSol * 200 : Math.max(0, Number(ex.al2s) || 0);
+
+  const syncChk = document.getElementById('cg-ex-sync');
+  if (syncChk && syncInputs) syncChk.checked = isSync;
+
+  const syncField = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (isSync || syncInputs) el.value = String(val || 0);
+    el.disabled = isSync;
+    el.classList.toggle('opacity-60', isSync);
+  };
+  syncField('cg-ex-p2a-in', effP2a);
+  syncField('cg-ex-p2s-in', effP2s);
+  syncField('cg-ex-p2al-in', effP2al);
+  syncField('cg-ex-s2p-in', effS2p);
+  syncField('cg-ex-s2al-in', effS2al);
+  syncField('cg-ex-al2p-in', effAl2p);
+  syncField('cg-ex-al2s-in', effAl2s);
+
+  const sumEl = document.getElementById('cg-ex-plan-summary');
+  if (sumEl) {
+    if (nAl + nSol + nPl + nAmb === 0) {
+      sumEl.innerHTML = `<span>Current Plan Net Needs: <strong class="t-text">0</strong> — Set gear targets below or uncheck <strong>Use Materials Needed</strong> to enter custom amounts.</span>`;
+    } else {
+      const parts = [];
+      if (nAmb > 0) parts.push(`Need ${fmtNum(nAmb)} Amber → <strong class="t-text">${fmtNum(nAmb * 10)} Plans</strong> (${Math.ceil(nAmb / 500)} wk${Math.ceil(nAmb / 500) === 1 ? '' : 's'})`);
+      if (nPl > 0) parts.push(`Need ${fmtNum(nPl)} Plans → <strong class="t-text">${fmtNum(nPl * 10)} Sol</strong> or <strong class="t-text">${fmtCompact(nPl * 1000)} Alloy</strong> (${Math.ceil(nPl / 50)} wk${Math.ceil(nPl / 50) === 1 ? '' : 's'})`);
+      if (nSol > 0) parts.push(`Need ${fmtNum(nSol)} Sol → <strong class="t-text">${fmtNum(Math.ceil(nSol / 3))} Plans</strong> or <strong class="t-text">${fmtCompact(nSol * 200)} Alloy</strong>`);
+      if (nAl > 0) parts.push(`Need ${fmtCompact(nAl)} Alloy → <strong class="t-text">${fmtNum(Math.ceil(nAl / 300))} Plans</strong> or <strong class="t-text">${fmtNum(Math.ceil(nAl / 50))} Sol</strong>`);
+      sumEl.innerHTML = parts.map(p => `<span>${p}</span>`).join('');
+    }
+  }
+
+  const setExTitle = (elId, fromKey, fromLbl, toKey, toLbl) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.innerHTML = `${renderGearMaterialIcon(fromKey, fromLbl, 20)}<span>${fromLbl}</span><span class="t-muted">→</span>${renderGearMaterialIcon(toKey, toLbl, 20)}<span>${toLbl}</span>`;
+  };
+  setExTitle('cg-ex-p2a-title', 'plans', 'Design Plans', 'amber', 'Lunar Amber');
+  setExTitle('cg-ex-p2s-title', 'plans', 'Design Plans', 'solution', 'Polishing Solution');
+  setExTitle('cg-ex-p2al-title', 'plans', 'Design Plans', 'alloy', 'Hardened Alloy');
+  setExTitle('cg-ex-s2p-title', 'solution', 'Polishing Solution', 'plans', 'Design Plans');
+  setExTitle('cg-ex-s2al-title', 'solution', 'Polishing Solution', 'alloy', 'Hardened Alloy');
+  setExTitle('cg-ex-al2p-title', 'alloy', 'Hardened Alloy', 'plans', 'Design Plans');
+  setExTitle('cg-ex-al2s-title', 'alloy', 'Hardened Alloy', 'solution', 'Polishing Solution');
+
+  const renderExOut = (elId, inputAmt, inPerEx, outPerEx, weeklyExCap, outKey, outName, inName, useCompactOut = false) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const amt = Math.max(0, Number(inputAmt) || 0);
+    const exchanges = Math.floor(amt / inPerEx);
+    const gained = exchanges * outPerEx;
+    const leftover = amt % inPerEx;
+    const weeks = exchanges > 0 ? Math.ceil(exchanges / weeklyExCap) : 0;
+    const outIcon = renderGearMaterialIcon(outKey, outName, 16);
+    const fmtOut = useCompactOut ? fmtCompact : fmtNum;
+    const maxOutWk = weeklyExCap * outPerEx;
+    el.innerHTML = `
+      <div class="flex items-center gap-1.5 flex-wrap">${outIcon}<span>${outName} Gained: <strong class="t-text">${fmtOut(gained)}</strong>${leftover ? ` <span class="text-[10px]">(${fmtNum(leftover)} leftover ${inName})</span>` : ''}</span></div>
+      <div>Exchange Time (${fmtNum(weeklyExCap)}/wk cap): <strong class="t-text">${weeks} ${weeks === 1 ? 'Week' : 'Weeks'}</strong>${exchanges > weeklyExCap ? ` <span class="text-[10px]">(max ${fmtOut(maxOutWk)}/wk)</span>` : ''}</div>
+    `;
+  };
+
+  renderExOut('cg-ex-p2a-out', effP2a, 10, 1, 500, 'amber', 'Lunar Amber', 'Plans', false);
+  renderExOut('cg-ex-p2s-out', effP2s, 1, 3, 500, 'solution', 'Polishing Solution', 'Plans', false);
+  renderExOut('cg-ex-p2al-out', effP2al, 1, 300, 500, 'alloy', 'Hardened Alloy', 'Plans', true);
+  renderExOut('cg-ex-s2p-out', effS2p, 10, 1, 50, 'plans', 'Design Plans', 'Sol', false);
+  renderExOut('cg-ex-s2al-out', effS2al, 1, 50, 1000, 'alloy', 'Hardened Alloy', 'Sol', true);
+  renderExOut('cg-ex-al2p-out', effAl2p, 1000, 1, 50, 'plans', 'Design Plans', 'Alloy', false);
+  renderExOut('cg-ex-al2s-out', effAl2s, 200, 1, 500, 'solution', 'Polishing Solution', 'Alloy', false);
+}
+
 function renderChiefGearTab() {
   const redUnlocked = state.seasonCap >= 3;
   const maxIdx = redUnlocked ? CG_MAX_IDX : CG_MYTHIC_MAX_IDX;
@@ -3807,6 +4059,9 @@ function renderChiefGearTab() {
     <span>Power Gain: <strong class="t-text">+${fmtCompact(tgtPower - curPower)}</strong> <span class="t-muted">(${fmtCompact(curPower)} → ${fmtCompact(tgtPower)})</span></span>
     <span>Troop Deploy Cap Gain: <strong class="t-text">+${fmtNum(tgtCap - curCap)}</strong> <span class="t-muted">(${fmtNum(curCap)} → ${fmtNum(tgtCap)})</span></span>
   `;
+
+  lastCgNeeds = { alloy: netAlloy, solution: netSol, plans: netPlans, amber: redUnlocked ? netAmber : 0 };
+  updateChiefGearExchangeUI(true);
 
   const container = document.getElementById('cg-troop-sections');
   container.innerHTML = CHIEF_GEAR_GROUPS.map(grp => `
