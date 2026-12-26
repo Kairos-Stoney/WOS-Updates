@@ -3733,18 +3733,29 @@ function renderPetsTab() {
   const countBadge = document.getElementById('pets-skills-count-badge');
   if (countBadge) countBadge.textContent = `${unlockedSkillsCount} / ${availPets.length} Active`;
 
+  const getPetSkillBuff = (pet, lv) => {
+    const arr = Array.isArray(pet.skillLevels) ? pet.skillLevels : [];
+    if (lv <= 0) return 'Locked';
+    return arr[Math.min(arr.length, lv) - 1] || pet.effect;
+  };
+  const getPetMaxSkillBuff = pet => {
+    const arr = Array.isArray(pet.skillLevels) ? pet.skillLevels : [];
+    return arr.length > 0 ? arr[arr.length - 1] : pet.effect;
+  };
+
   const skillsGrid = document.getElementById('pets-skills-grid');
   skillsGrid.innerHTML = availPets.map(pet => {
     const cfg = PET_RARITY_DATA[pet.rarity];
     const maxAdv = Math.floor(cfg.maxLv / 10);
     const p = state.pets[pet.id];
     const cS = Math.min(maxAdv, Math.max(0, Number(p.curSkill) || 0));
-    const tS = Math.min(maxAdv, Math.max(cS, Number(p.tgtSkill) || 0));
     const isMaxSkill = cS === maxAdv;
+    const maxBuff = getPetMaxSkillBuff(pet);
+    const curBuff = getPetSkillBuff(pet, cS);
 
-    const skLvOpts = (selected, minS) => {
+    const skLvOpts = selected => {
       let out = '';
-      for (let s = minS; s <= maxAdv; s++) {
+      for (let s = 0; s <= maxAdv; s++) {
         out += `<option value="${s}" ${selected === s ? 'selected' : ''}>${s === 0 ? 'Lv. 0 (Locked)' : `Skill Lv. ${s}${s === maxAdv ? ' (Max)' : ''}`}</option>`;
       }
       return out;
@@ -3752,29 +3763,28 @@ function renderPetsTab() {
 
     return `
       <div class="t-sub p-3 flex flex-col justify-between gap-2.5">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-start gap-2.5 min-w-0">
-            ${renderPetSkillIcon(pet, 40)}
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1">
-                <span class="text-xs font-extrabold t-text leading-tight">${escapeHtml(pet.skill)}</span>
-                <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${cfg.badgeCls}">${pet.skillType}</span>
+        <div class="space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5 min-w-0">
+              ${renderPetSkillIcon(pet, 40)}
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="text-xs font-extrabold t-text leading-tight">${escapeHtml(pet.skill)}</span>
+                  <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${cfg.badgeCls}">${pet.skillType}</span>
+                </div>
+                <div class="text-[10px] font-bold t-muted mt-0.5 truncate">${escapeHtml(pet.name)} • Gen ${pet.petGen}</div>
               </div>
-              <div class="text-[10px] font-bold t-muted mt-0.5 truncate">${escapeHtml(pet.name)} • Gen ${pet.petGen}</div>
-              <div class="text-[10px] t-muted leading-snug mt-0.5">${escapeHtml(pet.effect)}</div>
             </div>
+            <button type="button" data-pet-skill-max="${pet.id}" aria-pressed="${isMaxSkill}" title="${isMaxSkill ? 'Reset pet skill to Lv. 0' : `Set ${pet.name} skill to Max (Lv. ${maxAdv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isMaxSkill ? 't-btn-primary' : 't-btn'}">${isMaxSkill ? 'Maxed' : 'Max'}</button>
           </div>
-          <button type="button" data-pet-skill-max="${pet.id}" aria-pressed="${isMaxSkill}" title="${isMaxSkill ? 'Reset pet skill to Lv. 0' : `Set ${pet.name} skill to Max (Lv. ${maxAdv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isMaxSkill ? 't-btn-primary' : 't-btn'}">${isMaxSkill ? 'Maxed' : 'Max'}</button>
+          <div class="text-[10px] t-muted leading-snug space-y-0.5">
+            <div>Max (Lv.${maxAdv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
+            <div>Cur (${cS === 0 ? 'Locked' : `Lv.${cS}`}): <strong class="t-text">${escapeHtml(curBuff)}</strong></div>
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-2 pt-1.5 border-t t-border">
-          <div>
-            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Skill (0–${maxAdv})</label>
-            <select data-pet-id="${pet.id}" data-pet-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skLvOpts(cS, 0)}</select>
-          </div>
-          <div>
-            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Skill (0–${maxAdv})</label>
-            <select data-pet-id="${pet.id}" data-pet-field="tgtSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skLvOpts(tS, cS)}</select>
-          </div>
+        <div class="pt-1.5 border-t t-border">
+          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Skill Lvl (0–${maxAdv})</label>
+          <select data-pet-id="${pet.id}" data-pet-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skLvOpts(cS)}</select>
         </div>
       </div>
     `;
@@ -3852,6 +3862,13 @@ function renderPetsTab() {
             return out;
           };
 
+          const maxUnits = cfg.maxLv + maxAdv * 5;
+          const petCurStatPct = cfg.maxStatPct * ((c + cS * 5) / maxUnits);
+          const petTgtStatPct = cfg.maxStatPct * ((t + tS * 5) / maxUnits);
+          const maxSkBuff = getPetMaxSkillBuff(pet);
+          const curSkBuff = getPetSkillBuff(pet, cS);
+          const tgtSkBuff = (tS > cS && tS < maxAdv) ? getPetSkillBuff(pet, tS) : '';
+
           return `
             <div class="t-sub p-3.5 space-y-2.5">
               <div class="flex items-start gap-3">
@@ -3861,12 +3878,19 @@ function renderPetsTab() {
                     <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(pet.name)}</span>
                     <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${cfg.badgeCls}">${pet.rarity}</span>
                   </div>
-                  <div class="flex items-center gap-1.5 mt-1">
-                    ${renderPetSkillIcon(pet, 24)}
-                    <div class="min-w-0">
-                      <div class="text-[11px] font-semibold t-muted leading-tight truncate">${escapeHtml(pet.skill)} (${pet.skillType})</div>
-                      <div class="text-[10px] t-muted leading-snug">${escapeHtml(pet.effect)}</div>
-                    </div>
+                  <div class="text-[9px] font-semibold t-muted mt-1 leading-snug">
+                    <div>Troop ATK &amp; DEF • Max: <strong class="t-text">+${cfg.maxStatPct.toFixed(2)}%</strong></div>
+                    <div>Cur: <strong class="t-text">+${petCurStatPct.toFixed(2)}%</strong>${petTgtStatPct > petCurStatPct ? ` → Tgt: <strong class="t-text">+${petTgtStatPct.toFixed(2)}%</strong>` : ''}</div>
+                  </div>
+                </div>
+              </div>
+              <div class="t-panel p-2 flex items-start gap-2">
+                ${renderPetSkillIcon(pet, 28)}
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <div class="text-[10px] font-extrabold t-text leading-tight truncate">${escapeHtml(pet.skill)} <span class="font-semibold t-muted">(${pet.skillType})</span></div>
+                  <div class="text-[9px] t-muted leading-snug space-y-0.5">
+                    <div>Max (Lv.${maxAdv}): <strong class="t-text">${escapeHtml(maxSkBuff)}</strong></div>
+                    <div>Cur (${cS === 0 ? 'Locked' : `Lv.${cS}`}): <strong class="t-text">${escapeHtml(curSkBuff)}</strong>${tgtSkBuff ? ` → Tgt (Lv.${tS}): <strong class="t-text">${escapeHtml(tgtSkBuff)}</strong>` : ''}</div>
                   </div>
                 </div>
               </div>

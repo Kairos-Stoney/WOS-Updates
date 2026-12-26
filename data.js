@@ -360,20 +360,76 @@ const PET_RARITY_DATA = Object.freeze({
 });
 
 const PETS = Object.freeze([
-  { id: 'cave_hyena', name: 'Cave Hyena', petGen: 1, minSeason: 2, day: 54, rarity: 'Common', skill: "Builder's Aide", skillType: 'Growth', effect: '+15% Construction Speed (5m)', maxRefine: 6.70 },
-  { id: 'arctic_wolf', name: 'Arctic Wolf', petGen: 1, minSeason: 2, day: 54, rarity: 'Uncommon', skill: 'Arctic Embrace', skillType: 'Growth', effect: 'Restore 60 Chief Stamina', maxRefine: 13.41 },
-  { id: 'musk_ox', name: 'Musk Ox', petGen: 1, minSeason: 2, day: 54, rarity: 'Uncommon', skill: 'Burden Bearer', skillType: 'Growth', effect: 'Instant Gather Resource Tile', maxRefine: 13.41 },
-  { id: 'giant_tapir', name: 'Giant Tapir', petGen: 2, minSeason: 2, day: 90, rarity: 'Rare', skill: 'Natural Intuition', skillType: 'Growth', effect: 'Find 1,500 Pet Food', maxRefine: 20.11 },
-  { id: 'titan_roc', name: 'Titan Roc', petGen: 2, minSeason: 2, day: 90, rarity: 'Rare', skill: 'Razorbeak', skillType: 'Battle', effect: '-5% Enemy Health (2h)', maxRefine: 20.11 },
-  { id: 'giant_elk', name: 'Giant Elk', petGen: 3, minSeason: 3, day: 140, rarity: 'Epic', skill: 'Mystical Finding', skillType: 'Growth', effect: 'Find Random Tundra Item', maxRefine: 29.05 },
-  { id: 'snow_leopard', name: 'Snow Leopard', petGen: 3, minSeason: 3, day: 140, rarity: 'Epic', skill: 'Lightning Raid', skillType: 'Battle', effect: '+30% March Speed, -5% Enemy Lethality', maxRefine: 29.05 },
-  { id: 'cave_lion', name: 'Cave Lion', petGen: 4, minSeason: 4, day: 200, rarity: 'Mythic', skill: 'Feral Anthem', skillType: 'Battle', effect: '+10% All Troops Attack (2h)', maxRefine: 44.69 },
-  { id: 'snow_ape', name: 'Snow Ape', petGen: 4, minSeason: 4, day: 200, rarity: 'Mythic', skill: 'Tumbling Power', skillType: 'Battle', effect: '+15,000 Squad Capacity (2h)', maxRefine: 44.69 },
-  { id: 'iron_rhino', name: 'Iron Rhino', petGen: 5, minSeason: 5, day: 280, rarity: 'Mythic', skill: 'Rallying Beasts', skillType: 'Battle', effect: '+150,000 Rally Capacity (2h)', maxRefine: 49.16 },
-  { id: 'saber_tooth', name: 'Saber-tooth Tiger', petGen: 5, minSeason: 5, day: 280, rarity: 'Mythic', skill: 'Apex Assault', skillType: 'Battle', effect: '+10% Troops Lethality (2h)', maxRefine: 49.16 },
-  { id: 'mammoth', name: 'Mammoth', petGen: 6, minSeason: 6, day: 370, rarity: 'Mythic', skill: 'Hardened Skin', skillType: 'Battle', effect: '+10% Troops Defense (2h)', maxRefine: 49.16 },
-  { id: 'frost_gorilla', name: 'Frost Gorilla', petGen: 6, minSeason: 6, day: 370, rarity: 'Mythic', skill: 'Earthbound Vigor', skillType: 'Battle', effect: '+10% Troops Health (2h)', maxRefine: 49.16 },
-  { id: 'frostscale_chameleon', name: 'Frostscale Chameleon', petGen: 7, minSeason: 7, day: 450, rarity: 'Mythic', skill: 'Fogbreath', skillType: 'Battle', effect: '-10% Enemy Troops Defense (2h)', maxRefine: 58.10 }
+  {
+    id: 'cave_hyena', name: 'Cave Hyena', petGen: 1, minSeason: 2, day: 54, rarity: 'Common',
+    skill: "Builder's Aide", skillType: 'Growth', effect: '+15% Construction Speed (5m)', maxRefine: 6.70,
+    skillLevels: ['+5% Construction Speed (5m)', '+7% Construction Speed (5m)', '+9% Construction Speed (5m)', '+12% Construction Speed (5m)', '+15% Construction Speed (5m)']
+  },
+  {
+    id: 'arctic_wolf', name: 'Arctic Wolf', petGen: 1, minSeason: 2, day: 54, rarity: 'Uncommon',
+    skill: 'Arctic Embrace', skillType: 'Growth', effect: 'Restore 60 Chief Stamina', maxRefine: 13.41,
+    skillLevels: ['Restore 35 Chief Stamina', 'Restore 40 Chief Stamina', 'Restore 45 Chief Stamina', 'Restore 50 Chief Stamina', 'Restore 55 Chief Stamina', 'Restore 60 Chief Stamina']
+  },
+  {
+    id: 'musk_ox', name: 'Musk Ox', petGen: 1, minSeason: 2, day: 54, rarity: 'Uncommon',
+    skill: 'Burden Bearer', skillType: 'Growth', effect: 'Instant Gather (15h CD)', maxRefine: 13.41,
+    skillLevels: ['Instant Gather (35h CD)', 'Instant Gather (31h CD)', 'Instant Gather (27h CD)', 'Instant Gather (23h CD)', 'Instant Gather (19h CD)', 'Instant Gather (15h CD)']
+  },
+  {
+    id: 'giant_tapir', name: 'Giant Tapir', petGen: 2, minSeason: 2, day: 90, rarity: 'Rare',
+    skill: 'Natural Intuition', skillType: 'Growth', effect: 'Find 1,500 Pet Food', maxRefine: 20.11,
+    skillLevels: ['Find 300 Pet Food', 'Find 500 Pet Food', 'Find 700 Pet Food', 'Find 900 Pet Food', 'Find 1,100 Pet Food', 'Find 1,300 Pet Food', 'Find 1,500 Pet Food']
+  },
+  {
+    id: 'titan_roc', name: 'Titan Roc', petGen: 2, minSeason: 2, day: 90, rarity: 'Rare',
+    skill: 'Razorbeak', skillType: 'Battle', effect: '-5% Enemy Health (2h)', maxRefine: 20.11,
+    skillLevels: ['-1.5% Enemy Health (2h)', '-2% Enemy Health (2h)', '-2.5% Enemy Health (2h)', '-3% Enemy Health (2h)', '-3.5% Enemy Health (2h)', '-4% Enemy Health (2h)', '-5% Enemy Health (2h)']
+  },
+  {
+    id: 'giant_elk', name: 'Giant Elk', petGen: 3, minSeason: 3, day: 140, rarity: 'Epic',
+    skill: 'Mystical Finding', skillType: 'Growth', effect: 'Find Tundra Item (23h CD)', maxRefine: 29.05,
+    skillLevels: ['Find Tundra Item (51h CD)', 'Find Tundra Item (47h CD)', 'Find Tundra Item (43h CD)', 'Find Tundra Item (39h CD)', 'Find Tundra Item (35h CD)', 'Find Tundra Item (31h CD)', 'Find Tundra Item (27h CD)', 'Find Tundra Item (23h CD)']
+  },
+  {
+    id: 'snow_leopard', name: 'Snow Leopard', petGen: 3, minSeason: 3, day: 140, rarity: 'Epic',
+    skill: 'Lightning Raid', skillType: 'Battle', effect: '+30% March Speed, -5% Enemy Lethality (2h)', maxRefine: 29.05,
+    skillLevels: ['+15% March, -1.5% Enemy Lethality (2h)', '+17% March, -2% Enemy Lethality (2h)', '+19% March, -2.5% Enemy Lethality (2h)', '+21% March, -3% Enemy Lethality (2h)', '+23% March, -3.5% Enemy Lethality (2h)', '+25% March, -4% Enemy Lethality (2h)', '+27% March, -4.5% Enemy Lethality (2h)', '+30% March, -5% Enemy Lethality (2h)']
+  },
+  {
+    id: 'cave_lion', name: 'Cave Lion', petGen: 4, minSeason: 4, day: 200, rarity: 'Mythic',
+    skill: 'Feral Anthem', skillType: 'Battle', effect: '+10% All Troops Attack (2h)', maxRefine: 44.69,
+    skillLevels: ['+2.5% Troop Attack (2h)', '+3% Troop Attack (2h)', '+3.5% Troop Attack (2h)', '+4% Troop Attack (2h)', '+5% Troop Attack (2h)', '+6% Troop Attack (2h)', '+7% Troop Attack (2h)', '+8% Troop Attack (2h)', '+9% Troop Attack (2h)', '+10% Troop Attack (2h)']
+  },
+  {
+    id: 'snow_ape', name: 'Snow Ape', petGen: 4, minSeason: 4, day: 200, rarity: 'Mythic',
+    skill: 'Tumbling Power', skillType: 'Battle', effect: '+15,000 Squad Capacity (2h)', maxRefine: 44.69,
+    skillLevels: ['+1,500 Squad Capacity (2h)', '+3,000 Squad Capacity (2h)', '+4,500 Squad Capacity (2h)', '+6,000 Squad Capacity (2h)', '+7,500 Squad Capacity (2h)', '+9,000 Squad Capacity (2h)', '+10,500 Squad Capacity (2h)', '+12,000 Squad Capacity (2h)', '+13,500 Squad Capacity (2h)', '+15,000 Squad Capacity (2h)']
+  },
+  {
+    id: 'iron_rhino', name: 'Iron Rhino', petGen: 5, minSeason: 5, day: 280, rarity: 'Mythic',
+    skill: 'Rallying Beasts', skillType: 'Battle', effect: '+150,000 Rally Capacity (2h)', maxRefine: 49.16,
+    skillLevels: ['+60,000 Rally Capacity (2h)', '+70,000 Rally Capacity (2h)', '+80,000 Rally Capacity (2h)', '+90,000 Rally Capacity (2h)', '+100,000 Rally Capacity (2h)', '+110,000 Rally Capacity (2h)', '+120,000 Rally Capacity (2h)', '+130,000 Rally Capacity (2h)', '+140,000 Rally Capacity (2h)', '+150,000 Rally Capacity (2h)']
+  },
+  {
+    id: 'saber_tooth', name: 'Saber-tooth Tiger', petGen: 5, minSeason: 5, day: 280, rarity: 'Mythic',
+    skill: 'Apex Assault', skillType: 'Battle', effect: '+10% Troops Lethality (2h)', maxRefine: 49.16,
+    skillLevels: ['+2.5% Troop Lethality (2h)', '+3% Troop Lethality (2h)', '+3.5% Troop Lethality (2h)', '+4% Troop Lethality (2h)', '+5% Troop Lethality (2h)', '+6% Troop Lethality (2h)', '+7% Troop Lethality (2h)', '+8% Troop Lethality (2h)', '+9% Troop Lethality (2h)', '+10% Troop Lethality (2h)']
+  },
+  {
+    id: 'mammoth', name: 'Mammoth', petGen: 6, minSeason: 6, day: 370, rarity: 'Mythic',
+    skill: 'Hardened Skin', skillType: 'Battle', effect: '+10% Troops Defense (2h)', maxRefine: 49.16,
+    skillLevels: ['+2.5% Troop Defense (2h)', '+3% Troop Defense (2h)', '+3.5% Troop Defense (2h)', '+4% Troop Defense (2h)', '+5% Troop Defense (2h)', '+6% Troop Defense (2h)', '+7% Troop Defense (2h)', '+8% Troop Defense (2h)', '+9% Troop Defense (2h)', '+10% Troop Defense (2h)']
+  },
+  {
+    id: 'frost_gorilla', name: 'Frost Gorilla', petGen: 6, minSeason: 6, day: 370, rarity: 'Mythic',
+    skill: 'Earthbound Vigor', skillType: 'Battle', effect: '+10% Troops Health (2h)', maxRefine: 49.16,
+    skillLevels: ['+2.5% Troop Health (2h)', '+3% Troop Health (2h)', '+3.5% Troop Health (2h)', '+4% Troop Health (2h)', '+5% Troop Health (2h)', '+6% Troop Health (2h)', '+7% Troop Health (2h)', '+8% Troop Health (2h)', '+9% Troop Health (2h)', '+10% Troop Health (2h)']
+  },
+  {
+    id: 'frostscale_chameleon', name: 'Frostscale Chameleon', petGen: 7, minSeason: 7, day: 450, rarity: 'Mythic',
+    skill: 'Fogbreath', skillType: 'Battle', effect: '-10% Enemy Troops Defense (2h)', maxRefine: 58.10,
+    skillLevels: ['-2.5% Enemy Defense (2h)', '-3% Enemy Defense (2h)', '-3.5% Enemy Defense (2h)', '-4% Enemy Defense (2h)', '-5% Enemy Defense (2h)', '-6% Enemy Defense (2h)', '-7% Enemy Defense (2h)', '-8% Enemy Defense (2h)', '-9% Enemy Defense (2h)', '-10% Enemy Defense (2h)']
+  }
 ]);
 
 // Fire Crystal Buildings Complete Wiki Table
