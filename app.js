@@ -3693,7 +3693,7 @@ function renderExpertsTab() {
         <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${genTitle}</h3>
         <span class="text-[11px] font-bold t-muted">${list.length} Expert${list.length === 1 ? '' : 's'}</span>
       </div>
-      <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+      <div class="space-y-3">
         ${list.map(exp => {
           const prog = state.experts.items[exp.id];
           const cR = Math.min(10, Math.max(0, Number(prog.curRel) || 0));
@@ -3739,7 +3739,7 @@ function renderExpertsTab() {
               </div>
 
               <!-- Relationship Status & Affinity Level (Gated Ranges) -->
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 <div>
                   <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Relationship Status</label>
                   <select data-exp-id="${exp.id}" data-exp-field="curRel" class="w-full px-1.5 py-1 text-xs font-bold t-select">${relOpts(cR, 0)}</select>
@@ -3785,8 +3785,8 @@ function renderExpertsTab() {
                 `;
               })()}
 
-              <!-- 4 Individual Upgradeable Skills -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <!-- 4 Individual Upgradeable Skills (4-Across Row, Stacked Cur / Tgt) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 ${exp.skills.map((sk, sIdx) => {
                   const sc = cost.skillCosts[sIdx];
                   const isSkMax = sc.cur === sk.maxLv;
@@ -3794,31 +3794,33 @@ function renderExpertsTab() {
                   const curBuff = sc.cur > 0 ? sk.levels[sc.cur - 1] : 'Locked';
                   const tgtBuff = (sc.tgt > sc.cur && sc.tgt < sk.maxLv) ? sk.levels[sc.tgt - 1] : '';
                   return `
-                    <div class="t-panel p-2 space-y-1.5">
-                      <div class="flex items-center justify-between gap-1.5">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                          ${renderExpertSkillIcon(`${exp.id}:skill:${sIdx}`, sk.name, 28)}
-                          <span class="text-[11px] font-extrabold t-text truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
+                    <div class="t-panel p-2.5 flex flex-col justify-between gap-2">
+                      <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            ${renderExpertSkillIcon(`${exp.id}:skill:${sIdx}`, sk.name, 28)}
+                            <span class="text-[11px] font-extrabold t-text leading-tight truncate">${sIdx + 1}. ${escapeHtml(sk.name)}</span>
+                          </div>
+                          <button type="button" data-exp-skill-max="${exp.id}" data-exp-skill-idx="${sIdx}" aria-pressed="${isSkMax}" title="${isSkMax ? 'Unmax skill (reset to Locked)' : `Set skill to Max (Lv. ${sk.maxLv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isSkMax ? 't-btn-primary' : 't-btn'}">${isSkMax ? 'Maxed' : 'Max'}</button>
                         </div>
-                        <button type="button" data-exp-skill-max="${exp.id}" data-exp-skill-idx="${sIdx}" aria-pressed="${isSkMax}" title="${isSkMax ? 'Unmax skill (reset to Locked)' : `Set skill to Max (Lv. ${sk.maxLv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isSkMax ? 't-btn-primary' : 't-btn'}">${isSkMax ? 'Maxed' : 'Max'}</button>
+                        <div class="text-[9px] t-muted leading-snug space-y-0.5">
+                          <div>Max (Lv.${sk.maxLv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
+                          <div>Cur (${sc.cur === 0 ? 'Locked' : `Lv.${sc.cur}`}): <strong class="t-text">${escapeHtml(curBuff)}</strong>${tgtBuff ? ` → Tgt (Lv.${sc.tgt}): <strong class="t-text">${escapeHtml(tgtBuff)}</strong>` : ''}</div>
+                        </div>
                       </div>
-                      <div class="text-[9px] t-muted leading-snug space-y-0.5">
-                        <div>Max (Lv.${sk.maxLv}): <strong class="t-text">${escapeHtml(maxBuff)}</strong></div>
-                        <div>Cur (${sc.cur === 0 ? 'Locked' : `Lv.${sc.cur}`}): <strong class="t-text">${escapeHtml(curBuff)}</strong>${tgtBuff ? ` → Tgt (Lv.${sc.tgt}): <strong class="t-text">${escapeHtml(tgtBuff)}</strong>` : ''}</div>
-                      </div>
-                      <div class="grid grid-cols-2 gap-1">
+                      <div class="space-y-1.5">
                         <div>
-                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Cur</label>
-                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="cur" class="w-full px-1 py-0.5 text-[11px] font-bold t-select">${skOpts(sc.cur, sk.maxLv)}</select>
+                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Current</label>
+                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="cur" class="w-full px-1.5 py-1 text-[11px] font-bold t-select">${skOpts(sc.cur, sk.maxLv)}</select>
                         </div>
                         <div>
-                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Tgt</label>
-                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="tgt" class="w-full px-1 py-0.5 text-[11px] font-bold t-select">${skOpts(sc.tgt, sk.maxLv)}</select>
+                          <label class="block text-[8px] font-bold uppercase t-muted mb-0.5">Target</label>
+                          <select data-exp-id="${exp.id}" data-exp-skill-idx="${sIdx}" data-exp-skill-field="tgt" class="w-full px-1.5 py-1 text-[11px] font-bold t-select">${skOpts(sc.tgt, sk.maxLv)}</select>
                         </div>
-                      </div>
-                      <div class="text-[9px] font-semibold t-muted flex items-center justify-between gap-1 pt-0.5 border-t t-border">
-                        <span>Books: <strong class="t-text">${fmtNum(sc.books)}</strong></span>
-                        <span>Time: <strong class="t-text">${fmtDuration(sc.sec)}</strong></span>
+                        <div class="text-[9px] font-semibold t-muted flex items-center justify-between gap-1 pt-1 border-t t-border">
+                          <span>Books: <strong class="t-text">${fmtNum(sc.books)}</strong></span>
+                          <span>Time: <strong class="t-text">${fmtDuration(sc.sec)}</strong></span>
+                        </div>
                       </div>
                     </div>
                   `;
