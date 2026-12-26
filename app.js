@@ -5,11 +5,13 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v9';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v10';
 let portraitMap = {};
 let portraitCandidates = {};
 let petPortraitMap = {};
 let petPortraitCandidates = {};
+let petSkillIconMap = {};
+let petSkillIconCandidates = {};
 let expertPortraitMap = {};
 let expertPortraitCandidates = {};
 let expertSkillIconMap = {};
@@ -60,6 +62,26 @@ window.handlePetPortraitError = function(img) {
     } else {
       img.onerror = null;
       img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handlePetSkillIconError = function(img) {
+  try {
+    const petId = img.dataset.petSkillId;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = petSkillIconCandidates[petId] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.pet-skill-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
     }
   } catch (e) {
     img.onerror = null;
@@ -187,6 +209,41 @@ function buildPetNormLookup() {
   return normToId;
 }
 
+function buildPetSkillLookup() {
+  const exact = {};
+  const list = [];
+  for (const p of PETS) {
+    const sNorm = normalizeHeroKey(p.skill);
+    if (sNorm) {
+      exact[sNorm] = p.id;
+      list.push({ norm: sNorm, id: p.id });
+    }
+    const nNorm = normalizeHeroKey(p.name);
+    if (nNorm && !exact[nNorm]) {
+      exact[nNorm] = p.id;
+      list.push({ norm: nNorm, id: p.id });
+    }
+  }
+  // Helpful aliases for apostrophe/shorthand skill filenames
+  exact.buildersaide = 'cave_hyena';
+  exact.builderaide = 'cave_hyena';
+  exact.arcticembrace = 'arctic_wolf';
+  exact.burdenbearer = 'musk_ox';
+  exact.naturalintuition = 'giant_tapir';
+  exact.razorbeak = 'titan_roc';
+  exact.mysticalfinding = 'giant_elk';
+  exact.lightningraid = 'snow_leopard';
+  exact.feralanthem = 'cave_lion';
+  exact.tumblingpower = 'snow_ape';
+  exact.rallyingbeasts = 'iron_rhino';
+  exact.apexassault = 'saber_tooth';
+  exact.hardenedskin = 'mammoth';
+  exact.earthboundvigor = 'frost_gorilla';
+  exact.fogbreath = 'frostscale_chameleon';
+  list.sort((a, b) => b.norm.length - a.norm.length);
+  return { exact, list };
+}
+
 function buildExpertNormLookup() {
   const normToId = {};
   for (const e of EXPERTS) {
@@ -302,12 +359,14 @@ function buildWaNodeLookup() {
 function mapPathsToPortraits(paths, baseUrl) {
   const heroLookup = buildHeroNormLookup();
   const petLookup = buildPetNormLookup();
+  const { exact: petSkillExact, list: petSkillList } = buildPetSkillLookup();
   const expertLookup = buildExpertNormLookup();
   const fcBuildingLookup = buildFcBuildingLookup();
   const { byExpert: expSkillByExpert, globalExact: expSkillGlobal } = buildExpertSkillLookup();
   const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
   const heroes = {};
   const pets = {};
+  const petSkills = {};
   const experts = {};
   const expertSkills = {};
   const fcBuildings = {};
@@ -330,6 +389,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     const detectedBranch = detectTroopFromPath(cleanPath);
     const hasExpertsDir = /(^|\/)experts?\//i.test(cleanPath);
     const inFcBuildingsFolder = /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
+    const inPetSkillsFolder = /(^|\/)pets?\/pet[\s_-]*skills?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*skills?\//i.test(cleanPath);
     let folderExpId = null;
     if (hasExpertsDir) {
       for (const seg of dirParts) {
@@ -355,8 +415,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, fullUrl,
-      usedByHero: false, usedByPet: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByWa: false
+      inExpertsFolder, folderExpId, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, fullUrl,
+      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByWa: false
     });
   }
 
@@ -389,6 +449,27 @@ function mapPathsToPortraits(paths, baseUrl) {
           fcBuildings[fcId] = item.fullUrl;
         }
         item.usedByFc = true;
+      }
+      continue;
+    }
+
+    // 1A2. Pet Skills folder (Pets/Pet Skills/)
+    if (item.inPetSkillsFolder) {
+      const psClean = item.norm
+        .replace(/^(pet|pets|skill|petskill)/, '')
+        .replace(/(skill|icon|img|image)$/, '');
+      let psPetId = petSkillExact[item.norm] || petSkillExact[item.stripped] || petSkillExact[psClean] || petLookup[item.norm] || petLookup[psClean] || null;
+      if (!psPetId) {
+        for (const sk of petSkillList) {
+          if (sk.norm.length >= 4 && (item.norm.includes(sk.norm) || sk.norm.includes(item.norm))) {
+            psPetId = sk.id;
+            break;
+          }
+        }
+      }
+      if (psPetId && !petSkills[psPetId]) {
+        petSkills[psPetId] = item.fullUrl;
+        item.usedByPetSkill = true;
       }
       continue;
     }
@@ -494,7 +575,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc) continue;
+    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByPetSkill) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -517,17 +598,18 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, experts, expertSkills, fcBuildings, waTech };
+  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, waTech };
 }
 
 function updatePortraitStatusBadge() {
   const hCount = Object.keys(portraitMap).length;
   const pCount = Object.keys(petPortraitMap).length;
+  const psCount = Object.keys(petSkillIconMap).length;
   const eCount = Object.keys(expertPortraitMap).length;
   const esCount = Object.keys(expertSkillIconMap).length;
   const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
   const waCount = Object.keys(waIconMap).length;
-  const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}`];
+  const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
   if (fcCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}`);
   if (waCount > 0) parts.push(`WA: ${waCount}`);
@@ -547,6 +629,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         ) {
           portraitMap = parsed.heroes || {};
           petPortraitMap = parsed.pets || {};
+          petSkillIconMap = parsed.petSkills || {};
           expertPortraitMap = parsed.experts || {};
           expertSkillIconMap = parsed.expertSkills || {};
           fcBuildingIconMap = parsed.fcBuildings || {};
@@ -559,12 +642,13 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, experts: {}, expertSkills: {}, fcBuildings: {}, waTech: {} };
+  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
     Object.keys(m.heroes).length > 0 ||
     Object.keys(m.pets).length > 0 ||
+    Object.keys(m.petSkills).length > 0 ||
     Object.keys(m.experts).length > 0 ||
     Object.keys(m.expertSkills).length > 0 ||
     Object.keys(m.fcBuildings).length > 0 ||
@@ -630,6 +714,18 @@ async function loadGitHubPortraits(forceRefresh = false) {
       ];
       petPortraitCandidates[pet.id] = cands;
       mapped.pets[pet.id] = cands[0];
+
+      const skRaw = pet.skill;
+      const skNoApos = skRaw.replace(/'/g, '');
+      const psCands = [
+        `${base}/Pets/Pet%20Skills/${encodeURIComponent(skRaw)}.png`,
+        `${base}/Pets/Pet%20Skills/${encodeURIComponent(skNoApos)}.png`,
+        `${base}/Pets/Pet%20Skills/${encodeURIComponent(rawName)}.png`,
+        `${base}/Pets/Pet%20Skills/${encodeURIComponent(skRaw)}.jpg`,
+        `${base}/Pets/Pet%20Skills/${encodeURIComponent(rawName)}.jpg`
+      ];
+      petSkillIconCandidates[pet.id] = psCands;
+      mapped.petSkills[pet.id] = psCands[0];
     }
     for (const exp of EXPERTS) {
       const rawName = exp.name;
@@ -700,6 +796,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     }
     portraitMap = mapped.heroes;
     petPortraitMap = mapped.pets;
+    petSkillIconMap = mapped.petSkills;
     expertPortraitMap = mapped.experts;
     expertSkillIconMap = mapped.expertSkills;
     fcBuildingIconMap = mapped.fcBuildings;
@@ -711,6 +808,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
 
   portraitMap = mapped.heroes;
   petPortraitMap = mapped.pets;
+  petSkillIconMap = mapped.petSkills;
   expertPortraitMap = mapped.experts;
   expertSkillIconMap = mapped.expertSkills;
   fcBuildingIconMap = mapped.fcBuildings;
@@ -721,6 +819,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
       window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({
         heroes: portraitMap,
         pets: petPortraitMap,
+        petSkills: petSkillIconMap,
         experts: expertPortraitMap,
         expertSkills: expertSkillIconMap,
         fcBuildings: fcBuildingIconMap,
@@ -768,6 +867,23 @@ function renderPetAvatar(pet) {
         <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
       </svg>
       ${url ? `<img src="${url}" alt="${escapeHtml(pet.name)}" loading="lazy" data-pet-id="${pet.id}" data-cand-idx="0" onerror="window.handlePetPortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+    </div>
+  `;
+}
+
+function renderPetSkillIcon(pet, size = 36) {
+  const url = petSkillIconMap[pet.id] || '';
+  if (!url) return '';
+  const palette = {
+    Common: { border: '#475569', bg: '#334155' },
+    Uncommon: { border: '#0f766e', bg: '#115e59' },
+    Rare: { border: '#1d4ed8', bg: '#1e3a8a' },
+    Epic: { border: '#6d28d9', bg: '#4c1d95' },
+    Mythic: { border: '#d97706', bg: '#78350f' }
+  }[pet.rarity] || { border: '#475569', bg: '#334155' };
+  return `
+    <div class="pet-skill-icon-wrap relative shrink-0 overflow-hidden" style="width:${size}px;height:${size}px;border:1.5px solid ${palette.border};background:${palette.bg};">
+      <img src="${url}" alt="${escapeHtml(pet.skill)}" loading="lazy" data-pet-skill-id="${pet.id}" data-cand-idx="0" onerror="window.handlePetSkillIconError(this)" class="w-full h-full object-cover block" />
     </div>
   `;
 }
@@ -984,6 +1100,7 @@ function createDefaultState() {
       activeTab: 'roster',
       selectedHeroId: HEROES[0].id,
       selectedExpertId: EXPERTS[0].id,
+      petsSkillsOpen: false,
       rosterSearch: '',
       rosterGen: 'All',
       rosterTroop: 'All',
@@ -2080,6 +2197,12 @@ function initHeaderControls() {
     state.pets = createEmptyPets();
     saveState();
     renderPetsTab();
+  });
+
+  document.getElementById('pets-skills-toggle').addEventListener('click', () => {
+    state.ui.petsSkillsOpen = !state.ui.petsSkillsOpen;
+    saveState();
+    updatePetsSkillsToggleUI();
   });
 
   // Fire Crystal Buildings Controls
@@ -3523,10 +3646,45 @@ function renderChiefCharmsTab() {
 /* =========================================================================
    11. TAB 6: PETS CALCULATOR (S2+)
    ========================================================================= */
+function updatePetsSkillsToggleUI() {
+  const isOpen = state.ui.petsSkillsOpen === true;
+  const bodyEl = document.getElementById('pets-skills-body');
+  const toggleBtn = document.getElementById('pets-skills-toggle');
+  const toggleLbl = document.getElementById('pets-skills-toggle-label');
+  const chevronEl = document.getElementById('pets-skills-chevron');
+  if (bodyEl) bodyEl.classList.toggle('hidden', !isOpen);
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  if (toggleLbl) toggleLbl.textContent = isOpen ? 'Collapse' : 'Expand';
+  if (chevronEl) chevronEl.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
+}
+
+function updatePetProgressField(petId, petField, rawVal) {
+  const pet = PETS.find(x => x.id === petId);
+  if (!pet) return;
+  const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+  const maxAdv = Math.floor(maxLv / 10);
+  const val = Number(rawVal) || 0;
+  const st = state.pets[petId];
+  st[petField] = val;
+
+  // Keep curSkill, cur, tgtSkill, and tgt synchronized within valid advancement caps
+  st.curSkill = Math.min(maxAdv, Math.max(0, Number(st.curSkill) || 0));
+  const cR = getPetLevelRange(st.curSkill, maxLv);
+  st.cur = Math.min(cR.max, Math.max(cR.min, Number(st.cur) || 0));
+
+  st.tgtSkill = Math.min(maxAdv, Math.max(st.curSkill, Number(st.tgtSkill) || 0));
+  const tR = getPetLevelRange(st.tgtSkill, maxLv);
+  st.tgt = Math.min(tR.max, Math.max(Math.max(st.cur, tR.min), Number(st.tgt) || 0));
+
+  saveState();
+  renderPetsTab();
+}
+
 function renderPetsTab() {
   const availPets = getAvailablePets();
   let totFood = 0, totMan = 0, totPot = 0, totSer = 0, totAdvScore = 0;
   let curStatPct = 0, tgtStatPct = 0;
+  let unlockedSkillsCount = 0;
 
   for (const pet of availPets) {
     const cfg = PET_RARITY_DATA[pet.rarity];
@@ -3538,6 +3696,8 @@ function renderPetsTab() {
     const tRange = getPetLevelRange(tS, cfg.maxLv);
     const c = Math.min(cRange.max, Math.max(cRange.min, Number(p.cur) || 0));
     const t = Math.min(tRange.max, Math.max(Math.max(c, tRange.min), Number(p.tgt) || 0));
+
+    if (cS > 0) unlockedSkillsCount++;
 
     const cost = calcPetCost(pet, c, t, cS, tS);
     totFood += cost.food;
@@ -3567,6 +3727,82 @@ function renderPetsTab() {
     <span>Troop Attack & Defense: <strong class="t-text">+${curStatPct.toFixed(2)}% → +${tgtStatPct.toFixed(2)}%</strong></span>
     <span>Advancement Score: <strong class="t-text">+${fmtNum(totAdvScore)}</strong> <span class="t-muted">(SvS Day 3/5 Points: ${fmtCompact(totAdvScore * 50)})</span></span>
   `;
+
+  // Collapsible Pet Skills Section (Two-Way Synced)
+  updatePetsSkillsToggleUI();
+  const countBadge = document.getElementById('pets-skills-count-badge');
+  if (countBadge) countBadge.textContent = `${unlockedSkillsCount} / ${availPets.length} Active`;
+
+  const skillsGrid = document.getElementById('pets-skills-grid');
+  skillsGrid.innerHTML = availPets.map(pet => {
+    const cfg = PET_RARITY_DATA[pet.rarity];
+    const maxAdv = Math.floor(cfg.maxLv / 10);
+    const p = state.pets[pet.id];
+    const cS = Math.min(maxAdv, Math.max(0, Number(p.curSkill) || 0));
+    const tS = Math.min(maxAdv, Math.max(cS, Number(p.tgtSkill) || 0));
+    const isMaxSkill = cS === maxAdv;
+
+    const skLvOpts = (selected, minS) => {
+      let out = '';
+      for (let s = minS; s <= maxAdv; s++) {
+        out += `<option value="${s}" ${selected === s ? 'selected' : ''}>${s === 0 ? 'Lv. 0 (Locked)' : `Skill Lv. ${s}${s === maxAdv ? ' (Max)' : ''}`}</option>`;
+      }
+      return out;
+    };
+
+    return `
+      <div class="t-sub p-3 flex flex-col justify-between gap-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2.5 min-w-0">
+            ${renderPetSkillIcon(pet, 40)}
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-xs font-extrabold t-text leading-tight">${escapeHtml(pet.skill)}</span>
+                <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${cfg.badgeCls}">${pet.skillType}</span>
+              </div>
+              <div class="text-[10px] font-bold t-muted mt-0.5 truncate">${escapeHtml(pet.name)} • Gen ${pet.petGen}</div>
+              <div class="text-[10px] t-muted leading-snug mt-0.5">${escapeHtml(pet.effect)}</div>
+            </div>
+          </div>
+          <button type="button" data-pet-skill-max="${pet.id}" aria-pressed="${isMaxSkill}" title="${isMaxSkill ? 'Reset pet skill to Lv. 0' : `Set ${pet.name} skill to Max (Lv. ${maxAdv})`}" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${isMaxSkill ? 't-btn-primary' : 't-btn'}">${isMaxSkill ? 'Maxed' : 'Max'}</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1.5 border-t t-border">
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Skill (0–${maxAdv})</label>
+            <select data-pet-id="${pet.id}" data-pet-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skLvOpts(cS, 0)}</select>
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Skill (0–${maxAdv})</label>
+            <select data-pet-id="${pet.id}" data-pet-field="tgtSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skLvOpts(tS, cS)}</select>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  skillsGrid.querySelectorAll('select[data-pet-id]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      updatePetProgressField(sel.dataset.petId, sel.dataset.petField, e.target.value);
+    });
+  });
+
+  skillsGrid.querySelectorAll('button[data-pet-skill-max]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const petId = btn.dataset.petSkillMax;
+      const pet = PETS.find(x => x.id === petId);
+      if (!pet) return;
+      const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+      const maxAdv = Math.floor(maxLv / 10);
+      const st = state.pets[petId];
+      if (st.curSkill === maxAdv) {
+        state.pets[petId] = { cur: 0, tgt: 0, curSkill: 0, tgtSkill: 0 };
+      } else {
+        state.pets[petId] = { cur: maxLv, tgt: maxLv, curSkill: maxAdv, tgtSkill: maxAdv };
+      }
+      saveState();
+      renderPetsTab();
+    });
+  });
 
   const byGen = new Map();
   for (const pet of availPets) {
@@ -3625,8 +3861,13 @@ function renderPetsTab() {
                     <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(pet.name)}</span>
                     <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${cfg.badgeCls}">${pet.rarity}</span>
                   </div>
-                  <div class="text-[11px] font-semibold t-muted mt-0.5">${escapeHtml(pet.skill)} (${pet.skillType})</div>
-                  <div class="text-[10px] t-muted leading-snug">${escapeHtml(pet.effect)}</div>
+                  <div class="flex items-center gap-1.5 mt-1">
+                    ${renderPetSkillIcon(pet, 24)}
+                    <div class="min-w-0">
+                      <div class="text-[11px] font-semibold t-muted leading-tight truncate">${escapeHtml(pet.skill)} (${pet.skillType})</div>
+                      <div class="text-[10px] t-muted leading-snug">${escapeHtml(pet.effect)}</div>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2">
@@ -3663,26 +3904,7 @@ function renderPetsTab() {
 
   container.querySelectorAll('select[data-pet-id]').forEach(sel => {
     sel.addEventListener('change', e => {
-      const { petId, petField } = sel.dataset;
-      const pet = PETS.find(x => x.id === petId);
-      if (!pet) return;
-      const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
-      const maxAdv = Math.floor(maxLv / 10);
-      const val = Number(e.target.value) || 0;
-      const st = state.pets[petId];
-      st[petField] = val;
-
-      // Keep curSkill, cur, tgtSkill, and tgt synchronized within valid advancement caps
-      st.curSkill = Math.min(maxAdv, Math.max(0, Number(st.curSkill) || 0));
-      const cR = getPetLevelRange(st.curSkill, maxLv);
-      st.cur = Math.min(cR.max, Math.max(cR.min, Number(st.cur) || 0));
-
-      st.tgtSkill = Math.min(maxAdv, Math.max(st.curSkill, Number(st.tgtSkill) || 0));
-      const tR = getPetLevelRange(st.tgtSkill, maxLv);
-      st.tgt = Math.min(tR.max, Math.max(Math.max(st.cur, tR.min), Number(st.tgt) || 0));
-
-      saveState();
-      renderPetsTab();
+      updatePetProgressField(sel.dataset.petId, sel.dataset.petField, e.target.value);
     });
   });
 }

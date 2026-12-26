@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='TCxX7bxMlsZrH2JZkdKLJw==' src='https://contribution.usercontent.google.com/krVwbmxSOKIms4qfGe8R1S54nrOyfJZ0lYHBrpyKzXdPMu_4e7O2M8lA32BZUIQK3MCw5mdsymoHuDupR8L0lVEGvgoIOA81rwc8TrgZxsOitou-LzKG_eajvbXoTrgRqceRkolStxnNIIVsUImG8ImnvRu8k4dhcor9aDCcmk7aqBI7TKpc8_diMPVuPLGCIQvvLdWY2YSZEvPxfVrysdPWcosJ6y86vqFpSivtp_fdpnPEM1myWYxeu3Nqba_7EfnC3hE_Kj9WF584glRzLjBwfKRYZQe5c94fFbLS4_9gvvDzlpm_RGHxhfm9vA1jrRZ6ddk8pZStz4Y7I_1VMFTwlhnhyo9ZQJZB4KJQjaLA_5efvQmEyQkUNSIWdETneBkYusUPsX2o5kT-cB91fMfSQjjXAxHIEoB8vZryG-JXKJQoituLxL2YHHWxZt_Mt0GlbLjKEFgJri_JvfO9WYw-kpoxzIA4ih67ZvgU97_m_IZvO1ncctHV6wglwCZnRr9ts6voMToQp-1_pZmiYRsyV9PJS_mBc2oyJHyOKqAD9vYTggPDOYV5P8Gm40yIpY5PllPSozgTzKoX_UllNbdR80T8lneSB-9a8YuD3KTuPtEwhRHexgWsqDcS-Lqfc5YRBuuh_uRoYnSbvnyGMMeaKsgBISW3wrVQ5SmTJkOlySrM-LJ9RwDrh7tJlWil2s4ETxKGNMQWDGlpbw'></script>
+<head><script type='text/javascript' nonce='g9GGyGCEObksqGxJkrEMqQ==' src='https://contribution.usercontent.google.com/5MF0WBmFPzSqV6epGTMnieWwU1cnCTYXC35YAOez7c8lIL04lbBXglXEucShmenfvw5uJGhFHBCqFt1JMxBzvcNIwGpcHE2gANvPUcFQ6WamlcgNXLlRKU9ZTSuinI-Muc5alDl1-9x_yNbWoNzEgRAItj3gNSa3fAMdUxrs4rIQDoFdFKvgbFuDUOI6wN9s6O7IWKdmEce6mtgzuNk8PH8BLOawv_zFyeimSG48M4MVOf-vSjACamU7Df4ZnuJCX9OVHeXJtGgs7UbRNu_3_6m_7YzUSMIKDgXRBUkDICR-4DDcN1SIbwotTJHW-x8MbE98ldX56zHawtIW0vT0lGlcgJjkeIRlro2ctp7Fha4Axyy64DRqXicZxkbcuNNmx7db4K51-DoLIVRNI9_YF2rfGANHt1rOiFE9YUa_U6g0H1aJl883mrXAgvuZ306N3EWdYiHIswdFKxerrUhSPPXKOfg-nXgjz59zJWoFvnVcdrlc8y5wNmPG2xP2Qko6tXkzbrzV8JRRQ1cx0z3gnwFxjmvOAhB8pDuWP95WtsaTfXA3adtHLgjpi3REw6B9JmDm7iCQJXNE_A85z03A0aNCFbaU7hd5s30LLiEGqioCAcQmYSmmmNT0k6kZhl1c_Gl9UBHdi3sSiiySTbs66vfZBQQ9o2WF-3RVVqmZfZFquBydHe7iMGPNa6zHRH2lk6jVmB3OwfQQxSsrUw'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -412,6 +412,25 @@
 
         <div id="pets-kpi-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
         <div id="pets-stats-bar" class="t-sub p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold"></div>
+      </div>
+
+      <!-- Pet Skills Quick Selector (Collapsible, Two-Way Synced with Pet Cards) -->
+      <div id="pets-skills-panel" class="t-panel">
+        <button id="pets-skills-toggle" type="button" aria-expanded="false" aria-controls="pets-skills-body" class="w-full text-left p-3.5 sm:p-4 flex items-center justify-between gap-3 t-row cursor-pointer">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="pets-skills-chevron" class="text-xs font-extrabold t-text inline-block transition-transform duration-150" aria-hidden="true">&#9656;</span>
+              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">Pet Skills</h3>
+              <span id="pets-skills-count-badge" class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase t-sub t-muted"></span>
+            </div>
+            <p class="text-[11px] t-muted mt-0.5">Quickly view and set Current &amp; Target Skill levels for every unlocked pet. Syncs automatically with the Pet Cards below.</p>
+          </div>
+          <span id="pets-skills-toggle-label" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-sub t-text shrink-0">Expand</span>
+        </button>
+
+        <div id="pets-skills-body" class="hidden p-4 sm:p-5 border-t t-border space-y-3">
+          <div id="pets-skills-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
       </div>
 
       <div id="pets-gen-sections" class="space-y-5"></div>
@@ -972,6 +991,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=6"></script>
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
