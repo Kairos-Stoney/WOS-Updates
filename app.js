@@ -3312,6 +3312,141 @@ function renderWarAcademyTab() {
    ========================================================================= */
 const INV_SUBTABS = Object.freeze(['resources', 'speedup', 'bonus', 'gear', 'other']);
 
+function formatOwnedWithBonusHtml(directVal, bonusVal, openLabel, useCompact = false) {
+  const fmt = useCompact ? fmtCompact : fmtNum;
+  const d = Math.max(0, Number(directVal) || 0);
+  const b = Math.max(0, Number(bonusVal) || 0);
+  const total = d + b;
+  if (b > 0) {
+    return `
+      <div>Owned: <strong class="t-text">${fmt(d)}</strong></div>
+      <div>${openLabel} (+${fmt(b)}): <strong class="t-text">${fmt(total)}</strong></div>
+    `;
+  }
+  return `
+    <div>Owned: <strong class="t-text">${fmt(d)}</strong></div>
+    <div class="opacity-75">${openLabel}: ${fmt(total)}</div>
+  `;
+}
+
+function getWarChantYieldText(y) {
+  if (y.qty <= 0) return 'Yield: 0';
+  const labels = {
+    charmGuides: `+${fmtNum(y.charmGuides)} Charm Guides`,
+    charmDesigns: `+${fmtNum(y.charmDesigns)} Charm Designs`,
+    designPlans: `+${fmtNum(y.designPlans)} Design Plans`,
+    stones: `+${fmtNum(y.stones)} Essence Stones`,
+    gearXp: `+${fmtCompact(y.gearXp)} Hero Gear XP`,
+    mythicShards: `+${fmtNum(y.mythicShards)} Mythic General Shards`
+  };
+  return `Yield: ${labels[y.choice] || '0'}`;
+}
+
+function getPetAdvYieldText(y) {
+  if (y.qty <= 0) return 'Yield: 0';
+  const labels = {
+    manuals: `+${fmtNum(y.manuals)} Taming Manuals`,
+    potions: `+${fmtNum(y.potions)} Energizing Potions`,
+    serums: `+${fmtNum(y.serums)} Strengthening Serums`
+  };
+  return `Yield: ${labels[y.choice] || '0'}`;
+}
+
+function updateBackpackTotalsUI() {
+  const inv = state.inventory;
+  const wc = getWarChantYield(inv);
+  const pa = getPetAdvChestYield(inv);
+  const cgOwn = getEffectiveChiefGearOwned(inv);
+  const setHtml = (id, htmlStr) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = htmlStr;
+  };
+  const setText = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+
+  // 1. Hero XP (Pool + Bottles)
+  const heroXpDirect = Number(inv.xp) || 0;
+  const heroXpTotal = getTotalOwnedHeroXp(inv);
+  const heroXpBottles = heroXpTotal - heroXpDirect;
+  setText('inv-xp-total-badge', `Total: ${fmtCompact(heroXpTotal)}`);
+  setHtml('inv-xp-breakdown', formatOwnedWithBonusHtml(heroXpDirect, heroXpBottles, 'With XP bottles', true));
+
+  // 2. General Mythic Shards (Direct + War Chant Chest)
+  setHtml('inv-mythic-shards-breakdown', formatOwnedWithBonusHtml(inv.genShards.Mythic || 0, wc.mythicShards, 'If chests opened'));
+
+  // 3. Custom Choice Chests yield badges
+  setText('inv-wc-yield-badge', getWarChantYieldText(wc));
+  setText('inv-pa-yield-badge', getPetAdvYieldText(pa));
+
+  // 4. Spare Gear (Gear tab) & Hero Gear Enhancement XP / Stones (Other tab)
+  const g = inv.gear || {};
+  const compXp = (Number(g.comp10) || 0) * 10 + (Number(g.comp100) || 0) * 100;
+  const fodderXp = getSpareGearFodderXp(inv);
+  const directGearXp = Number(g.xp) || 0;
+  const totalGearXp = getTotalOwnedGearXp(inv);
+  const extraGearXp = totalGearXp - directGearXp;
+
+  setText('inv-gear-fodder-badge', `Fodder XP: ${fmtCompact(fodderXp)}`);
+  setText('inv-spare-grey-xp', `= ${fmtNum((Number(g.grey) || 0) * 10)} XP`);
+  setText('inv-spare-green-xp', `= ${fmtNum((Number(g.green) || 0) * 30)} XP`);
+  setText('inv-spare-blue-xp', `= ${fmtNum((Number(g.blue) || 0) * 60)} XP`);
+  setText('inv-spare-purple-xp', `= ${fmtNum((Number(g.purple) || 0) * 150)} XP`);
+  setHtml('inv-gear-cross-summary', `
+    <span>Spare Gear Fodder XP: <strong class="t-text">${fmtCompact(fodderXp)}</strong></span>
+    <span>Combined Hero Gear XP (incl. Direct XP, Components &amp; Chests): <strong class="t-text">${fmtCompact(totalGearXp)}</strong></span>
+  `);
+
+  setText('inv-gear-xp-total-badge', `Total: ${fmtCompact(totalGearXp)}`);
+  const gearSources = [];
+  if (compXp > 0) gearSources.push(`Comp. +${fmtCompact(compXp)}`);
+  if (fodderXp > 0) gearSources.push(`Spare Gear +${fmtCompact(fodderXp)}`);
+  if (wc.gearXp > 0) gearSources.push(`Chests +${fmtCompact(wc.gearXp)}`);
+  setHtml('inv-gear-xp-breakdown', extraGearXp > 0
+    ? `<div>Direct XP: <strong class="t-text">${fmtCompact(directGearXp)}</strong></div>
+       <div>With ${gearSources.join(', ')}: <strong class="t-text">${fmtCompact(totalGearXp)}</strong></div>`
+    : `<div>Direct XP: <strong class="t-text">${fmtCompact(directGearXp)}</strong></div>
+       <div class="opacity-75">With Components, Spare Gear &amp; Chests: ${fmtCompact(totalGearXp)}</div>`
+  );
+  setHtml('inv-gear-stones-breakdown', formatOwnedWithBonusHtml(g.stones || 0, wc.stones, 'If chests opened'));
+
+  // 5. Chief Gear Materials (Direct + Chief Gear Materials Chests + War Chant Plans)
+  const cgDirect = inv.chiefGear || {};
+  const cgChestCount = cgOwn.matChests;
+  setHtml('inv-cg-alloy-breakdown', formatOwnedWithBonusHtml(cgDirect.alloy || 0, cgChestCount * 400, 'If chests opened', true));
+  setHtml('inv-cg-solution-breakdown', formatOwnedWithBonusHtml(cgDirect.solution || 0, cgChestCount * 4, 'If chests opened'));
+  setHtml('inv-cg-plans-breakdown', formatOwnedWithBonusHtml(cgDirect.plans || 0, cgChestCount * 1 + wc.designPlans, 'If chests opened'));
+  setText('inv-cg-chest-yield', `Yield: +${fmtCompact(cgChestCount * 400)} Alloy • +${fmtNum(cgChestCount * 4)} Solution • +${fmtNum(cgChestCount)} Plans`);
+
+  // 6. Chief Charm Materials (Direct + War Chant Chest)
+  const ccDirect = inv.chiefCharms || {};
+  setHtml('inv-cc-guides-breakdown', formatOwnedWithBonusHtml(ccDirect.guides || 0, wc.charmGuides, 'If chests opened'));
+  setHtml('inv-cc-designs-breakdown', formatOwnedWithBonusHtml(ccDirect.designs || 0, wc.charmDesigns, 'If chests opened'));
+
+  // 7. Pet Materials (Food Pool + 10-Cans; Manuals/Potions/Serums + Pet Adv. Custom Chest)
+  const petDirect = inv.pets || {};
+  const petFoodPool = Number(petDirect.food) || 0;
+  const petFoodCans = (Number(petDirect.food10) || 0) * 10;
+  setText('inv-pet-food-total-badge', fmtCompact(petFoodPool + petFoodCans));
+  setHtml('inv-pet-food-breakdown', formatOwnedWithBonusHtml(petFoodPool, petFoodCans, 'With 10-Cans', true));
+  setHtml('inv-pet-manuals-breakdown', formatOwnedWithBonusHtml(petDirect.manuals || 0, pa.manuals, 'If chests opened'));
+  setHtml('inv-pet-potions-breakdown', formatOwnedWithBonusHtml(petDirect.potions || 0, pa.potions, 'If chests opened'));
+  setHtml('inv-pet-serums-breakdown', formatOwnedWithBonusHtml(petDirect.serums || 0, pa.serums, 'If chests opened'));
+
+  // 8. Dawn Academy Expert Affinity Gifts
+  const expDirect = inv.experts || {};
+  setText('inv-exp-compass-yield', `= ${fmtCompact((Number(expDirect.compass) || 0) * 10)} Aff`);
+  setText('inv-exp-heart-yield', `= ${fmtCompact((Number(expDirect.heart) || 0) * 100)} Aff`);
+  setText('inv-exp-sail-yield', `= ${fmtCompact((Number(expDirect.sail) || 0) * 1000)} Aff`);
+  setText('inv-exp-aff-badge', `Total Gift Aff: ${fmtCompact(getTotalOwnedExpertAffinity(inv))}`);
+
+  // 9. Generation Widget Chests Total
+  let gwSum = 0;
+  for (let s = 1; s <= state.seasonCap; s++) gwSum += (inv.genWidgets && inv.genWidgets['S' + s]) || 0;
+  setText('inv-gen-widget-total', `Total: ${fmtNum(gwSum)}`);
+}
+
 function applyInventorySubTab() {
   const active = INV_SUBTABS.includes(state.ui.invSubTab) ? state.ui.invSubTab : 'resources';
   state.ui.invSubTab = active;
@@ -3374,7 +3509,7 @@ function renderInventoryTab() {
     <div class="t-panel p-4 space-y-2.5">
       <div class="flex items-center justify-between pb-2 border-b t-border">
         <span class="text-xs font-extrabold uppercase t-text">Hero XP</span>
-        <span id="inv-xp-total-badge" class="text-[11px] font-extrabold t-text">Total: ${fmtCompact(getTotalOwnedHeroXp(inv))}</span>
+        <span id="inv-xp-total-badge" class="text-[11px] font-extrabold t-text"></span>
       </div>
       <div>
         <label class="block text-[10px] font-bold uppercase t-muted mb-0.5">Usable XP Pool</label>
@@ -3398,14 +3533,11 @@ function renderInventoryTab() {
           <input data-inv-path="xp50k" type="number" min="0" value="${inv.xp50k || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
       </div>
+      <div id="inv-xp-breakdown" class="pt-1.5 border-t t-border text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
   `;
 
   // ---- SUB-TAB 4: GEAR (UNEQUIPPED SPARE HERO GEAR BY RARITY) ----
-  const spareFodderXp = getSpareGearFodderXp(inv);
-  const fodderBadge = document.getElementById('inv-gear-fodder-badge');
-  if (fodderBadge) fodderBadge.textContent = `Fodder XP: ${fmtCompact(spareFodderXp)}`;
-
   document.getElementById('inv-spare-gear-grid').innerHTML = `
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #64748b">
       <div class="flex items-center justify-between">
@@ -3414,6 +3546,7 @@ function renderInventoryTab() {
       </div>
       <div class="text-[10px] t-muted">Common Hero Gear</div>
       <input data-inv-path="gear.grey" type="number" min="0" value="${inv.gear.grey || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-spare-grey-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #15803d">
       <div class="flex items-center justify-between">
@@ -3422,6 +3555,7 @@ function renderInventoryTab() {
       </div>
       <div class="text-[10px] t-muted">Uncommon Hero Gear</div>
       <input data-inv-path="gear.green" type="number" min="0" value="${inv.gear.green || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-spare-green-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #1d4ed8">
       <div class="flex items-center justify-between">
@@ -3430,6 +3564,7 @@ function renderInventoryTab() {
       </div>
       <div class="text-[10px] t-muted">Rare Hero Gear</div>
       <input data-inv-path="gear.blue" type="number" min="0" value="${inv.gear.blue || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-spare-blue-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #6d28d9">
       <div class="flex items-center justify-between">
@@ -3438,6 +3573,7 @@ function renderInventoryTab() {
       </div>
       <div class="text-[10px] t-muted">Epic Hero Gear</div>
       <input data-inv-path="gear.purple" type="number" min="0" value="${inv.gear.purple || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-spare-purple-xp" class="text-[10px] font-bold t-muted"></div>
     </div>
     <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #b45309">
       <div class="flex items-center justify-between">
@@ -3446,6 +3582,7 @@ function renderInventoryTab() {
       </div>
       <div class="text-[10px] t-muted">Mythic Hero Gear</div>
       <input data-inv-path="gear.mythicGear" type="number" min="0" value="${inv.gear.mythicGear || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div class="text-[10px] font-semibold t-muted">Used for Mastery &amp; Red</div>
     </div>
   `;
 
@@ -3459,9 +3596,10 @@ function renderInventoryTab() {
       <label class="block text-[10px] font-extrabold uppercase" style="color:#6d28d9">Epic General Shards</label>
       <input data-inv-path="genShards.Epic" type="number" min="0" value="${inv.genShards.Epic || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
     </div>
-    <div class="t-sub p-3 space-y-1">
+    <div class="t-sub p-3 space-y-1.5">
       <label class="block text-[10px] font-extrabold uppercase" style="color:#b45309">Mythic General Shards</label>
       <input data-inv-path="genShards.Mythic" type="number" min="0" value="${inv.genShards.Mythic || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-mythic-shards-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
   `;
 
@@ -3512,27 +3650,6 @@ function renderInventoryTab() {
   // Custom Choice Upgrade Chests
   const wc = getWarChantYield(inv);
   const pa = getPetAdvChestYield(inv);
-  const wcYieldText = (y) => {
-    if (y.qty <= 0) return 'Yield: 0';
-    const labels = {
-      charmGuides: `+${fmtNum(y.charmGuides)} Charm Guides`,
-      charmDesigns: `+${fmtNum(y.charmDesigns)} Charm Designs`,
-      designPlans: `+${fmtNum(y.designPlans)} Design Plans`,
-      stones: `+${fmtNum(y.stones)} Essence Stones`,
-      gearXp: `+${fmtCompact(y.gearXp)} Hero Gear XP`,
-      mythicShards: `+${fmtNum(y.mythicShards)} Mythic General Shards`
-    };
-    return `Yield: ${labels[y.choice] || '0'}`;
-  };
-  const paYieldText = (y) => {
-    if (y.qty <= 0) return 'Yield: 0';
-    const labels = {
-      manuals: `+${fmtNum(y.manuals)} Taming Manuals`,
-      potions: `+${fmtNum(y.potions)} Energizing Potions`,
-      serums: `+${fmtNum(y.serums)} Strengthening Serums`
-    };
-    return `Yield: ${labels[y.choice] || '0'}`;
-  };
 
   document.getElementById('inv-custom-chests-grid').innerHTML = `
     <div class="t-sub p-3.5 space-y-2.5">
@@ -3541,7 +3658,7 @@ function renderInventoryTab() {
           <div class="text-xs font-extrabold uppercase t-text">War Chant Custom Chest</div>
           <div class="text-[10px] t-muted">Choose 1 reward per chest (excludes random/speedup picks).</div>
         </div>
-        <span id="inv-wc-yield-badge" class="text-[10px] font-extrabold t-text shrink-0">${wcYieldText(wc)}</span>
+        <span id="inv-wc-yield-badge" class="text-[10px] font-extrabold t-text shrink-0"></span>
       </div>
       <div class="grid grid-cols-12 gap-2">
         <div class="col-span-4">
@@ -3568,7 +3685,7 @@ function renderInventoryTab() {
             <div class="text-xs font-extrabold uppercase t-text">Pet Advancement Materials Custom Chest</div>
             <div class="text-[10px] t-muted">Choose 1 pet advancement material per chest (Unlocks S2).</div>
           </div>
-          <span id="inv-pa-yield-badge" class="text-[10px] font-extrabold t-text shrink-0">${paYieldText(pa)}</span>
+          <span id="inv-pa-yield-badge" class="text-[10px] font-extrabold t-text shrink-0"></span>
         </div>
         <div class="grid grid-cols-12 gap-2">
           <div class="col-span-4">
@@ -3593,10 +3710,7 @@ function renderInventoryTab() {
     wcSelect.addEventListener('change', e => {
       state.inventory.chests.warChantChoice = e.target.value;
       saveState();
-      const yEl = document.getElementById('inv-wc-yield-badge');
-      if (yEl) yEl.textContent = wcYieldText(getWarChantYield(state.inventory));
-      const gXpBadge = document.getElementById('inv-gear-xp-total-badge');
-      if (gXpBadge) gXpBadge.textContent = `Total: ${fmtCompact(getTotalOwnedGearXp(state.inventory))}`;
+      updateBackpackTotalsUI();
     });
   }
   const paSelect = document.getElementById('inv-pa-choice');
@@ -3604,8 +3718,7 @@ function renderInventoryTab() {
     paSelect.addEventListener('change', e => {
       state.inventory.chests.petAdvChoice = e.target.value;
       saveState();
-      const yEl = document.getElementById('inv-pa-yield-badge');
-      if (yEl) yEl.textContent = paYieldText(getPetAdvChestYield(state.inventory));
+      updateBackpackTotalsUI();
     });
   }
 
@@ -3614,7 +3727,7 @@ function renderInventoryTab() {
     <div class="t-sub p-3 space-y-2 col-span-2">
       <div class="flex items-center justify-between">
         <span class="text-xs font-extrabold uppercase t-text">Enhancement XP</span>
-        <span id="inv-gear-xp-total-badge" class="text-[11px] font-extrabold t-text">Total: ${fmtCompact(getTotalOwnedGearXp(inv))}</span>
+        <span id="inv-gear-xp-total-badge" class="text-[11px] font-extrabold t-text"></span>
       </div>
       <div class="grid grid-cols-3 gap-2">
         <div>
@@ -3630,10 +3743,12 @@ function renderInventoryTab() {
           <input data-inv-path="gear.comp100" type="number" min="0" value="${inv.gear.comp100 || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
         </div>
       </div>
+      <div id="inv-gear-xp-breakdown" class="pt-1 border-t t-border text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
-    <div class="t-sub p-3 space-y-1">
+    <div class="t-sub p-3 space-y-1.5">
       <label class="block text-[10px] font-extrabold uppercase t-muted">Essence Stones</label>
       <input data-inv-path="gear.stones" type="number" min="0" value="${inv.gear.stones || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-gear-stones-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     ${redHeroGearUnlocked ? `
       <div class="t-sub p-3 space-y-1">
@@ -3646,17 +3761,20 @@ function renderInventoryTab() {
   // Chief Gear Materials
   const cgChests = inv.chiefGear.matChests || 0;
   document.getElementById('inv-chief-gear-grid').innerHTML = `
-    <div class="t-sub p-3 space-y-1">
+    <div class="t-sub p-3 space-y-1.5">
       <label class="block text-[10px] font-extrabold uppercase t-muted">Hardened Alloy</label>
       <input data-inv-path="chiefGear.alloy" type="number" min="0" value="${inv.chiefGear.alloy || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-cg-alloy-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
-    <div class="t-sub p-3 space-y-1">
+    <div class="t-sub p-3 space-y-1.5">
       <label class="block text-[10px] font-extrabold uppercase t-muted">Polishing Solution</label>
       <input data-inv-path="chiefGear.solution" type="number" min="0" value="${inv.chiefGear.solution || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-cg-solution-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
-    <div class="t-sub p-3 space-y-1">
+    <div class="t-sub p-3 space-y-1.5">
       <label class="block text-[10px] font-extrabold uppercase t-muted">Design Plans</label>
       <input data-inv-path="chiefGear.plans" type="number" min="0" value="${inv.chiefGear.plans || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-cg-plans-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     ${redChiefGearUnlocked ? `
       <div class="t-sub p-3 space-y-1">
@@ -3668,7 +3786,7 @@ function renderInventoryTab() {
       <div class="space-y-0.5">
         <div class="text-xs font-extrabold uppercase t-text">Chief Gear Materials Chest <span class="text-[10px] font-bold t-muted">(Fixed Yield)</span></div>
         <div class="text-[10px] t-muted">Each chest grants 400 Hardened Alloy, 4 Polishing Solution &amp; 1 Design Plan.</div>
-        <div id="inv-cg-chest-yield" class="text-[10px] font-bold t-text">Yield: +${fmtCompact(cgChests * 400)} Alloy • +${fmtNum(cgChests * 4)} Solution • +${fmtNum(cgChests)} Plans</div>
+        <div id="inv-cg-chest-yield" class="text-[10px] font-bold t-text"></div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <label class="text-[10px] font-extrabold uppercase t-muted">Chests</label>
@@ -3679,13 +3797,15 @@ function renderInventoryTab() {
 
   // Chief Charm Materials
   document.getElementById('inv-chief-charms-grid').innerHTML = `
-    <div class="t-sub p-3 space-y-1">
+    <div class="t-sub p-3 space-y-1.5">
       <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Guides</label>
       <input data-inv-path="chiefCharms.guides" type="number" min="0" value="${inv.chiefCharms.guides || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-cc-guides-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
-    <div class="t-sub p-3 space-y-1">
+    <div class="t-sub p-3 space-y-1.5">
       <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Designs</label>
       <input data-inv-path="chiefCharms.designs" type="number" min="0" value="${inv.chiefCharms.designs || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      <div id="inv-cc-designs-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
     </div>
     <div class="t-sub p-3 space-y-1">
       <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Secrets</label>
@@ -3700,7 +3820,7 @@ function renderInventoryTab() {
       <div class="t-sub p-3 space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="text-[10px] font-extrabold uppercase t-muted">Pet Food</span>
-          <span id="inv-pet-food-total-badge" class="text-[10px] font-extrabold t-text">${fmtCompact(getTotalOwnedPetFood(inv))}</span>
+          <span id="inv-pet-food-total-badge" class="text-[10px] font-extrabold t-text"></span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
           <div>
@@ -3712,18 +3832,22 @@ function renderInventoryTab() {
             <input data-inv-path="pets.food10" type="number" min="0" value="${inv.pets.food10 || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
           </div>
         </div>
+        <div id="inv-pet-food-breakdown" class="pt-1 border-t t-border text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
-      <div class="t-sub p-3 space-y-1">
+      <div class="t-sub p-3 space-y-1.5">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Taming Manuals</label>
         <input data-inv-path="pets.manuals" type="number" min="0" value="${inv.pets.manuals || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+        <div id="inv-pet-manuals-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
-      <div class="t-sub p-3 space-y-1">
+      <div class="t-sub p-3 space-y-1.5">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Energizing Potions</label>
         <input data-inv-path="pets.potions" type="number" min="0" value="${inv.pets.potions || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+        <div id="inv-pet-potions-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
-      <div class="t-sub p-3 space-y-1">
+      <div class="t-sub p-3 space-y-1.5">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Strengthening Serums</label>
         <input data-inv-path="pets.serums" type="number" min="0" value="${inv.pets.serums || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+        <div id="inv-pet-serums-breakdown" class="text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
       </div>
     `;
   }
@@ -3735,25 +3859,28 @@ function renderInventoryTab() {
       <div class="t-sub p-2.5 space-y-1">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Compass (10 Aff)</label>
         <input data-inv-path="experts.compass" type="number" min="0" value="${inv.experts.compass || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        <div id="inv-exp-compass-yield" class="text-[10px] font-bold t-muted"></div>
       </div>
       <div class="t-sub p-2.5 space-y-1">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Fiery Heart (100)</label>
         <input data-inv-path="experts.heart" type="number" min="0" value="${inv.experts.heart || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        <div id="inv-exp-heart-yield" class="text-[10px] font-bold t-muted"></div>
       </div>
       <div class="t-sub p-2.5 space-y-1">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Sail of Conq. (1K)</label>
         <input data-inv-path="experts.sail" type="number" min="0" value="${inv.experts.sail || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        <div id="inv-exp-sail-yield" class="text-[10px] font-bold t-muted"></div>
       </div>
       <div class="t-sub p-2.5 space-y-1">
         <label class="block text-[10px] font-extrabold uppercase t-muted">Common Sigils</label>
         <input data-inv-path="experts.commonSigils" type="number" min="0" value="${inv.experts.commonSigils || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
       </div>
       <div class="t-sub p-2.5 space-y-1">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-1">
           <label class="block text-[10px] font-extrabold uppercase t-muted">Books of Know.</label>
-          <span id="inv-exp-aff-badge" class="text-[9px] font-bold t-muted">Aff: ${fmtCompact(getTotalOwnedExpertAffinity(inv))}</span>
         </div>
         <input data-inv-path="experts.books" type="number" min="0" value="${inv.experts.books || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        <div id="inv-exp-aff-badge" class="text-[10px] font-bold t-text"></div>
       </div>
     `;
 
@@ -3778,12 +3905,10 @@ function renderInventoryTab() {
 
   // Generation Widget Chests
   const genWidGrid = document.getElementById('inv-gen-widgets-grid');
-  let genWidSum = 0;
   let genWidHtml = '';
   for (let s = 1; s <= state.seasonCap; s++) {
     const k = 'S' + s;
     const val = inv.genWidgets[k] || 0;
-    genWidSum += val;
     genWidHtml += `
       <div class="t-sub p-2 space-y-1">
         <label class="block text-[10px] font-extrabold uppercase t-muted">${k} Chests</label>
@@ -3792,7 +3917,9 @@ function renderInventoryTab() {
     `;
   }
   genWidGrid.innerHTML = genWidHtml;
-  document.getElementById('inv-gen-widget-total').textContent = `Total: ${fmtNum(genWidSum)}`;
+
+  // Populate all live owned / with-chest breakdowns
+  updateBackpackTotalsUI();
 
   // Bind all non-hero Backpack inputs across all sub-tabs
   document.querySelectorAll('#view-inventory input[data-inv-path]').forEach(inp => {
@@ -3806,34 +3933,11 @@ function renderInventoryTab() {
       }
       obj[parts[parts.length - 1]] = val;
       saveState();
-
-      const xpBadge = document.getElementById('inv-xp-total-badge');
-      if (xpBadge) xpBadge.textContent = `Total: ${fmtCompact(getTotalOwnedHeroXp(state.inventory))}`;
-      const fBadge = document.getElementById('inv-gear-fodder-badge');
-      if (fBadge) fBadge.textContent = `Fodder XP: ${fmtCompact(getSpareGearFodderXp(state.inventory))}`;
-      const gXpBadge = document.getElementById('inv-gear-xp-total-badge');
-      if (gXpBadge) gXpBadge.textContent = `Total: ${fmtCompact(getTotalOwnedGearXp(state.inventory))}`;
-      const pfBadge = document.getElementById('inv-pet-food-total-badge');
-      if (pfBadge) pfBadge.textContent = fmtCompact(getTotalOwnedPetFood(state.inventory));
-      const affBadge = document.getElementById('inv-exp-aff-badge');
-      if (affBadge) affBadge.textContent = `Aff: ${fmtCompact(getTotalOwnedExpertAffinity(state.inventory))}`;
-      const cgChestEl = document.getElementById('inv-cg-chest-yield');
-      if (cgChestEl) {
-        const c = state.inventory.chiefGear.matChests || 0;
-        cgChestEl.textContent = `Yield: +${fmtCompact(c * 400)} Alloy • +${fmtNum(c * 4)} Solution • +${fmtNum(c)} Plans`;
-      }
-      const wcBadge = document.getElementById('inv-wc-yield-badge');
-      if (wcBadge) wcBadge.textContent = wcYieldText(getWarChantYield(state.inventory));
-      const paBadge = document.getElementById('inv-pa-yield-badge');
-      if (paBadge) paBadge.textContent = paYieldText(getPetAdvChestYield(state.inventory));
-      let gwSum = 0;
-      for (let s = 1; s <= state.seasonCap; s++) gwSum += state.inventory.genWidgets['S' + s] || 0;
-      const gwEl = document.getElementById('inv-gen-widget-total');
-      if (gwEl) gwEl.textContent = `Total: ${fmtNum(gwSum)}`;
+      updateBackpackTotalsUI();
     });
   });
 
-  // Setup Hero-Exclusive Shards filters (Resources tab)
+  // Setup Hero-Exclusive Shards filters (Other tab)
   const gens = ['All', ...getAvailableGenerations()];
   const genSel = document.getElementById('inv-hero-gen');
   if (!gens.includes(state.ui.invGen)) state.ui.invGen = 'All';
