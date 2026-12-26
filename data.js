@@ -89,6 +89,55 @@ const MASTERY_GEAR_CUM = Object.freeze(MASTERY_GEAR.reduce((acc, v, i) => {
   return acc;
 }, []));
 
+// Hero Gear Mastery Sub-Stages (Wiki exact table: M0, M1..M3, M4-0..M20-0; 85 steps)
+const MASTERY_STEPS = (function buildMasterySteps() {
+  const steps = [
+    { main: 0, sub: 0, label: 'M0', stones: 0, mythicGear: 0, bonusPct: 0 },
+    { main: 1, sub: 0, label: 'M1', stones: 10, mythicGear: 0, bonusPct: 10 },
+    { main: 2, sub: 0, label: 'M2', stones: 20, mythicGear: 0, bonusPct: 20 },
+    { main: 3, sub: 0, label: 'M3', stones: 30, mythicGear: 0, bonusPct: 30 },
+    { main: 4, sub: 0, label: 'M4-0', stones: 40, mythicGear: 0, bonusPct: 40 }
+  ];
+  // Mythic gear required on sub-steps [m-1, m-2, m-3, m-4, (m+1)-0] for m = 4..19
+  const gearPatternByMain = {
+    4: [0,0,0,0,0], 5: [0,0,0,0,0], 6: [0,0,0,0,0], 7: [0,0,0,0,0], 8: [0,0,0,0,0], 9: [0,0,0,0,0],
+    10: [0,0,0,0,1],
+    11: [0,0,1,0,1],
+    12: [0,1,0,1,1],
+    13: [0,1,1,1,1],
+    14: [1,1,1,1,1],
+    15: [1,1,1,1,2],
+    16: [1,1,2,1,2],
+    17: [1,2,1,2,2],
+    18: [1,2,2,2,2],
+    19: [2,2,2,2,2]
+  };
+  for (let m = 4; m <= 19; m++) {
+    const stonesPerStep = 2 * (m + 1);
+    const gPat = gearPatternByMain[m];
+    for (let s = 1; s <= 5; s++) {
+      const main = s < 5 ? m : m + 1;
+      const sub = s < 5 ? s : 0;
+      steps.push({
+        main,
+        sub,
+        label: `M${main}-${sub}`,
+        stones: stonesPerStep,
+        mythicGear: gPat[s - 1],
+        bonusPct: main * 10 + sub * 2
+      });
+    }
+  }
+  return Object.freeze(steps.map((st, idx) => Object.freeze({ idx, ...st })));
+})();
+
+const MASTERY_STEP_INDEX = Object.freeze(Object.fromEntries(MASTERY_STEPS.map(s => [`${s.main}-${s.sub}`, s.idx])));
+const MASTERY_STEPS_CUM = Object.freeze(MASTERY_STEPS.reduce((acc, s, i) => {
+  const prev = i === 0 ? { stones: 0, mythicGear: 0 } : acc[i - 1];
+  acc.push({ stones: prev.stones + s.stones, mythicGear: prev.mythicGear + s.mythicGear });
+  return acc;
+}, []));
+
 // Red Empowerment Gates
 const RED_GATES = Object.freeze([
   { level: 120, label: 'Red +20', mithril: 10, mythicGear: 3, reqMastery: 11 },

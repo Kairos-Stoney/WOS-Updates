@@ -1713,7 +1713,7 @@ function createEmptyGearSet(id, name) {
   for (const troop of GEAR_TROOPS) {
     pieces[troop] = {};
     for (const slot of GEAR_SLOTS) {
-      pieces[troop][slot.id] = { rarity: 'Mythic', isLegendary: false, curLvl: 1, tgtLvl: 1, curMastery: 0, tgtMastery: 0 };
+      pieces[troop][slot.id] = { rarity: 'Mythic', isLegendary: false, curLvl: 1, tgtLvl: 1, curMastery: 0, curMasterySub: 0, tgtMastery: 0, tgtMasterySub: 0 };
     }
   }
   return { id, name, pieces };
@@ -2525,6 +2525,24 @@ function calcHeroStats(hero, p) {
   };
 }
 
+function getMasteryMaxSub(mainLv, maxMain) {
+  if (mainLv < 4 || mainLv >= maxMain) return 0;
+  return 4;
+}
+
+function getMasteryStepIdx(mainLv, subLv, maxMain = 20) {
+  const m = Math.min(maxMain, Math.max(0, Number(mainLv) || 0));
+  const s = Math.min(getMasteryMaxSub(m, maxMain), Math.max(0, Number(subLv) || 0));
+  return MASTERY_STEP_INDEX[`${m}-${s}`] ?? 0;
+}
+
+function formatMasteryLabel(mainLv, subLv) {
+  const m = Math.max(0, Number(mainLv) || 0);
+  const s = Math.max(0, Number(subLv) || 0);
+  if (m < 4) return `M${m}`;
+  return `M${m}-${s}`;
+}
+
 function normalizeGearPiece(piece, redAllowed) {
   const validRarities = ['Uncommon', 'Rare', 'Epic', 'Mythic'];
   const rarity = validRarities.includes(piece && piece.rarity) ? piece.rarity : 'Mythic';
@@ -2540,19 +2558,32 @@ function normalizeGearPiece(piece, redAllowed) {
   const curLvl = Math.min(maxLvl, Math.max(minLvl, Number(piece && piece.curLvl) || minLvl));
   const tgtLvl = Math.min(maxLvl, Math.max(curLvl, Number(piece && piece.tgtLvl) || curLvl));
 
-  const canCurMast = isMythic && curLvl >= 100;
-  const canTgtMast = isMythic && tgtLvl >= 100;
+  const canCurMast = isMythic && curLvl >= 20;
+  const canTgtMast = isMythic && tgtLvl >= 20;
   const curMastery = canCurMast ? Math.min(maxMast, Math.max(0, Number(piece && piece.curMastery) || 0)) : 0;
-  const tgtMastery = canTgtMast ? Math.min(maxMast, Math.max(curMastery, Number(piece && piece.tgtMastery) || 0)) : 0;
+  const curMasterySub = canCurMast ? Math.min(getMasteryMaxSub(curMastery, maxMast), Math.max(0, Number(piece && piece.curMasterySub) || 0)) : 0;
+  const curMastIdx = getMasteryStepIdx(curMastery, curMasterySub, maxMast);
 
-  return { rarity, isMythic, isLegendary, minLvl, maxLvl, maxMast, curLvl, tgtLvl, canCurMast, canTgtMast, curMastery, tgtMastery };
+  let tgtMastery = canTgtMast ? Math.min(maxMast, Math.max(curMastery, Number(piece && piece.tgtMastery) || 0)) : 0;
+  let tgtMasterySub = canTgtMast ? Math.min(getMasteryMaxSub(tgtMastery, maxMast), Math.max(0, Number(piece && piece.tgtMasterySub) || 0)) : 0;
+  if (canTgtMast && tgtMastery === curMastery && tgtMasterySub < curMasterySub) {
+    tgtMasterySub = curMasterySub;
+  }
+  const tgtMastIdx = Math.max(curMastIdx, getMasteryStepIdx(tgtMastery, tgtMasterySub, maxMast));
+
+  return {
+    rarity, isMythic, isLegendary, minLvl, maxLvl, maxMast, curLvl, tgtLvl,
+    canCurMast, canTgtMast,
+    curMastery, curMasterySub, curMastIdx,
+    tgtMastery, tgtMasterySub, tgtMastIdx
+  };
 }
 
 function calcGearPieceCost(piece, redAllowed) {
   const n = normalizeGearPiece(piece, redAllowed);
   const xp = GEAR_XP_CUM[n.tgtLvl] - GEAR_XP_CUM[n.curLvl];
-  const stones = n.isMythic ? (MASTERY_STONES_CUM[n.tgtMastery] - MASTERY_STONES_CUM[n.curMastery]) : 0;
-  let mythicGear = n.isMythic ? (MASTERY_GEAR_CUM[n.tgtMastery] - MASTERY_GEAR_CUM[n.curMastery]) : 0;
+  const stones = n.isMythic ? (MASTERY_STEPS_CUM[n.tgtMastIdx].stones - MASTERY_STEPS_CUM[n.curMastIdx].stones) : 0;
+  let mythicGear = n.isMythic ? (MASTERY_STEPS_CUM[n.tgtMastIdx].mythicGear - MASTERY_STEPS_CUM[n.curMastIdx].mythicGear) : 0;
   let mithril = 0;
 
   if (n.isLegendary) {
@@ -2567,12 +2598,15 @@ function calcGearPieceCost(piece, redAllowed) {
   return { xp, stones, mithril, mythicGear };
 }
 
-function calcGearPieceStats(slotId, rarity, isLegendary, lvl, mastery) {
+function calcGearPieceStats(slotId, rarity, isLegendary, lvl, masteryMain, masterySub = 0) {
   const safeLv = Math.min(200, Math.max(0, Number(lvl) || 0));
-  const safeMast = (rarity === 'Mythic') ? Math.min(20, Math.max(0, Number(mastery) || 0)) : 0;
+  const maxMain = isLegendary ? 20 : 10;
+  const safeStepIdx = (rarity === 'Mythic') ? getMasteryStepIdx(masteryMain, masterySub, maxMain) : 0;
+  const mastStep = MASTERY_STEPS[safeStepIdx] || MASTERY_STEPS[0];
   const rMult = HERO_GEAR_RARITY_STAT_MULT[rarity] ?? 1.0;
   const basePct = Math.round(((HERO_GEAR_BASE_STATS[safeLv] || 0) * rMult) * 100) / 100;
-  const masteryMult = 1 + safeMast * 0.10;
+  const masteryBonusPct = mastStep.bonusPct;
+  const masteryMult = 1 + masteryBonusPct / 100;
   const totalPrimaryPct = Math.round((basePct * masteryMult) * 100) / 100;
 
   let expAtk = 0, expDef = 0, explHp = 0, explAtk = 0, explDef = 0;
@@ -2590,8 +2624,10 @@ function calcGearPieceStats(slotId, rarity, isLegendary, lvl, mastery) {
   }
   return {
     basePct,
-    mastery: safeMast,
-    masteryBonusPct: safeMast * 10,
+    mastery: mastStep.main,
+    masterySub: mastStep.sub,
+    masteryLabel: mastStep.label,
+    masteryBonusPct,
     masteryMult,
     totalPrimaryPct,
     expAtk,
@@ -2991,6 +3027,7 @@ function initHeaderControls() {
         p.isLegendary = redAllowed;
         p.tgtLvl = maxL;
         p.tgtMastery = maxM;
+        p.tgtMasterySub = 0;
       }
     }
     saveState();
@@ -4212,10 +4249,19 @@ function renderGearTab() {
     }
     return out;
   };
-  const mastOpts = (cur, maxMast) => {
+  const mastMainOpts = (selected, minMain, maxMast) => {
     let out = '';
-    for (let m = 0; m <= maxMast; m++) {
-      out += `<option value="${m}" ${cur === m ? 'selected' : ''}>M${m}</option>`;
+    for (let m = minMain; m <= maxMast; m++) {
+      out += `<option value="${m}" ${selected === m ? 'selected' : ''}>M${m}</option>`;
+    }
+    return out;
+  };
+  const mastSubOpts = (mainLv, selectedSub, minSub, maxMast) => {
+    const maxS = getMasteryMaxSub(mainLv, maxMast);
+    if (mainLv < 4) return `<option value="0" selected>—</option>`;
+    let out = '';
+    for (let s = minSub; s <= maxS; s++) {
+      out += `<option value="${s}" ${selectedSub === s ? 'selected' : ''}>-${s}</option>`;
     }
     return out;
   };
@@ -4239,9 +4285,9 @@ function renderGearTab() {
     };
     for (const slot of GEAR_SLOTS) {
       const n = normalizeGearPiece(activeSet.pieces[troop][slot.id], redAllowed);
-      const curSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.curLvl, n.curMastery);
-      const tgtSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.tgtLvl, n.tgtMastery);
-      const maxSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.maxLvl, n.isMythic ? n.maxMast : 0);
+      const curSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.curLvl, n.curMastery, n.curMasterySub);
+      const tgtSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.tgtLvl, n.tgtMastery, n.tgtMasterySub);
+      const maxSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.maxLvl, n.isMythic ? n.maxMast : 0, 0);
       if (slot.stat === 'Lethality') {
         agg.curLeth += curSt.totalPrimaryPct;
         agg.tgtLeth += tgtSt.totalPrimaryPct;
@@ -4307,15 +4353,18 @@ function renderGearTab() {
           const p = activeSet.pieces[troop][slot.id];
           const n = normalizeGearPiece(p, redAllowed);
           const cost = calcGearPieceCost(p, redAllowed);
-          const curSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.curLvl, n.curMastery);
-          const tgtSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.tgtLvl, n.tgtMastery);
-          const maxSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.maxLvl, n.isMythic ? n.maxMast : 0);
+          const curSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.curLvl, n.curMastery, n.curMasterySub);
+          const tgtSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.tgtLvl, n.tgtMastery, n.tgtMasterySub);
+          const maxSt = calcGearPieceStats(slot.id, n.rarity, n.isLegendary, n.maxLvl, n.isMythic ? n.maxMast : 0, 0);
           const maxTierLbl = n.isLegendary
-            ? 'Red +100 / M20'
-            : (n.isMythic ? 'Lv.100 / M10' : `${n.rarity} Lv.100`);
-          const curTierLbl = `${formatGearLevelLabel(n.curLvl)}${n.isMythic ? ` / M${n.curMastery}` : ''}`;
-          const tgtTierLbl = `${formatGearLevelLabel(n.tgtLvl)}${n.isMythic ? ` / M${n.tgtMastery}` : ''}`;
-          const hasUpgrade = (n.tgtLvl > n.curLvl) || (n.tgtMastery > n.curMastery);
+            ? 'Red +100 / M20-0'
+            : (n.isMythic ? 'Lv.100 / M10-0' : `${n.rarity} Lv.100`);
+          const curTierLbl = `${formatGearLevelLabel(n.curLvl)}${n.isMythic ? ` / ${formatMasteryLabel(n.curMastery, n.curMasterySub)}` : ''}`;
+          const tgtTierLbl = `${formatGearLevelLabel(n.tgtLvl)}${n.isMythic ? ` / ${formatMasteryLabel(n.tgtMastery, n.tgtMasterySub)}` : ''}`;
+          const hasUpgrade = (n.tgtLvl > n.curLvl) || (n.tgtMastIdx > n.curMastIdx);
+          const curMaxSub = getMasteryMaxSub(n.curMastery, n.maxMast);
+          const tgtMaxSub = getMasteryMaxSub(n.tgtMastery, n.maxMast);
+          const tgtMinSub = (n.tgtMastery === n.curMastery) ? n.curMasterySub : 0;
           const matchedRarity = RARITY_BTNS.find(r => r.id === n.rarity);
           const borderHex = n.isLegendary
             ? '#b91c1c'
@@ -4359,7 +4408,7 @@ function renderGearTab() {
               <!-- Max & Current Buffs (Based on Level & Mastery) -->
               <div class="t-panel p-2 text-[10px] leading-snug t-muted space-y-0.5">
                 <div>Max (${maxTierLbl}): <strong class="t-text">+${maxSt.totalPrimaryPct.toFixed(2)}%</strong> ${slot.stat}</div>
-                <div>Cur (${curTierLbl}): <strong class="t-text">+${curSt.totalPrimaryPct.toFixed(2)}%</strong>${n.isMythic && curSt.mastery > 0 ? ` <span class="text-[9px] opacity-80">(${curSt.basePct.toFixed(2)}% × ${curSt.masteryMult.toFixed(1)}×)</span>` : ''}</div>
+                <div>Cur (${curTierLbl}): <strong class="t-text">+${curSt.totalPrimaryPct.toFixed(2)}%</strong>${n.isMythic && curSt.masteryBonusPct > 0 ? ` <span class="text-[9px] opacity-80">(${curSt.basePct.toFixed(2)}% × ${curSt.masteryMult.toFixed(2).replace(/0$/, '')}×)</span>` : ''}</div>
                 ${hasUpgrade ? `<div>Tgt (${tgtTierLbl}): <strong class="t-text">+${tgtSt.totalPrimaryPct.toFixed(2)}%</strong> <span class="text-[9px]">(+${(tgtSt.totalPrimaryPct - curSt.totalPrimaryPct).toFixed(2)}%)</span></div>` : ''}
                 ${n.isLegendary ? `<div class="pt-0.5 border-t t-border text-[9px]">Emp: ATK <strong class="t-text">${fmtIntPair(curSt.expAtk, tgtSt.expAtk)}</strong> • DEF <strong class="t-text">${fmtIntPair(curSt.expDef, tgtSt.expDef)}</strong> <span class="opacity-75">(Max +${maxSt.expAtk}%/+${maxSt.expDef}%)</span></div>` : ''}
               </div>
@@ -4374,15 +4423,21 @@ function renderGearTab() {
                   <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="tgtLvl" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvlOpts(n.tgtLvl, n.minLvl, n.maxLvl)}</select>
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Mastery</label>
-                  <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="curMastery" ${n.canCurMast ? '' : 'disabled'} class="w-full px-1.5 py-1 text-xs font-bold t-select ${n.canCurMast ? '' : 'opacity-50'}">${mastOpts(n.curMastery, n.maxMast)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Mastery / Stage</label>
+                  <div class="grid grid-cols-12 gap-1">
+                    <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="curMastery" ${n.canCurMast ? '' : 'disabled'} class="col-span-7 w-full px-1 py-1 text-xs font-bold t-select ${n.canCurMast ? '' : 'opacity-50'}">${mastMainOpts(n.curMastery, 0, n.maxMast)}</select>
+                    <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="curMasterySub" ${n.canCurMast && curMaxSub > 0 ? '' : 'disabled'} class="col-span-5 w-full px-1 py-1 text-xs font-bold t-select ${n.canCurMast && curMaxSub > 0 ? '' : 'opacity-50'}">${mastSubOpts(n.curMastery, n.curMasterySub, 0, n.maxMast)}</select>
+                  </div>
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Mastery</label>
-                  <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="tgtMastery" ${n.canTgtMast ? '' : 'disabled'} class="w-full px-1.5 py-1 text-xs font-bold t-select ${n.canTgtMast ? '' : 'opacity-50'}">${mastOpts(n.tgtMastery, n.maxMast)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Mastery / Stage</label>
+                  <div class="grid grid-cols-12 gap-1">
+                    <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="tgtMastery" ${n.canTgtMast ? '' : 'disabled'} class="col-span-7 w-full px-1 py-1 text-xs font-bold t-select ${n.canTgtMast ? '' : 'opacity-50'}">${mastMainOpts(n.tgtMastery, n.curMastery, n.maxMast)}</select>
+                    <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="tgtMasterySub" ${n.canTgtMast && tgtMaxSub > 0 ? '' : 'disabled'} class="col-span-5 w-full px-1 py-1 text-xs font-bold t-select ${n.canTgtMast && tgtMaxSub > 0 ? '' : 'opacity-50'}">${mastSubOpts(n.tgtMastery, n.tgtMasterySub, tgtMinSub, n.maxMast)}</select>
+                  </div>
                 </div>
               </div>
-              ${n.isMythic && !n.canTgtMast ? `<div class="text-[9px] font-semibold t-muted">Mastery Forging unlocks at Lv. 100.</div>` : ''}
+              ${n.isMythic && !n.canTgtMast ? `<div class="text-[9px] font-semibold t-muted">Mastery Forging unlocks at Lv. 20.</div>` : ''}
               <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border space-y-0.5">
                 <div>XP: <strong class="t-text">${fmtCompact(cost.xp)}</strong>${n.isMythic ? ` • Stones: <strong class="t-text">${fmtNum(cost.stones)}</strong>` : ''}</div>
                 ${n.isLegendary ? `<div>Mithril: <strong class="t-text">${fmtNum(cost.mithril)}</strong> • Mythic: <strong class="t-text">${fmtNum(cost.mythicGear)}</strong></div>` : ''}
@@ -4405,7 +4460,9 @@ function renderGearTab() {
         piece.curLvl = Math.min(100, Math.max(1, piece.curLvl > 100 ? 100 : (piece.curLvl || 1)));
         piece.tgtLvl = Math.min(100, Math.max(piece.curLvl, piece.tgtLvl > 100 ? 100 : (piece.tgtLvl || 1)));
         piece.curMastery = 0;
+        piece.curMasterySub = 0;
         piece.tgtMastery = 0;
+        piece.tgtMasterySub = 0;
       }
       saveState();
       renderGearTab();
@@ -4424,7 +4481,12 @@ function renderGearTab() {
         piece.curLvl = Math.min(100, Math.max(1, piece.curLvl > 100 ? 100 : (piece.curLvl || 1)));
         piece.tgtLvl = Math.min(100, Math.max(piece.curLvl, piece.tgtLvl > 100 ? 100 : (piece.tgtLvl || 1)));
         piece.curMastery = Math.min(10, piece.curMastery || 0);
+        piece.curMasterySub = Math.min(getMasteryMaxSub(piece.curMastery, 10), piece.curMasterySub || 0);
         piece.tgtMastery = Math.min(10, Math.max(piece.curMastery, piece.tgtMastery || 0));
+        piece.tgtMasterySub = Math.min(getMasteryMaxSub(piece.tgtMastery, 10), piece.tgtMasterySub || 0);
+        if (piece.tgtMastery === piece.curMastery && piece.tgtMasterySub < piece.curMasterySub) {
+          piece.tgtMasterySub = piece.curMasterySub;
+        }
       }
       saveState();
       renderGearTab();
@@ -4436,15 +4498,36 @@ function renderGearTab() {
       const { gTroop, gSlot, gField } = sel.dataset;
       const val = Number(e.target.value) || 0;
       const piece = activeSet.pieces[gTroop][gSlot];
+      const maxM = piece.isLegendary && redAllowed ? 20 : 10;
       piece[gField] = val;
       if (gField === 'curLvl') {
         if (piece.tgtLvl < val) piece.tgtLvl = val;
-        if (val < 100) piece.curMastery = 0;
+        if (val < 20) { piece.curMastery = 0; piece.curMasterySub = 0; }
       }
-      if (gField === 'tgtLvl' && val < 100) {
+      if (gField === 'tgtLvl' && val < 20) {
         piece.tgtMastery = 0;
+        piece.tgtMasterySub = 0;
       }
-      if (gField === 'curMastery' && piece.tgtMastery < val) piece.tgtMastery = val;
+      if (gField === 'curMastery') {
+        piece.curMasterySub = 0;
+        if (piece.tgtMastery < val) {
+          piece.tgtMastery = val;
+          piece.tgtMasterySub = 0;
+        }
+      }
+      if (gField === 'curMasterySub') {
+        piece.curMasterySub = Math.min(getMasteryMaxSub(piece.curMastery || 0, maxM), val);
+        if ((piece.tgtMastery || 0) === (piece.curMastery || 0) && (piece.tgtMasterySub || 0) < piece.curMasterySub) {
+          piece.tgtMasterySub = piece.curMasterySub;
+        }
+      }
+      if (gField === 'tgtMastery') {
+        piece.tgtMasterySub = (val === (piece.curMastery || 0)) ? (piece.curMasterySub || 0) : 0;
+      }
+      if (gField === 'tgtMasterySub') {
+        const minS = (piece.tgtMastery || 0) === (piece.curMastery || 0) ? (piece.curMasterySub || 0) : 0;
+        piece.tgtMasterySub = Math.min(getMasteryMaxSub(piece.tgtMastery || 0, maxM), Math.max(minS, val));
+      }
       saveState();
       renderGearTab();
     });
