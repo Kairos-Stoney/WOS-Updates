@@ -868,5 +868,5 @@ const SECTIONS = Object.freeze([
   { id: 'fc-buildings', label: 'Fire Crystal Buildings', minSeason: 2 },
   { id: 'experts', label: 'Experts', minSeason: 3 },
   { id: 'war-academy', label: 'War Academy Tech', minSeason: 4 },
-  { id: 'inventory', label: 'Inventory', minSeason: 1 }
+  { id: 'inventory', label: 'Backpack', minSeason: 1 }
 ]);

@@ -1,0 +1,3989 @@
+'use strict';
+
+/* =========================================================================
+   2. GITHUB PORTRAIT LOADER (Kairos-Stoney/WOS-Headshots)
+   ========================================================================= */
+const GITHUB_OWNER = 'Kairos-Stoney';
+const GITHUB_REPO = 'WOS-Headshots';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v4';
+let portraitMap = {};
+let portraitCandidates = {};
+let petPortraitMap = {};
+let petPortraitCandidates = {};
+
+function normalizeHeroKey(str) {
+  return String(str || '')
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function setPortraitStatus(text) {
+  const el = document.getElementById('portrait-status-badge');
+  if (el) el.textContent = text;
+}
+
+window.handlePortraitError = function(img) {
+  try {
+    const heroId = img.dataset.heroId;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = portraitCandidates[heroId] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handlePetPortraitError = function(img) {
+  try {
+    const petId = img.dataset.petId;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = petPortraitCandidates[petId] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+function buildHeroNormLookup() {
+  const normToId = {};
+  for (const h of HEROES) {
+    normToId[normalizeHeroKey(h.name)] = h.id;
+  }
+  normToId.ahmos = 'ahmose';
+  normToId.rene = 'renee';
+  normToId.siegel = 'seigel';
+  normToId.seoyoon = 'seo_yoon';
+  normToId.lumakbokan = 'lumak_bokan';
+  normToId.lingxue = 'ling_xue';
+  normToId.wuming = 'wu_ming';
+  return normToId;
+}
+
+function buildPetNormLookup() {
+  const normToId = {};
+  for (const p of PETS) {
+    normToId[normalizeHeroKey(p.name)] = p.id;
+  }
+  // Common shorthand / alternate spelling aliases
+  normToId.hyena = 'cave_hyena';
+  normToId.wolf = 'arctic_wolf';
+  normToId.ox = 'musk_ox';
+  normToId.tapir = 'giant_tapir';
+  normToId.roc = 'titan_roc';
+  normToId.elk = 'giant_elk';
+  normToId.leopard = 'snow_leopard';
+  normToId.lion = 'cave_lion';
+  normToId.ape = 'snow_ape';
+  normToId.rhino = 'iron_rhino';
+  normToId.sabertooth = 'saber_tooth';
+  normToId.sabretooth = 'saber_tooth';
+  normToId.sabretoothtiger = 'saber_tooth';
+  normToId.tiger = 'saber_tooth';
+  normToId.woollymammoth = 'mammoth';
+  normToId.gorilla = 'frost_gorilla';
+  normToId.chameleon = 'frostscale_chameleon';
+  normToId.frostscale = 'frostscale_chameleon';
+  return normToId;
+}
+
+function mapPathsToPortraits(paths, baseUrl) {
+  const heroLookup = buildHeroNormLookup();
+  const petLookup = buildPetNormLookup();
+  const heroes = {};
+  const pets = {};
+  const imgExt = /\.(png|jpe?g|webp|gif)$/i;
+  const entries = [];
+
+  for (const rawPath of paths) {
+    const cleanPath = String(rawPath || '').replace(/^\/+/, '');
+    if (!imgExt.test(cleanPath)) continue;
+    const filename = cleanPath.split('/').pop();
+    const norm = normalizeHeroKey(filename);
+    const stripped = norm
+      .replace(/^(pet|pets|wos)/, '')
+      .replace(/(pet|pets|avatar|icon|headshot|portrait|img|image)$/, '');
+    const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+    const fullUrl = `${baseUrl}/${encodedPath}`;
+    entries.push({ cleanPath, norm, stripped, fullUrl, usedByHero: false });
+  }
+
+  // Pass 1: Exact normalized matches for heroes and pets
+  for (const item of entries) {
+    const heroId = heroLookup[item.norm] || heroLookup[item.stripped];
+    if (heroId && !heroes[heroId]) {
+      heroes[heroId] = item.fullUrl;
+      item.usedByHero = true;
+    }
+
+    const petId = petLookup[item.norm] || petLookup[item.stripped];
+    if (petId && !pets[petId]) {
+      pets[petId] = item.fullUrl;
+    }
+  }
+
+  // Pass 2: Flexible substring match for any remaining unmatched pets
+  const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
+  for (const item of entries) {
+    if (item.usedByHero) continue;
+    for (const [key, petId] of petKeysSorted) {
+      if (pets[petId]) continue;
+      if (key.length >= 4 && (item.norm.includes(key) || item.stripped.includes(key))) {
+        pets[petId] = item.fullUrl;
+        break;
+      }
+    }
+  }
+
+  return { heroes, pets };
+}
+
+function updatePortraitStatusBadge() {
+  const hCount = Object.keys(portraitMap).length;
+  const pCount = Object.keys(petPortraitMap).length;
+  setPortraitStatus(
+    pCount > 0
+      ? `Portraits: ${hCount}/${HEROES.length} • Pets: ${pCount}/${PETS.length}`
+      : `Portraits: ${hCount}/${HEROES.length} • Pets: 0/${PETS.length}`
+  );
+}
+
+async function loadGitHubPortraits(forceRefresh = false) {
+  if (!forceRefresh) {
+    try {
+      const cached = window.sessionStorage.getItem(PORTRAIT_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (
+          parsed && typeof parsed === 'object' &&
+          parsed.heroes && Object.keys(parsed.heroes).length > 0 &&
+          parsed.pets && Object.keys(parsed.pets).length > 0
+        ) {
+          portraitMap = parsed.heroes || {};
+          petPortraitMap = parsed.pets || {};
+          updatePortraitStatusBadge();
+          renderActiveTab();
+          return;
+        }
+      }
+    } catch (e) {}
+  }
+
+  let mapped = { heroes: {}, pets: {} };
+  const branches = ['main', 'master'];
+
+  // 1. Check live GitHub Trees API first so newly uploaded portraits/pets appear immediately
+  for (const branch of branches) {
+    try {
+      const treeRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${branch}?recursive=1`);
+      if (!treeRes.ok) continue;
+      const treeData = await treeRes.json();
+      if (treeData && Array.isArray(treeData.tree)) {
+        const paths = treeData.tree.filter(i => i.type === 'blob').map(i => i.path);
+        mapped = mapPathsToPortraits(paths, `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${branch}`);
+        if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
+      }
+    } catch (e) {}
+  }
+
+  // 2. Fallback to jsDelivr CDN if GitHub API is rate-limited or unreachable
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
+    for (const branch of branches) {
+      try {
+        const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}?structure=flat`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && Array.isArray(data.files) && data.files.length > 0) {
+          const paths = data.files.map(f => f.name);
+          mapped = mapPathsToPortraits(paths, `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${branch}`);
+          if (Object.keys(mapped.heroes).length > 0 || Object.keys(mapped.pets).length > 0) break;
+        }
+      } catch (e) {}
+    }
+  }
+
+  // 3. Final direct-URL fallback if both listing APIs are blocked
+  if (Object.keys(mapped.heroes).length === 0 && Object.keys(mapped.pets).length === 0) {
+    const base = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main`;
+    for (const h of HEROES) {
+      const rawName = h.name;
+      const lowerName = rawName.toLowerCase();
+      const cands = [
+        `${base}/${encodeURIComponent(rawName)}.png`,
+        `${base}/${encodeURIComponent(lowerName)}.png`,
+        `${base}/${encodeURIComponent(rawName)}.jpg`,
+        `${base}/${encodeURIComponent(lowerName)}.jpg`
+      ];
+      portraitCandidates[h.id] = cands;
+      mapped.heroes[h.id] = cands[0];
+    }
+    for (const pet of PETS) {
+      const rawName = pet.name;
+      const lowerName = rawName.toLowerCase();
+      const cands = [
+        `${base}/Pets/${encodeURIComponent(rawName)}.png`,
+        `${base}/Pets/${encodeURIComponent(rawName)}.jpg`,
+        `${base}/Pet/${encodeURIComponent(rawName)}.png`,
+        `${base}/${encodeURIComponent(rawName)}.png`,
+        `${base}/${encodeURIComponent(lowerName)}.png`,
+        `${base}/${encodeURIComponent(rawName)}.jpg`
+      ];
+      petPortraitCandidates[pet.id] = cands;
+      mapped.pets[pet.id] = cands[0];
+    }
+    portraitMap = mapped.heroes;
+    petPortraitMap = mapped.pets;
+    setPortraitStatus('Portraits: Direct');
+    renderActiveTab();
+    return;
+  }
+
+  portraitMap = mapped.heroes;
+  petPortraitMap = mapped.pets;
+  updatePortraitStatusBadge();
+  if (Object.keys(portraitMap).length > 0 && Object.keys(petPortraitMap).length > 0) {
+    try {
+      window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({ heroes: portraitMap, pets: petPortraitMap }));
+    } catch (e) {}
+  }
+  renderActiveTab();
+}
+
+function renderHeroAvatar(hero, size) {
+  const px = size === 'lg' ? 72 : 40;
+  const sizeCls = size === 'lg' ? 'hero-emblem-lg' : 'hero-emblem-sm';
+  const borderColor = hero.rarity === 'Rare' ? '#1d4ed8' : (hero.rarity === 'Epic' ? '#6d28d9' : '#d97706');
+  const bgFill = hero.rarity === 'Rare' ? '#1e3a8a' : (hero.rarity === 'Epic' ? '#4c1d95' : '#78350f');
+  const initials = hero.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const url = portraitMap[hero.id] || '';
+
+  return `
+    <div class="relative shrink-0 overflow-hidden ${sizeCls}" style="width:${px}px;height:${px}px;border:2px solid ${borderColor};background:${bgFill};">
+      <svg viewBox="0 0 64 64" class="w-full h-full block" aria-hidden="true">
+        <rect width="64" height="64" fill="${bgFill}" />
+        <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
+      </svg>
+      ${url ? `<img src="${url}" alt="${escapeHtml(hero.name)}" loading="lazy" data-hero-id="${hero.id}" data-cand-idx="0" onerror="window.handlePortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+    </div>
+  `;
+}
+
+function renderPetAvatar(pet) {
+  const palette = {
+    Common: { border: '#475569', bg: '#334155' },
+    Uncommon: { border: '#0f766e', bg: '#115e59' },
+    Rare: { border: '#1d4ed8', bg: '#1e3a8a' },
+    Epic: { border: '#6d28d9', bg: '#4c1d95' },
+    Mythic: { border: '#d97706', bg: '#78350f' }
+  }[pet.rarity] || { border: '#475569', bg: '#334155' };
+  const initials = pet.name.split(/[\s-]+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const url = petPortraitMap[pet.id] || '';
+
+  return `
+    <div class="relative shrink-0 overflow-hidden" style="width:52px;height:52px;border:2px solid ${palette.border};background:${palette.bg};">
+      <svg viewBox="0 0 64 64" class="w-full h-full block" aria-hidden="true">
+        <rect width="64" height="64" fill="${palette.bg}" />
+        <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="22">${initials}</text>
+      </svg>
+      ${url ? `<img src="${url}" alt="${escapeHtml(pet.name)}" loading="lazy" data-pet-id="${pet.id}" data-cand-idx="0" onerror="window.handlePetPortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+    </div>
+  `;
+}
+
+/* =========================================================================
+   3. PRIVATE LOCAL STATE & STORAGE
+   ========================================================================= */
+const STORAGE_KEY = 'wos_heroes_planner_v3';
+
+function createEmptyGearSet(id, name) {
+  const pieces = {};
+  for (const troop of GEAR_TROOPS) {
+    pieces[troop] = {};
+    for (const slot of GEAR_SLOTS) {
+      pieces[troop][slot.id] = { rarity: 'Mythic', isLegendary: false, curLvl: 1, tgtLvl: 1, curMastery: 0, tgtMastery: 0 };
+    }
+  }
+  return { id, name, pieces };
+}
+
+function createEmptyChiefGear() {
+  return {
+    coat: { cur: 0, tgt: 0 },
+    pants: { cur: 0, tgt: 0 },
+    cap: { cur: 0, tgt: 0 },
+    watch: { cur: 0, tgt: 0 },
+    belt: { cur: 0, tgt: 0 },
+    weapon: { cur: 0, tgt: 0 }
+  };
+}
+
+function createEmptyChiefCharms() {
+  const out = {};
+  for (const grp of CHIEF_GEAR_GROUPS) {
+    for (const s of grp.slots) {
+      out[s.id] = [{ cur: 0, tgt: 0 }, { cur: 0, tgt: 0 }, { cur: 0, tgt: 0 }];
+    }
+  }
+  return out;
+}
+
+function createEmptyPets() {
+  const out = {};
+  for (const pet of PETS) {
+    out[pet.id] = { cur: 0, tgt: 0, curSkill: 0, tgtSkill: 0 };
+  }
+  return out;
+}
+
+function createEmptyFcBuildings() {
+  const buildings = {};
+  for (const b of FC_BUILDINGS) {
+    buildings[b.id] = { cur: 0, tgt: 0 };
+  }
+  return { speedBonusPct: 0, buildings };
+}
+
+function createEmptyExperts() {
+  const items = {};
+  for (const e of EXPERTS) {
+    items[e.id] = { curAff: 0, tgtAff: 0, curSkill: 0, tgtSkill: 0 };
+  }
+  return { speedBonusPct: 0, items };
+}
+
+function createEmptyWarAcademy() {
+  const branches = {};
+  for (const br of WA_BRANCHES) {
+    branches[br] = {};
+    for (const node of WA_NODE_TEMPLATES) {
+      branches[br][node.id] = { cur: 0, tgt: 0 };
+    }
+  }
+  return { tier: 't11', activeBranch: 'Infantry', scope: 'active', speedBonusPct: 0, branches };
+}
+
+function createEmptyInventory() {
+  const genWidgets = {};
+  for (let s = 1; s <= 18; s++) genWidgets['S' + s] = 0;
+  return {
+    xp: 0,
+    xp1k: 0,
+    xp5k: 0,
+    xp10k: 0,
+    xp50k: 0,
+    genShards: { Rare: 0, Epic: 0, Mythic: 0 },
+    explBooks: { Rare: 0, Epic: 0, Mythic: 0 },
+    expdBooks: { Rare: 0, Epic: 0, Mythic: 0 },
+    genWidgets,
+    heroShards: {},
+    heroWidgets: {},
+    gear: { xp: 0, comp10: 0, comp100: 0, grey: 0, green: 0, blue: 0, purple: 0, stones: 0, mithril: 0, mythicGear: 0 },
+    chiefGear: { alloy: 0, solution: 0, plans: 0, amber: 0, matChests: 0 },
+    chiefCharms: { guides: 0, designs: 0, secrets: 0 },
+    pets: { food: 0, food10: 0, manuals: 0, potions: 0, serums: 0 },
+    fc: { fc: 0, rfc: 0 },
+    experts: { compass: 0, heart: 0, sail: 0, commonSigils: 0, books: 0, specificSigils: {} },
+    warAcademy: { fcShards: 0, steel: 0 },
+    chests: { warChant: 0, warChantChoice: 'charmGuides', petAdv: 0, petAdvChoice: 'manuals' }
+  };
+}
+
+function createDefaultHeroProgress(hero) {
+  return {
+    level: 1,
+    levelTgt: null,
+    stars: null,
+    tier: 'T0',
+    shardTgt: null,
+    expl: Array(hero.skillSlots).fill(1),
+    explTgt: null,
+    expd: Array(hero.skillSlots).fill(1),
+    expdTgt: null,
+    widget: hero.hasWidget ? 0 : null,
+    widgetTgt: null
+  };
+}
+
+function createDefaultState() {
+  return {
+    theme: 'light',
+    seasonCap: 18,
+    heroes: {},
+    inventory: createEmptyInventory(),
+    gearSets: [createEmptyGearSet('set_1', 'Main March Set')],
+    activeGearSetId: 'set_1',
+    gearScope: 'active',
+    chiefGear: createEmptyChiefGear(),
+    chiefCharms: createEmptyChiefCharms(),
+    pets: createEmptyPets(),
+    fcBuildings: createEmptyFcBuildings(),
+    experts: createEmptyExperts(),
+    warAcademy: createEmptyWarAcademy(),
+    ui: {
+      activeTab: 'roster',
+      selectedHeroId: HEROES[0].id,
+      rosterSearch: '',
+      rosterGen: 'All',
+      rosterTroop: 'All',
+      rosterSort: 'gen_asc',
+      upgMode: 'planned',
+      upgSearch: '',
+      upgGen: 'All',
+      upgTroop: 'All',
+      upgOnlyPlanned: false,
+      invSubTab: 'resources',
+      invSearch: '',
+      invGen: 'All',
+      invOnlyOwned: false,
+      invWidgetSearch: '',
+      invWidgetGen: 'All',
+      invWidgetOnlyOwned: false
+    }
+  };
+}
+
+function normalizeInventory(raw) {
+  const base = createEmptyInventory();
+  if (!raw || typeof raw !== 'object') return base;
+  base.xp = Math.max(0, Number(raw.xp) || 0);
+  base.xp1k = Math.max(0, Number(raw.xp1k) || 0);
+  base.xp5k = Math.max(0, Number(raw.xp5k) || 0);
+  base.xp10k = Math.max(0, Number(raw.xp10k) || 0);
+  base.xp50k = Math.max(0, Number(raw.xp50k) || 0);
+  for (const r of ['Rare', 'Epic', 'Mythic']) {
+    base.genShards[r] = Math.max(0, Number(raw.genShards && raw.genShards[r]) || 0);
+    base.explBooks[r] = Math.max(0, Number(raw.explBooks && raw.explBooks[r]) || 0);
+    base.expdBooks[r] = Math.max(0, Number(raw.expdBooks && raw.expdBooks[r]) || 0);
+  }
+  for (let s = 1; s <= 18; s++) {
+    const k = 'S' + s;
+    base.genWidgets[k] = Math.max(0, Number(raw.genWidgets && raw.genWidgets[k]) || 0);
+  }
+  if (raw.heroShards && typeof raw.heroShards === 'object') {
+    for (const [k, v] of Object.entries(raw.heroShards)) {
+      const n = Math.max(0, Number(v) || 0);
+      if (n > 0) base.heroShards[k] = n;
+    }
+  }
+  if (raw.heroWidgets && typeof raw.heroWidgets === 'object') {
+    for (const [k, v] of Object.entries(raw.heroWidgets)) {
+      const n = Math.max(0, Number(v) || 0);
+      if (n > 0) base.heroWidgets[k] = n;
+    }
+  }
+  if (raw.gear && typeof raw.gear === 'object') {
+    base.gear.xp = Math.max(0, Number(raw.gear.xp) || 0);
+    base.gear.comp10 = Math.max(0, Number(raw.gear.comp10) || 0);
+    base.gear.comp100 = Math.max(0, Number(raw.gear.comp100) || 0);
+    base.gear.grey = Math.max(0, Number(raw.gear.grey) || 0);
+    base.gear.green = Math.max(0, Number(raw.gear.green) || 0);
+    base.gear.blue = Math.max(0, Number(raw.gear.blue) || 0);
+    base.gear.purple = Math.max(0, Number(raw.gear.purple) || 0);
+    base.gear.stones = Math.max(0, Number(raw.gear.stones) || 0);
+    base.gear.mithril = Math.max(0, Number(raw.gear.mithril) || 0);
+    base.gear.mythicGear = Math.max(0, Number(raw.gear.mythicGear) || 0);
+  }
+  if (raw.chiefGear && typeof raw.chiefGear === 'object') {
+    base.chiefGear.alloy = Math.max(0, Number(raw.chiefGear.alloy) || 0);
+    base.chiefGear.solution = Math.max(0, Number(raw.chiefGear.solution) || 0);
+    base.chiefGear.plans = Math.max(0, Number(raw.chiefGear.plans) || 0);
+    base.chiefGear.amber = Math.max(0, Number(raw.chiefGear.amber) || 0);
+    base.chiefGear.matChests = Math.max(0, Number(raw.chiefGear.matChests) || 0);
+  }
+  if (raw.chiefCharms && typeof raw.chiefCharms === 'object') {
+    base.chiefCharms.guides = Math.max(0, Number(raw.chiefCharms.guides) || 0);
+    base.chiefCharms.designs = Math.max(0, Number(raw.chiefCharms.designs) || 0);
+    base.chiefCharms.secrets = Math.max(0, Number(raw.chiefCharms.secrets) || 0);
+  }
+  if (raw.pets && typeof raw.pets === 'object') {
+    base.pets.food = Math.max(0, Number(raw.pets.food) || 0);
+    base.pets.food10 = Math.max(0, Number(raw.pets.food10) || 0);
+    base.pets.manuals = Math.max(0, Number(raw.pets.manuals) || 0);
+    base.pets.potions = Math.max(0, Number(raw.pets.potions) || 0);
+    base.pets.serums = Math.max(0, Number(raw.pets.serums) || 0);
+  }
+  if (raw.fc && typeof raw.fc === 'object') {
+    base.fc.fc = Math.max(0, Number(raw.fc.fc) || 0);
+    base.fc.rfc = Math.max(0, Number(raw.fc.rfc) || 0);
+  }
+  if (raw.experts && typeof raw.experts === 'object') {
+    base.experts.compass = Math.max(0, Number(raw.experts.compass) || 0);
+    base.experts.heart = Math.max(0, Number(raw.experts.heart) || 0);
+    base.experts.sail = Math.max(0, Number(raw.experts.sail) || 0);
+    base.experts.commonSigils = Math.max(0, Number(raw.experts.commonSigils) || 0);
+    base.experts.books = Math.max(0, Number(raw.experts.books) || 0);
+    if (raw.experts.specificSigils && typeof raw.experts.specificSigils === 'object') {
+      for (const [k, v] of Object.entries(raw.experts.specificSigils)) {
+        const n = Math.max(0, Number(v) || 0);
+        if (n > 0) base.experts.specificSigils[k] = n;
+      }
+    }
+  }
+  if (raw.warAcademy && typeof raw.warAcademy === 'object') {
+    base.warAcademy.fcShards = Math.max(0, Number(raw.warAcademy.fcShards) || 0);
+    base.warAcademy.steel = Math.max(0, Number(raw.warAcademy.steel) || 0);
+  }
+  if (raw.chests && typeof raw.chests === 'object') {
+    const validWc = ['charmGuides', 'charmDesigns', 'designPlans', 'stones', 'gearXp', 'mythicShards'];
+    const validPa = ['manuals', 'potions', 'serums'];
+    base.chests.warChant = Math.max(0, Number(raw.chests.warChant) || 0);
+    base.chests.warChantChoice = validWc.includes(raw.chests.warChantChoice) ? raw.chests.warChantChoice : 'charmGuides';
+    base.chests.petAdv = Math.max(0, Number(raw.chests.petAdv) || 0);
+    base.chests.petAdvChoice = validPa.includes(raw.chests.petAdvChoice) ? raw.chests.petAdvChoice : 'manuals';
+  }
+  return base;
+}
+
+function normalizeChiefGear(raw) {
+  const base = createEmptyChiefGear();
+  if (!raw || typeof raw !== 'object') return base;
+  for (const k of Object.keys(base)) {
+    const item = raw[k];
+    if (item && typeof item === 'object') {
+      const cur = Math.min(CG_MAX_IDX, Math.max(0, Number(item.cur) || 0));
+      const tgt = Math.min(CG_MAX_IDX, Math.max(cur, Number(item.tgt) || 0));
+      base[k] = { cur, tgt };
+    }
+  }
+  return base;
+}
+
+function normalizeChiefCharms(raw) {
+  const base = createEmptyChiefCharms();
+  if (!raw || typeof raw !== 'object') return base;
+  for (const k of Object.keys(base)) {
+    if (Array.isArray(raw[k])) {
+      base[k] = [0, 1, 2].map(i => {
+        const item = raw[k][i];
+        if (!item || typeof item !== 'object') return { cur: 0, tgt: 0 };
+        const cur = Math.min(CC_MAX_IDX, Math.max(0, Number(item.cur) || 0));
+        const tgt = Math.min(CC_MAX_IDX, Math.max(cur, Number(item.tgt) || 0));
+        return { cur, tgt };
+      });
+    }
+  }
+  return base;
+}
+
+function getPetLevelRange(skillLv, maxLv) {
+  const maxAdv = Math.floor(maxLv / 10);
+  const s = Math.min(maxAdv, Math.max(0, Number(skillLv) || 0));
+  if (s === 0) return { min: 0, max: 10 };
+  if (s >= maxAdv) return { min: maxLv, max: maxLv };
+  return { min: s * 10, max: (s + 1) * 10 };
+}
+
+function normalizePets(raw) {
+  const base = createEmptyPets();
+  if (!raw || typeof raw !== 'object') return base;
+  for (const pet of PETS) {
+    const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+    const maxAdv = Math.floor(maxLv / 10);
+    const item = raw[pet.id];
+    if (item && typeof item === 'object') {
+      const rawCur = Math.min(maxLv, Math.max(0, Number(item.cur) || 0));
+      const rawTgt = Math.min(maxLv, Math.max(rawCur, Number(item.tgt) || 0));
+
+      const inferredCurSkill = rawCur === 0 ? 0 : Math.min(maxAdv - 1, Math.floor((rawCur - 1) / 10));
+      const curSkill = item.curSkill !== undefined
+        ? Math.min(maxAdv, Math.max(0, Number(item.curSkill) || 0))
+        : inferredCurSkill;
+      const curRange = getPetLevelRange(curSkill, maxLv);
+      const cur = Math.min(curRange.max, Math.max(curRange.min, rawCur));
+
+      const inferredTgtSkill = rawTgt === 0 ? curSkill : Math.max(curSkill, Math.min(maxAdv - 1, Math.floor((rawTgt - 1) / 10)));
+      const tgtSkill = item.tgtSkill !== undefined
+        ? Math.min(maxAdv, Math.max(curSkill, Number(item.tgtSkill) || 0))
+        : inferredTgtSkill;
+      const tgtRange = getPetLevelRange(tgtSkill, maxLv);
+      const tgt = Math.min(tgtRange.max, Math.max(Math.max(cur, tgtRange.min), rawTgt));
+
+      base[pet.id] = { cur, tgt, curSkill, tgtSkill };
+    }
+  }
+  return base;
+}
+
+function normalizeFcBuildings(raw) {
+  const base = createEmptyFcBuildings();
+  if (!raw || typeof raw !== 'object') return base;
+  base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
+  const src = raw.buildings && typeof raw.buildings === 'object' ? raw.buildings : {};
+  for (const b of FC_BUILDINGS) {
+    const item = src[b.id];
+    if (item && typeof item === 'object') {
+      const cur = Math.min(b.maxIdx, Math.max(0, Number(item.cur) || 0));
+      const tgt = Math.min(b.maxIdx, Math.max(cur, Number(item.tgt) || 0));
+      base.buildings[b.id] = { cur, tgt };
+    }
+  }
+  return base;
+}
+
+function normalizeExperts(raw) {
+  const base = createEmptyExperts();
+  if (!raw || typeof raw !== 'object') return base;
+  base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
+  const src = raw.items && typeof raw.items === 'object' ? raw.items : {};
+  for (const e of EXPERTS) {
+    const it = src[e.id];
+    if (it && typeof it === 'object') {
+      const curAff = Math.min(100, Math.max(0, Number(it.curAff) || 0));
+      const tgtAff = Math.min(100, Math.max(curAff, Number(it.tgtAff) || 0));
+      const curSkill = Math.min(10, Math.max(0, Number(it.curSkill) || 0));
+      const tgtSkill = Math.min(10, Math.max(curSkill, Number(it.tgtSkill) || 0));
+      base.items[e.id] = { curAff, tgtAff, curSkill, tgtSkill };
+    }
+  }
+  return base;
+}
+
+function normalizeWarAcademy(raw) {
+  const base = createEmptyWarAcademy();
+  if (!raw || typeof raw !== 'object') return base;
+  base.tier = raw.tier === 't12' ? 't12' : 't11';
+  base.activeBranch = WA_BRANCHES.includes(raw.activeBranch) ? raw.activeBranch : 'Infantry';
+  base.scope = raw.scope === 'all' ? 'all' : 'active';
+  base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
+  const src = raw.branches && typeof raw.branches === 'object' ? raw.branches : {};
+  for (const br of WA_BRANCHES) {
+    const brSrc = src[br] && typeof src[br] === 'object' ? src[br] : {};
+    for (const node of WA_NODE_TEMPLATES) {
+      const it = brSrc[node.id];
+      if (it && typeof it === 'object') {
+        const cur = Math.min(node.maxLv, Math.max(0, Number(it.cur) || 0));
+        const tgt = Math.min(node.maxLv, Math.max(cur, Number(it.tgt) || 0));
+        base.branches[br][node.id] = { cur, tgt };
+      }
+    }
+  }
+  return base;
+}
+
+function loadState() {
+  const def = createDefaultState();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem('wos_heroes_planner_v2');
+    if (!raw) return def;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return def;
+
+    const merged = {
+      ...def,
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      seasonCap: Math.min(18, Math.max(1, Number(parsed.seasonCap) || 18)),
+      heroes: (parsed.heroes && typeof parsed.heroes === 'object') ? parsed.heroes : {},
+      inventory: normalizeInventory(parsed.inventory),
+      gearSets: (Array.isArray(parsed.gearSets) && parsed.gearSets.length > 0) ? parsed.gearSets : def.gearSets,
+      activeGearSetId: parsed.activeGearSetId || def.activeGearSetId,
+      gearScope: parsed.gearScope === 'all' ? 'all' : 'active',
+      chiefGear: normalizeChiefGear(parsed.chiefGear),
+      chiefCharms: normalizeChiefCharms(parsed.chiefCharms),
+      pets: normalizePets(parsed.pets),
+      fcBuildings: normalizeFcBuildings(parsed.fcBuildings),
+      experts: normalizeExperts(parsed.experts),
+      warAcademy: normalizeWarAcademy(parsed.warAcademy),
+      ui: { ...def.ui, ...(parsed.ui && typeof parsed.ui === 'object' ? parsed.ui : {}) }
+    };
+    if (!merged.gearSets.some(s => s.id === merged.activeGearSetId)) {
+      merged.activeGearSetId = merged.gearSets[0].id;
+    }
+    return merged;
+  } catch (e) {
+    return def;
+  }
+}
+
+let state = loadState();
+
+function saveState() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+function getHeroProgress(heroId) {
+  const hero = HERO_MAP[heroId];
+  const base = createDefaultHeroProgress(hero);
+  const saved = state.heroes[heroId];
+  if (!saved) return base;
+
+  const expl = Array.isArray(saved.expl) ? saved.expl.slice(0, hero.skillSlots) : base.expl.slice();
+  while (expl.length < hero.skillSlots) expl.push(1);
+  const expd = Array.isArray(saved.expd) ? saved.expd.slice(0, hero.skillSlots) : base.expd.slice();
+  while (expd.length < hero.skillSlots) expd.push(1);
+
+  return {
+    level: Math.min(80, Math.max(1, Number(saved.level) || 1)),
+    levelTgt: saved.levelTgt ? Math.min(80, Math.max(1, Number(saved.levelTgt))) : null,
+    stars: (saved.stars === null || saved.stars === undefined || saved.stars === '') ? null : Math.min(5, Math.max(0, Number(saved.stars))),
+    tier: saved.tier && /^T[0-5]$/.test(saved.tier) ? saved.tier : 'T0',
+    shardTgt: saved.shardTgt && SHARD_INDEX[saved.shardTgt] !== undefined ? saved.shardTgt : null,
+    expl: expl.map(v => Math.min(5, Math.max(1, Number(v) || 1))),
+    explTgt: saved.explTgt ? Math.min(5, Math.max(1, Number(saved.explTgt))) : null,
+    expd: expd.map(v => Math.min(5, Math.max(1, Number(v) || 1))),
+    expdTgt: saved.expdTgt ? Math.min(5, Math.max(1, Number(saved.expdTgt))) : null,
+    widget: hero.hasWidget ? Math.min(10, Math.max(0, Number(saved.widget) || 0)) : null,
+    widgetTgt: (hero.hasWidget && saved.widgetTgt !== null && saved.widgetTgt !== undefined && saved.widgetTgt !== '')
+      ? Math.min(10, Math.max(0, Number(saved.widgetTgt)))
+      : null
+  };
+}
+
+function updateHeroProgress(heroId, updater) {
+  const cur = getHeroProgress(heroId);
+  const next = updater(cur);
+  if (next.stars === 5) next.tier = 'T0';
+  state.heroes[heroId] = next;
+  saveState();
+  renderActiveTab();
+}
+
+/* =========================================================================
+   4. CALCULATIONS & FORMATTING HELPERS
+   ========================================================================= */
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function fmtNum(n) {
+  return Math.round(Number(n) || 0).toLocaleString('en-US');
+}
+
+function fmtCompact(n) {
+  const v = Number(n) || 0;
+  if (v >= 1000000) return (v / 1000000).toFixed(2).replace(/\.00$/, '') + 'M';
+  if (v >= 10000) return (v / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+  return fmtNum(v);
+}
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s === 0) return '0h';
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+function getTotalOwnedHeroXp(inv) {
+  if (!inv) return 0;
+  return (Number(inv.xp) || 0)
+    + (Number(inv.xp1k) || 0) * 1000
+    + (Number(inv.xp5k) || 0) * 5000
+    + (Number(inv.xp10k) || 0) * 10000
+    + (Number(inv.xp50k) || 0) * 50000;
+}
+
+function getSpareGearFodderXp(inv) {
+  const g = inv && inv.gear;
+  if (!g) return 0;
+  return (Number(g.grey) || 0) * 10
+    + (Number(g.green) || 0) * 30
+    + (Number(g.blue) || 0) * 60
+    + (Number(g.purple) || 0) * 150;
+}
+
+function getTotalOwnedGearXp(inv) {
+  const g = inv && inv.gear;
+  if (!g) return 0;
+  const wc = getWarChantYield(inv);
+  return (Number(g.xp) || 0)
+    + (Number(g.comp10) || 0) * 10
+    + (Number(g.comp100) || 0) * 100
+    + getSpareGearFodderXp(inv)
+    + wc.gearXp;
+}
+
+function getTotalOwnedPetFood(inv) {
+  const p = inv && inv.pets;
+  if (!p) return 0;
+  return (Number(p.food) || 0) + (Number(p.food10) || 0) * 10;
+}
+
+function getTotalOwnedExpertAffinity(inv) {
+  const e = inv && inv.experts;
+  if (!e) return 0;
+  return (Number(e.compass) || 0) * 10
+    + (Number(e.heart) || 0) * 100
+    + (Number(e.sail) || 0) * 1000;
+}
+
+function getEffectiveChiefGearOwned(inv) {
+  const cg = (inv && inv.chiefGear) || {};
+  const chests = Math.max(0, Number(cg.matChests) || 0);
+  const wc = getWarChantYield(inv);
+  return {
+    alloy: (Number(cg.alloy) || 0) + chests * 400,
+    solution: (Number(cg.solution) || 0) + chests * 4,
+    plans: (Number(cg.plans) || 0) + chests * 1 + wc.designPlans,
+    amber: Number(cg.amber) || 0,
+    matChests: chests,
+    wcPlans: wc.designPlans
+  };
+}
+
+function getWarChantYield(inv) {
+  const ch = (inv && inv.chests) || {};
+  const qty = Math.max(0, Number(ch.warChant) || 0);
+  const choice = ch.warChantChoice || 'charmGuides';
+  return {
+    qty,
+    choice,
+    charmGuides: choice === 'charmGuides' ? qty * 4 : 0,
+    charmDesigns: choice === 'charmDesigns' ? qty * 4 : 0,
+    designPlans: choice === 'designPlans' ? qty * 6 : 0,
+    stones: choice === 'stones' ? qty * 3 : 0,
+    gearXp: choice === 'gearXp' ? qty * 500 : 0,
+    mythicShards: choice === 'mythicShards' ? qty * 2 : 0
+  };
+}
+
+function getPetAdvChestYield(inv) {
+  const ch = (inv && inv.chests) || {};
+  const qty = Math.max(0, Number(ch.petAdv) || 0);
+  const choice = ch.petAdvChoice || 'manuals';
+  return {
+    qty,
+    choice,
+    manuals: choice === 'manuals' ? qty * 7 : 0,
+    potions: choice === 'potions' ? qty * 2 : 0,
+    serums: choice === 'serums' ? qty * 1 : 0
+  };
+}
+
+function getVisibleSections() {
+  return SECTIONS.filter(s => s.minSeason <= state.seasonCap);
+}
+
+function getAvailableHeroes() {
+  return HEROES.filter(h => h.seasonNum === 0 || h.seasonNum <= state.seasonCap);
+}
+
+function getAvailableGenerations() {
+  const gens = ['Rare', 'Epic', 'VIP'];
+  for (let s = 1; s <= state.seasonCap; s++) gens.push('S' + s);
+  return gens;
+}
+
+function getAvailablePets() {
+  return PETS.filter(p => p.minSeason <= state.seasonCap);
+}
+
+function getAvailableExperts() {
+  return EXPERTS.filter(e => e.minSeason <= state.seasonCap);
+}
+
+function formatStarsSummary(stars, tier) {
+  if (stars === null || stars === undefined) return '○○○○○ (Locked)';
+  const filled = '★'.repeat(stars);
+  const empty = '☆'.repeat(5 - stars);
+  return stars === 5 ? `${filled} (Max)` : `${filled}${empty} ${tier}`;
+}
+
+function renderStarsAndTiersVisual(stars, tier) {
+  const isLocked = stars === null || stars === undefined;
+  const filledStars = isLocked ? 0 : Math.min(5, Math.max(0, Number(stars) || 0));
+  const tierNum = isLocked ? 0 : (filledStars === 5 ? 5 : Math.min(5, Math.max(0, parseInt(String(tier || 'T0').replace(/^T/i, ''), 10) || 0)));
+
+  const starIcons = Array.from({ length: 5 }, (_, i) => {
+    const filled = i < filledStars;
+    return `<svg width="14" height="14" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="${filled ? '#eab308' : 'none'}" stroke="${filled ? '#ca8a04' : 'var(--border-strong)'}" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+  }).join('');
+
+  const tierCircles = Array.from({ length: 5 }, (_, i) => {
+    const filled = !isLocked && i < tierNum;
+    return `<svg width="10" height="10" class="w-2.5 h-2.5 shrink-0" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="${filled ? '#eab308' : 'transparent'}" stroke="${filled ? '#ca8a04' : 'var(--border-strong)'}" stroke-width="1.6"></circle></svg>`;
+  }).join('');
+
+  const statusLabel = isLocked ? 'Locked' : (filledStars === 5 ? '5★ Max' : `${filledStars}★ ${tier}`);
+  return `
+    <div class="inline-flex items-center gap-2">
+      <div class="inline-flex flex-col items-center gap-1" title="${statusLabel}">
+        <div class="inline-flex items-center gap-0.5">${starIcons}</div>
+        <div class="inline-flex items-center gap-1">${tierCircles}</div>
+      </div>
+      <span class="text-[10px] sm:text-[11px] font-bold t-muted">${statusLabel}</span>
+    </div>
+  `;
+}
+
+function calcHeroStats(hero, p) {
+  const curXp = HERO_XP_CUM[p.level - 1];
+  const maxXpRem = MAX_HERO_XP - curXp;
+  const planXp = (p.levelTgt && p.levelTgt > p.level) ? (HERO_XP_CUM[p.levelTgt - 1] - curXp) : 0;
+
+  const curShardIdx = p.stars === null ? -1 : (SHARD_INDEX[`${p.stars}${p.tier}`] ?? -1);
+  const curShards = curShardIdx < 0 ? 0 : SHARD_CUMULATIVE[curShardIdx];
+  const maxShardsRem = MAX_SHARDS - curShards;
+  const tgtShardIdx = p.shardTgt ? (SHARD_INDEX[p.shardTgt] ?? -1) : -1;
+  const planShards = tgtShardIdx > curShardIdx ? (SHARD_CUMULATIVE[tgtShardIdx] - curShards) : 0;
+
+  const maxSkillTotal = hero.skillSlots * 165;
+  let curExpl = 0, planExpl = 0;
+  for (const lv of p.expl) {
+    curExpl += SKILL_BOOKS_CUM[lv - 1];
+    if (p.explTgt && p.explTgt > lv) planExpl += SKILL_BOOKS_CUM[p.explTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
+  }
+  const maxExplRem = maxSkillTotal - curExpl;
+
+  let curExpd = 0, planExpd = 0;
+  for (const lv of p.expd) {
+    curExpd += SKILL_BOOKS_CUM[lv - 1];
+    if (p.expdTgt && p.expdTgt > lv) planExpd += SKILL_BOOKS_CUM[p.expdTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
+  }
+  const maxExpdRem = maxSkillTotal - curExpd;
+
+  let curWid = 0, maxWidRem = 0, planWid = 0;
+  if (hero.hasWidget) {
+    curWid = WIDGET_CUM[p.widget || 0];
+    maxWidRem = MAX_WIDGETS - curWid;
+    if (p.widgetTgt !== null && p.widgetTgt > (p.widget || 0)) {
+      planWid = WIDGET_CUM[p.widgetTgt] - curWid;
+    }
+  }
+
+  const parts = [
+    curXp / MAX_HERO_XP,
+    curShards / MAX_SHARDS,
+    curExpl / maxSkillTotal,
+    curExpd / maxSkillTotal
+  ];
+  if (hero.hasWidget) parts.push(curWid / MAX_WIDGETS);
+  const progressPct = Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100);
+  const hasPlan = (planXp + planShards + planExpl + planExpd + planWid) > 0;
+
+  return {
+    curXp, maxXpRem, planXp,
+    curShards, maxShardsRem, planShards,
+    curExpl, maxExplRem, planExpl,
+    curExpd, maxExpdRem, planExpd,
+    curWid, maxWidRem, planWid,
+    progressPct,
+    hasPlan,
+    isLocked: p.stars === null
+  };
+}
+
+function normalizeGearPiece(piece, redAllowed) {
+  const validRarities = ['Uncommon', 'Rare', 'Epic', 'Mythic'];
+  const rarity = validRarities.includes(piece && piece.rarity) ? piece.rarity : 'Mythic';
+  const isMythic = rarity === 'Mythic';
+  const inferredRed = piece && piece.isLegendary !== undefined
+    ? !!piece.isLegendary
+    : ((Number(piece && piece.curLvl) || 0) > 100 || (Number(piece && piece.tgtLvl) || 0) > 100);
+  const isLegendary = isMythic && redAllowed && inferredRed;
+
+  const minLvl = isLegendary ? 101 : 1;
+  const maxLvl = isLegendary ? 200 : 100;
+  const maxMast = isLegendary ? 20 : 10;
+  const curLvl = Math.min(maxLvl, Math.max(minLvl, Number(piece && piece.curLvl) || minLvl));
+  const tgtLvl = Math.min(maxLvl, Math.max(curLvl, Number(piece && piece.tgtLvl) || curLvl));
+
+  const canCurMast = isMythic && curLvl >= 100;
+  const canTgtMast = isMythic && tgtLvl >= 100;
+  const curMastery = canCurMast ? Math.min(maxMast, Math.max(0, Number(piece && piece.curMastery) || 0)) : 0;
+  const tgtMastery = canTgtMast ? Math.min(maxMast, Math.max(curMastery, Number(piece && piece.tgtMastery) || 0)) : 0;
+
+  return { rarity, isMythic, isLegendary, minLvl, maxLvl, maxMast, curLvl, tgtLvl, canCurMast, canTgtMast, curMastery, tgtMastery };
+}
+
+function calcGearPieceCost(piece, redAllowed) {
+  const n = normalizeGearPiece(piece, redAllowed);
+  const xp = GEAR_XP_CUM[n.tgtLvl] - GEAR_XP_CUM[n.curLvl];
+  const stones = n.isMythic ? (MASTERY_STONES_CUM[n.tgtMastery] - MASTERY_STONES_CUM[n.curMastery]) : 0;
+  let mythicGear = n.isMythic ? (MASTERY_GEAR_CUM[n.tgtMastery] - MASTERY_GEAR_CUM[n.curMastery]) : 0;
+  let mithril = 0;
+
+  if (n.isLegendary) {
+    if (n.curLvl <= 100 && n.tgtLvl > 100) mythicGear += 2;
+    for (const g of RED_GATES) {
+      if (n.curLvl < g.level && n.tgtLvl >= g.level) {
+        mithril += g.mithril;
+        mythicGear += g.mythicGear;
+      }
+    }
+  }
+  return { xp, stones, mithril, mythicGear };
+}
+
+function calcPetCost(pet, curLv, tgtLv, curSkill, tgtSkill) {
+  const cfg = PET_RARITY_DATA[pet.rarity];
+  const maxAdv = Math.floor(cfg.maxLv / 10);
+  const c = Math.min(cfg.maxLv, Math.max(0, Number(curLv) || 0));
+  const t = Math.min(cfg.maxLv, Math.max(c, Number(tgtLv) || 0));
+  const cS = Math.min(maxAdv, Math.max(0, Number(curSkill) || 0));
+  const tS = Math.min(maxAdv, Math.max(cS, Number(tgtSkill) || 0));
+
+  let food = 0, manuals = 0, potions = 0, serums = 0, advScore = 0;
+
+  // 1. Pet Food depends strictly on level range (c -> t)
+  if (t > c) {
+    for (const [bStart, bEnd, bFood] of cfg.brackets) {
+      const effStart = bStart === 1 ? 0 : bStart;
+      if (t <= effStart || c >= bEnd) continue;
+      const lo = Math.max(c, effStart);
+      const hi = Math.min(t, bEnd);
+      const span = bEnd - effStart;
+      food += Math.round(bFood * ((hi - lo) / span));
+    }
+  }
+
+  // 2. Advancement materials depend strictly on Skill / Advancement steps (cS -> tS)
+  for (let i = cS; i < tS; i++) {
+    const bracket = cfg.brackets[i];
+    if (!bracket) continue;
+    manuals += bracket[3];
+    potions += bracket[4];
+    serums += bracket[5];
+    advScore += bracket[6];
+  }
+
+  return { food, manuals, potions, serums, advScore };
+}
+
+function calcExpertCost(exp, prog) {
+  const cA = Math.min(100, Math.max(0, Number(prog.curAff) || 0));
+  const tA = Math.min(100, Math.max(cA, Number(prog.tgtAff) || 0));
+  const cS = Math.min(10, Math.max(0, Number(prog.curSkill) || 0));
+  const tS = Math.min(10, Math.max(cS, Number(prog.tgtSkill) || 0));
+
+  const wSum = EXP_AFFINITY_WEIGHTS.reduce((a, b) => a + b, 0);
+  let affinity = 0, sigils = 0;
+  for (let i = 0; i < 10; i++) {
+    const bStart = i * 10;
+    const bEnd = (i + 1) * 10;
+    if (tA > bStart && cA < bEnd) {
+      const lo = Math.max(cA, bStart);
+      const hi = Math.min(tA, bEnd);
+      affinity += Math.round((exp.totalAffinity * (EXP_AFFINITY_WEIGHTS[i] / wSum)) * ((hi - lo) / 10));
+    }
+    if (cA < bEnd && tA >= bEnd) {
+      sigils += exp.sigilSteps[i];
+    }
+  }
+
+  const swSum = EXP_SKILL_WEIGHTS.reduce((a, b) => a + b, 0);
+  let books = 0, baseSec = 0;
+  for (let lv = cS; lv < tS; lv++) {
+    const frac = EXP_SKILL_WEIGHTS[lv] / swSum;
+    books += Math.round(exp.totalBooks * frac);
+    baseSec += Math.round(exp.totalDays * 86400 * frac);
+  }
+  return { affinity, sigils, books, baseSec };
+}
+
+function formatGearLevelLabel(lv) {
+  if (lv <= 0) return 'Lv. 0';
+  if (lv <= 100) return `Lv. ${lv}`;
+  return `Red +${lv - 100}`;
+}
+
+/* =========================================================================
+   5. THEME, NAVIGATION & HEADER CONTROLS
+   ========================================================================= */
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.theme);
+  const isDark = state.theme === 'dark';
+  const lightBtn = document.getElementById('theme-light-btn');
+  const darkBtn = document.getElementById('theme-dark-btn');
+  if (lightBtn) {
+    lightBtn.setAttribute('aria-pressed', String(!isDark));
+    lightBtn.style.backgroundColor = !isDark ? 'var(--accent)' : 'var(--bg-sub)';
+    lightBtn.style.color = !isDark ? 'var(--accent-text)' : 'var(--text-muted)';
+  }
+  if (darkBtn) {
+    darkBtn.setAttribute('aria-pressed', String(isDark));
+    darkBtn.style.backgroundColor = isDark ? 'var(--accent)' : 'var(--bg-sub)';
+    darkBtn.style.color = isDark ? 'var(--accent-text)' : 'var(--text-muted)';
+  }
+}
+
+function renderSectionDropdown() {
+  const sel = document.getElementById('tab-select');
+  if (!sel) return;
+  const visible = getVisibleSections();
+  if (!visible.some(s => s.id === state.ui.activeTab)) {
+    state.ui.activeTab = visible[0].id;
+  }
+  sel.innerHTML = visible.map((s, i) => `<option value="${s.id}" ${state.ui.activeTab === s.id ? 'selected' : ''}>${i + 1}. ${s.label}</option>`).join('');
+}
+
+function switchTab(tabId) {
+  const visible = getVisibleSections();
+  if (!visible.some(s => s.id === tabId)) tabId = 'roster';
+  state.ui.activeTab = tabId;
+  saveState();
+
+  for (const sec of SECTIONS) {
+    const el = document.getElementById(`view-${sec.id}`);
+    if (el) el.classList.toggle('hidden', sec.id !== tabId);
+  }
+  renderSectionDropdown();
+  renderActiveTab();
+}
+
+function renderActiveTab() {
+  const tab = state.ui.activeTab;
+  if (tab === 'roster') renderRosterTab();
+  else if (tab === 'upgrades') renderUpgradesTab();
+  else if (tab === 'gear') renderGearTab();
+  else if (tab === 'chief-gear') renderChiefGearTab();
+  else if (tab === 'chief-charms') renderChiefCharmsTab();
+  else if (tab === 'pets') renderPetsTab();
+  else if (tab === 'fc-buildings') renderFcBuildingsTab();
+  else if (tab === 'experts') renderExpertsTab();
+  else if (tab === 'war-academy') renderWarAcademyTab();
+  else if (tab === 'inventory') renderInventoryTab();
+}
+
+function initHeaderControls() {
+  // Season Cap Selector
+  const seasonSel = document.getElementById('season-cap-select');
+  seasonSel.innerHTML = Array.from({ length: 18 }, (_, i) => {
+    const s = i + 1;
+    return `<option value="${s}" ${state.seasonCap === s ? 'selected' : ''}>S${s}</option>`;
+  }).join('');
+  seasonSel.addEventListener('change', e => {
+    state.seasonCap = Math.min(18, Math.max(1, Number(e.target.value) || 18));
+    const avail = getAvailableHeroes();
+    if (!avail.some(h => h.id === state.ui.selectedHeroId) && avail.length > 0) {
+      state.ui.selectedHeroId = avail[0].id;
+    }
+    saveState();
+    switchTab(state.ui.activeTab);
+  });
+
+  // Theme Toggle (Sun = Light Mode, Moon = Dark Mode)
+  const lightThemeBtn = document.getElementById('theme-light-btn');
+  const darkThemeBtn = document.getElementById('theme-dark-btn');
+  if (lightThemeBtn) {
+    lightThemeBtn.addEventListener('click', () => {
+      if (state.theme === 'light') return;
+      state.theme = 'light';
+      saveState();
+      applyTheme();
+    });
+  }
+  if (darkThemeBtn) {
+    darkThemeBtn.addEventListener('click', () => {
+      if (state.theme === 'dark') return;
+      state.theme = 'dark';
+      saveState();
+      applyTheme();
+    });
+  }
+
+  // Section Dropdown
+  document.getElementById('tab-select').addEventListener('change', e => {
+    switchTab(e.target.value);
+  });
+
+  // Clickable Portrait Status Badge (forces fresh GitHub scan)
+  const portraitBadge = document.getElementById('portrait-status-badge');
+  if (portraitBadge) {
+    portraitBadge.addEventListener('click', () => {
+      try { window.sessionStorage.removeItem(PORTRAIT_CACHE_KEY); } catch (e) {}
+      setPortraitStatus('Portraits: Refreshing...');
+      loadGitHubPortraits(true);
+    });
+  }
+
+  // Export JSON
+  document.getElementById('export-btn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wos_upgrades_backup_S${state.seasonCap}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Backup JSON exported');
+  });
+
+  // Import JSON
+  const importInput = document.getElementById('import-file-input');
+  document.getElementById('import-btn').addEventListener('click', () => importInput.click());
+  importInput.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ''));
+        if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        state = loadState();
+        seasonSel.value = String(state.seasonCap);
+        applyTheme();
+        switchTab(state.ui.activeTab);
+        showToast('Backup JSON imported');
+      } catch (err) {
+        showToast('Import failed: invalid JSON');
+      }
+      importInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // Clear All Data Modal
+  const clearModal = document.getElementById('clear-modal');
+  document.getElementById('clear-all-btn').addEventListener('click', () => {
+    clearModal.classList.remove('hidden');
+    clearModal.classList.add('flex');
+  });
+  document.getElementById('clear-cancel-btn').addEventListener('click', () => {
+    clearModal.classList.add('hidden');
+    clearModal.classList.remove('flex');
+  });
+  document.getElementById('clear-confirm-btn').addEventListener('click', () => {
+    const keepTheme = state.theme;
+    const keepSeason = state.seasonCap;
+    state = createDefaultState();
+    state.theme = keepTheme;
+    state.seasonCap = keepSeason;
+    saveState();
+    clearModal.classList.add('hidden');
+    clearModal.classList.remove('flex');
+    switchTab('roster');
+    showToast('All user data cleared');
+  });
+
+  // Rename Gear Set Modal
+  const renameModal = document.getElementById('rename-modal');
+  const renameInput = document.getElementById('rename-input');
+  document.getElementById('gear-rename-set').addEventListener('click', () => {
+    const active = state.gearSets.find(s => s.id === state.activeGearSetId);
+    if (!active) return;
+    renameInput.value = active.name;
+    renameModal.classList.remove('hidden');
+    renameModal.classList.add('flex');
+    renameInput.focus();
+  });
+  document.getElementById('rename-cancel-btn').addEventListener('click', () => {
+    renameModal.classList.add('hidden');
+    renameModal.classList.remove('flex');
+  });
+  document.getElementById('rename-save-btn').addEventListener('click', () => {
+    const active = state.gearSets.find(s => s.id === state.activeGearSetId);
+    const val = renameInput.value.trim();
+    if (active && val) {
+      active.name = val;
+      saveState();
+      renderGearTab();
+    }
+    renameModal.classList.add('hidden');
+    renameModal.classList.remove('flex');
+  });
+
+  // Roster Filter Events
+  document.getElementById('roster-search').addEventListener('input', e => {
+    state.ui.rosterSearch = e.target.value;
+    saveState();
+    renderRosterListOnly();
+  });
+  document.getElementById('roster-sort').addEventListener('change', e => {
+    state.ui.rosterSort = e.target.value;
+    saveState();
+    renderRosterListOnly();
+  });
+
+  // Upgrades Tab Controls
+  document.getElementById('upg-mode-planned').addEventListener('click', () => {
+    state.ui.upgMode = 'planned';
+    saveState();
+    renderUpgradesTab();
+  });
+  document.getElementById('upg-mode-max').addEventListener('click', () => {
+    state.ui.upgMode = 'max';
+    saveState();
+    renderUpgradesTab();
+  });
+  document.getElementById('clear-wanted-btn').addEventListener('click', () => {
+    for (const h of HEROES) {
+      if (state.heroes[h.id]) {
+        state.heroes[h.id].levelTgt = null;
+        state.heroes[h.id].shardTgt = null;
+        state.heroes[h.id].explTgt = null;
+        state.heroes[h.id].expdTgt = null;
+        state.heroes[h.id].widgetTgt = null;
+      }
+    }
+    saveState();
+    renderUpgradesTab();
+    showToast('All wanted targets cleared');
+  });
+  document.getElementById('upg-search').addEventListener('input', e => {
+    state.ui.upgSearch = e.target.value;
+    renderUpgradesTab();
+  });
+  document.getElementById('upg-gen-filter').addEventListener('change', e => {
+    state.ui.upgGen = e.target.value;
+    renderUpgradesTab();
+  });
+  document.getElementById('upg-troop-filter').addEventListener('change', e => {
+    state.ui.upgTroop = e.target.value;
+    renderUpgradesTab();
+  });
+  document.getElementById('upg-only-planned').addEventListener('change', e => {
+    state.ui.upgOnlyPlanned = e.target.checked;
+    renderUpgradesTab();
+  });
+
+  // Hero Gear Controls
+  document.getElementById('gear-set-select').addEventListener('change', e => {
+    state.activeGearSetId = e.target.value;
+    saveState();
+    renderGearTab();
+  });
+  document.getElementById('gear-add-set').addEventListener('click', () => {
+    const id = 'set_' + Date.now();
+    state.gearSets.push(createEmptyGearSet(id, `Gear Set ${state.gearSets.length + 1}`));
+    state.activeGearSetId = id;
+    saveState();
+    renderGearTab();
+  });
+  document.getElementById('gear-dup-set').addEventListener('click', () => {
+    const active = state.gearSets.find(s => s.id === state.activeGearSetId);
+    if (!active) return;
+    const copy = JSON.parse(JSON.stringify(active));
+    copy.id = 'set_' + Date.now();
+    copy.name = active.name + ' (Copy)';
+    state.gearSets.push(copy);
+    state.activeGearSetId = copy.id;
+    saveState();
+    renderGearTab();
+  });
+  document.getElementById('gear-del-set').addEventListener('click', () => {
+    if (state.gearSets.length <= 1) {
+      showToast('At least one gear set is required');
+      return;
+    }
+    state.gearSets = state.gearSets.filter(s => s.id !== state.activeGearSetId);
+    state.activeGearSetId = state.gearSets[0].id;
+    saveState();
+    renderGearTab();
+  });
+  document.getElementById('gear-scope-active').addEventListener('click', () => {
+    state.gearScope = 'active';
+    saveState();
+    renderGearTab();
+  });
+  document.getElementById('gear-scope-all').addEventListener('click', () => {
+    state.gearScope = 'all';
+    saveState();
+    renderGearTab();
+  });
+  document.getElementById('gear-max-set').addEventListener('click', () => {
+    const active = state.gearSets.find(s => s.id === state.activeGearSetId);
+    if (!active) return;
+    const redAllowed = state.seasonCap >= 2;
+    const maxL = redAllowed ? 200 : 100;
+    const maxM = redAllowed ? 20 : 10;
+    for (const troop of GEAR_TROOPS) {
+      for (const slot of GEAR_SLOTS) {
+        const p = active.pieces[troop][slot.id];
+        p.rarity = 'Mythic';
+        p.isLegendary = redAllowed;
+        p.tgtLvl = maxL;
+        p.tgtMastery = maxM;
+      }
+    }
+    saveState();
+    renderGearTab();
+  });
+  document.getElementById('gear-reset-set').addEventListener('click', () => {
+    const idx = state.gearSets.findIndex(s => s.id === state.activeGearSetId);
+    if (idx < 0) return;
+    const name = state.gearSets[idx].name;
+    state.gearSets[idx] = createEmptyGearSet(state.activeGearSetId, name);
+    saveState();
+    renderGearTab();
+  });
+
+  // Chief Gear Controls
+  document.getElementById('cg-max-all').addEventListener('click', () => {
+    const capIdx = state.seasonCap >= 3 ? CG_MAX_IDX : CG_MYTHIC_MAX_IDX;
+    for (const k of Object.keys(state.chiefGear)) {
+      state.chiefGear[k].tgt = capIdx;
+    }
+    saveState();
+    renderChiefGearTab();
+  });
+  document.getElementById('cg-reset-all').addEventListener('click', () => {
+    state.chiefGear = createEmptyChiefGear();
+    saveState();
+    renderChiefGearTab();
+  });
+
+  // Chief Charms Controls
+  document.getElementById('cc-max-all').addEventListener('click', () => {
+    for (const k of Object.keys(state.chiefCharms)) {
+      for (const slot of state.chiefCharms[k]) slot.tgt = CC_MAX_IDX;
+    }
+    saveState();
+    renderChiefCharmsTab();
+  });
+  document.getElementById('cc-reset-all').addEventListener('click', () => {
+    state.chiefCharms = createEmptyChiefCharms();
+    saveState();
+    renderChiefCharmsTab();
+  });
+
+  // Pets Controls
+  document.getElementById('pets-max-all').addEventListener('click', () => {
+    for (const pet of getAvailablePets()) {
+      const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+      const maxAdv = Math.floor(maxLv / 10);
+      state.pets[pet.id].tgt = maxLv;
+      state.pets[pet.id].tgtSkill = maxAdv;
+    }
+    saveState();
+    renderPetsTab();
+  });
+  document.getElementById('pets-reset-all').addEventListener('click', () => {
+    state.pets = createEmptyPets();
+    saveState();
+    renderPetsTab();
+  });
+
+  // Fire Crystal Buildings Controls
+  document.getElementById('fc-speed-input').addEventListener('input', e => {
+    state.fcBuildings.speedBonusPct = Math.min(1000, Math.max(0, Number(e.target.value) || 0));
+    saveState();
+    renderFcBuildingsTab();
+  });
+  document.getElementById('fc-max-all').addEventListener('click', () => {
+    for (const b of FC_BUILDINGS) {
+      if (b.minSeason <= state.seasonCap) {
+        state.fcBuildings.buildings[b.id].tgt = getMaxStepIdxForBuilding(b, state.seasonCap);
+      }
+    }
+    saveState();
+    renderFcBuildingsTab();
+  });
+  document.getElementById('fc-reset-all').addEventListener('click', () => {
+    state.fcBuildings = createEmptyFcBuildings();
+    saveState();
+    renderFcBuildingsTab();
+  });
+
+  // Experts Controls
+  document.getElementById('exp-speed-input').addEventListener('input', e => {
+    state.experts.speedBonusPct = Math.min(1000, Math.max(0, Number(e.target.value) || 0));
+    saveState();
+    renderExpertsTab();
+  });
+  document.getElementById('exp-max-all').addEventListener('click', () => {
+    for (const exp of getAvailableExperts()) {
+      state.experts.items[exp.id].tgtAff = 100;
+      state.experts.items[exp.id].tgtSkill = 10;
+    }
+    saveState();
+    renderExpertsTab();
+  });
+  document.getElementById('exp-reset-all').addEventListener('click', () => {
+    state.experts = createEmptyExperts();
+    saveState();
+    renderExpertsTab();
+  });
+
+  // War Academy Controls
+  document.getElementById('wa-speed-input').addEventListener('input', e => {
+    state.warAcademy.speedBonusPct = Math.min(1000, Math.max(0, Number(e.target.value) || 0));
+    saveState();
+    renderWarAcademyTab();
+  });
+  document.getElementById('wa-tier-t11').addEventListener('click', () => {
+    state.warAcademy.tier = 't11';
+    saveState();
+    renderWarAcademyTab();
+  });
+  document.getElementById('wa-tier-t12').addEventListener('click', () => {
+    if (state.seasonCap < 10) return;
+    state.warAcademy.tier = 't12';
+    saveState();
+    renderWarAcademyTab();
+  });
+  for (const br of WA_BRANCHES) {
+    document.getElementById(`wa-branch-${br.toLowerCase()}`).addEventListener('click', () => {
+      state.warAcademy.activeBranch = br;
+      saveState();
+      renderWarAcademyTab();
+    });
+  }
+  document.getElementById('wa-scope-active').addEventListener('click', () => {
+    state.warAcademy.scope = 'active';
+    saveState();
+    renderWarAcademyTab();
+  });
+  document.getElementById('wa-scope-all').addEventListener('click', () => {
+    state.warAcademy.scope = 'all';
+    saveState();
+    renderWarAcademyTab();
+  });
+  document.getElementById('wa-target-unlock').addEventListener('click', () => {
+    const tier = state.seasonCap >= 10 ? state.warAcademy.tier : 't11';
+    const br = state.warAcademy.activeBranch;
+    for (const node of WA_NODE_TEMPLATES) {
+      if (node.tier === tier && node.isUnlockPath) {
+        state.warAcademy.branches[br][node.id].tgt = node.maxLv;
+      }
+    }
+    saveState();
+    renderWarAcademyTab();
+  });
+  document.getElementById('wa-target-full').addEventListener('click', () => {
+    const tier = state.seasonCap >= 10 ? state.warAcademy.tier : 't11';
+    const br = state.warAcademy.activeBranch;
+    for (const node of WA_NODE_TEMPLATES) {
+      if (node.tier === tier) {
+        state.warAcademy.branches[br][node.id].tgt = node.maxLv;
+      }
+    }
+    saveState();
+    renderWarAcademyTab();
+  });
+  document.getElementById('wa-reset-branch').addEventListener('click', () => {
+    const tier = state.seasonCap >= 10 ? state.warAcademy.tier : 't11';
+    const br = state.warAcademy.activeBranch;
+    for (const node of WA_NODE_TEMPLATES) {
+      if (node.tier === tier) {
+        state.warAcademy.branches[br][node.id] = { cur: 0, tgt: 0 };
+      }
+    }
+    saveState();
+    renderWarAcademyTab();
+  });
+
+  // Backpack (Inventory) Controls
+  document.getElementById('inv-clear-btn').addEventListener('click', () => {
+    state.inventory = createEmptyInventory();
+    saveState();
+    renderInventoryTab();
+    showToast('Backpack cleared');
+  });
+  document.querySelectorAll('#inv-subtab-bar [data-inv-subtab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ui.invSubTab = btn.dataset.invSubtab;
+      saveState();
+      applyInventorySubTab();
+    });
+  });
+  document.getElementById('inv-hero-search').addEventListener('input', e => {
+    state.ui.invSearch = e.target.value;
+    renderInventoryHeroesOnly();
+  });
+  document.getElementById('inv-hero-gen').addEventListener('change', e => {
+    state.ui.invGen = e.target.value;
+    renderInventoryHeroesOnly();
+  });
+  document.getElementById('inv-only-owned').addEventListener('change', e => {
+    state.ui.invOnlyOwned = e.target.checked;
+    renderInventoryHeroesOnly();
+  });
+  document.getElementById('inv-widget-search').addEventListener('input', e => {
+    state.ui.invWidgetSearch = e.target.value;
+    renderInventoryWidgetsOnly();
+  });
+  document.getElementById('inv-widget-gen').addEventListener('change', e => {
+    state.ui.invWidgetGen = e.target.value;
+    renderInventoryWidgetsOnly();
+  });
+  document.getElementById('inv-widget-only-owned').addEventListener('change', e => {
+    state.ui.invWidgetOnlyOwned = e.target.checked;
+    renderInventoryWidgetsOnly();
+  });
+}
+
+/* =========================================================================
+   6. TAB 1: HERO ROSTER & STUDIO
+   ========================================================================= */
+function renderRosterTab() {
+  const searchEl = document.getElementById('roster-search');
+  const sortEl = document.getElementById('roster-sort');
+  if (searchEl && searchEl.value !== state.ui.rosterSearch) searchEl.value = state.ui.rosterSearch;
+  if (sortEl) sortEl.value = state.ui.rosterSort;
+
+  const gens = ['All', ...getAvailableGenerations()];
+  if (!gens.includes(state.ui.rosterGen)) state.ui.rosterGen = 'All';
+  const genChips = document.getElementById('roster-gen-chips');
+  genChips.innerHTML = gens.map(g => `
+    <button type="button" data-gen="${g}" class="px-2.5 py-1 text-[11px] font-extrabold uppercase shrink-0 ${state.ui.rosterGen === g ? 't-btn-primary' : 't-btn'}">${g}</button>
+  `).join('');
+  genChips.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ui.rosterGen = btn.dataset.gen;
+      saveState();
+      renderRosterTab();
+    });
+  });
+
+  const troops = ['All', 'Marksman', 'Lancer', 'Infantry'];
+  const troopChips = document.getElementById('roster-troop-chips');
+  troopChips.innerHTML = troops.map(t => `
+    <button type="button" data-troop="${t}" class="px-2 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase ${state.ui.rosterTroop === t ? 't-btn-primary' : 't-btn'}">${t}</button>
+  `).join('');
+  troopChips.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ui.rosterTroop = btn.dataset.troop;
+      saveState();
+      renderRosterTab();
+    });
+  });
+
+  renderRosterListOnly();
+  renderHeroStudio();
+}
+
+function renderRosterListOnly() {
+  const avail = getAvailableHeroes();
+  const q = (state.ui.rosterSearch || '').trim().toLowerCase();
+  let filtered = avail.filter(h => {
+    if (state.ui.rosterGen !== 'All' && h.gen !== state.ui.rosterGen) return false;
+    if (state.ui.rosterTroop !== 'All' && h.type !== state.ui.rosterTroop) return false;
+    if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const sortMode = state.ui.rosterSort;
+  filtered.sort((a, b) => {
+    if (sortMode === 'gen_asc') return a.genOrder - b.genOrder || TROOP_ORDER[a.type] - TROOP_ORDER[b.type];
+    if (sortMode === 'gen_desc') return b.genOrder - a.genOrder || TROOP_ORDER[a.type] - TROOP_ORDER[b.type];
+    if (sortMode === 'name_asc') return a.name.localeCompare(b.name);
+    if (sortMode === 'progress_desc') {
+      const pa = calcHeroStats(a, getHeroProgress(a.id)).progressPct;
+      const pb = calcHeroStats(b, getHeroProgress(b.id)).progressPct;
+      return pb - pa || a.genOrder - b.genOrder;
+    }
+    return 0;
+  });
+
+  document.getElementById('roster-count-badge').textContent = `${filtered.length} / ${avail.length}`;
+  const listEl = document.getElementById('roster-list');
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="p-6 text-center text-xs font-semibold t-muted t-sub">No heroes match your current filters.</div>`;
+    return;
+  }
+
+  const groups = new Map();
+  for (const h of filtered) {
+    const key = sortMode === 'gen_asc' || sortMode === 'gen_desc' ? h.gen : 'Filtered Roster';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(h);
+  }
+
+  let html = '';
+  for (const [grpName, heroes] of groups.entries()) {
+    html += `<div class="space-y-1.5">
+      <div class="flex items-center justify-between px-2 py-1 t-sub text-[10px] font-extrabold uppercase tracking-wider t-muted">
+        <span>${grpName}</span>
+        <span>${heroes.length}</span>
+      </div>
+      <div class="space-y-1">
+        ${heroes.map(h => {
+          const p = getHeroProgress(h.id);
+          const st = calcHeroStats(h, p);
+          const active = state.ui.selectedHeroId === h.id;
+          const badgeCls = h.rarity === 'Rare' ? 'badge-rare' : (h.rarity === 'Epic' ? 'badge-epic' : 'badge-mythic');
+          return `
+            <button type="button" data-select-hero="${h.id}" class="w-full text-left p-2.5 border t-border flex items-center gap-3 t-row ${active ? 't-row-active' : ''}">
+              ${renderHeroAvatar(h, 'sm')}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-extrabold t-text truncate">${escapeHtml(h.name)}</span>
+                  <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${badgeCls}">${h.gen}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 text-[11px] t-muted mt-0.5">
+                  <span class="truncate">${h.type} • Lv.${p.level} • ${p.stars === null ? 'Locked' : `${p.stars}★ ${p.tier}`}</span>
+                  <span class="font-bold t-text shrink-0">${st.progressPct}%</span>
+                </div>
+                <div class="w-full h-1.5 mt-1.5" style="background:var(--bar-track)">
+                  <div class="h-full" style="width:${st.progressPct}%;background:var(--accent)"></div>
+                </div>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+  listEl.innerHTML = html;
+
+  listEl.querySelectorAll('[data-select-hero]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ui.selectedHeroId = btn.dataset.selectHero;
+      saveState();
+      renderRosterListOnly();
+      renderHeroStudio();
+    });
+  });
+}
+
+function renderHeroStudio() {
+  const studio = document.getElementById('hero-studio');
+  const hero = HERO_MAP[state.ui.selectedHeroId] || getAvailableHeroes()[0];
+  if (!hero) return;
+  const p = getHeroProgress(hero.id);
+  const st = calcHeroStats(hero, p);
+  const badgeCls = hero.rarity === 'Rare' ? 'badge-rare' : (hero.rarity === 'Epic' ? 'badge-epic' : 'badge-mythic');
+
+  const lvlOpts = ['<option value="">— None —</option>']
+    .concat(Array.from({ length: 80 }, (_, i) => {
+      const lv = i + 1;
+      return `<option value="${lv}" ${p.levelTgt === lv ? 'selected' : ''}>Lv. ${lv}</option>`;
+    })).join('');
+
+  const starOpts = `<option value="" ${p.stars === null ? 'selected' : ''}>Locked</option>` +
+    [0,1,2,3,4,5].map(s => `<option value="${s}" ${p.stars === s ? 'selected' : ''}>${s} Star${s === 1 ? '' : 's'}</option>`).join('');
+
+  const tierOpts = ['T0','T1','T2','T3','T4','T5'].map(t =>
+    `<option value="${t}" ${p.tier === t ? 'selected' : ''}>${t}</option>`
+  ).join('');
+
+  const shardTgtOpts = ['<option value="">—</option>']
+    .concat(SHARD_STEPS.map(s => `<option value="${s[0]}" ${p.shardTgt === s[0] ? 'selected' : ''}>${s[1]}★ ${s[2]}</option>`)).join('');
+
+  const skillLvOpts = cur => [1,2,3,4,5].map(v => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v}</option>`).join('');
+  const skillTgtOpts = cur => ['<option value="">—</option>']
+    .concat([1,2,3,4,5].map(v => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`)).join('');
+
+  const widOpts = cur => Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
+  const widTgtOpts = cur => ['<option value="">— None —</option>']
+    .concat(Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`)).join('');
+
+  const allSkillsMax = p.expl.every(v => v === 5) && p.expd.every(v => v === 5);
+
+  studio.innerHTML = `
+    <div class="t-panel p-3.5 sm:p-5 space-y-4">
+      <!-- Hero View Banner -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b t-border">
+        <div class="flex items-center gap-3 min-w-0">
+          ${renderHeroAvatar(hero, 'lg')}
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h2 class="text-lg sm:text-2xl font-extrabold t-text leading-tight">${escapeHtml(hero.name)}</h2>
+              <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase ${badgeCls}">${hero.gen}</span>
+              <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase t-sub t-text">${hero.type}</span>
+            </div>
+            <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              ${renderStarsAndTiersVisual(p.stars, p.tier)}
+              <span class="text-[11px] sm:text-xs font-semibold t-muted">• Lv.${p.level}/80</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="studio-max-hero" type="button" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold uppercase t-btn-primary">Max Hero</button>
+          <button id="studio-reset-hero" type="button" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">Reset</button>
+        </div>
+      </div>
+
+      <!-- Max Progress Bar -->
+      <div class="t-sub p-3 space-y-1.5">
+        <div class="flex items-center justify-between text-xs font-extrabold uppercase">
+          <span class="t-muted">Max Progress</span>
+          <span class="t-text">${st.progressPct}%</span>
+        </div>
+        <div class="w-full h-2" style="background:var(--bar-track)">
+          <div class="h-full" style="width:${st.progressPct}%;background:var(--accent)"></div>
+        </div>
+      </div>
+
+      <!-- Spreadsheet-Style Stacked Hero View: Level + Stars & Tier -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- Hero Level -->
+        <div class="t-sub p-3.5 space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between pb-2 border-b t-border">
+              <span class="text-xs font-extrabold uppercase t-text">Hero Level</span>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
+                <input id="studio-max-lvl" type="checkbox" ${p.level === 80 ? 'checked' : ''} class="accent-current" /> Max Lvl
+              </label>
+            </div>
+            <div class="space-y-2">
+              <div class="grid grid-cols-12 items-center gap-2">
+                <label for="studio-lvl" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Current (1–80)</label>
+                <input id="studio-lvl" type="number" min="1" max="80" value="${p.level}" class="col-span-7 w-full px-2.5 py-1.5 text-xs sm:text-sm font-bold t-input" />
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2">
+                <label for="studio-lvl-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target Level</label>
+                <select id="studio-lvl-tgt" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${lvlOpts}</select>
+              </div>
+            </div>
+          </div>
+          <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
+            <span>XP Needed: <strong class="t-text">${fmtCompact(st.planXp)}</strong></span>
+            <span>To Max: <strong class="t-text">${fmtCompact(st.maxXpRem)}</strong></span>
+          </div>
+        </div>
+
+        <!-- Stars & Tier (Stacked Rows + Visual Tier Circles) -->
+        <div class="t-sub p-3.5 space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between pb-2 border-b t-border">
+              <span class="text-xs font-extrabold uppercase t-text">Stars & Tier</span>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
+                <input id="studio-max-stars" type="checkbox" ${p.stars === 5 ? 'checked' : ''} class="accent-current" /> Max Stars
+              </label>
+            </div>
+            <div class="px-2.5 py-2 border t-border flex items-center justify-between" style="background:var(--bg-panel)">
+              ${renderStarsAndTiersVisual(p.stars, p.tier)}
+              <span class="text-[10px] font-extrabold uppercase t-muted">${p.stars === null ? '0 / 1,075' : `${fmtNum(st.curShards)} / 1,075`}</span>
+            </div>
+            <div class="space-y-2">
+              <div class="grid grid-cols-12 items-center gap-2">
+                <label for="studio-stars" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Stars</label>
+                <select id="studio-stars" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${starOpts}</select>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2">
+                <label for="studio-tier" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Tier</label>
+                <select id="studio-tier" ${p.stars === null || p.stars === 5 ? 'disabled' : ''} class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select ${p.stars === null || p.stars === 5 ? 'opacity-50' : ''}">${tierOpts}</select>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2">
+                <label for="studio-shard-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target</label>
+                <select id="studio-shard-tgt" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${shardTgtOpts}</select>
+              </div>
+            </div>
+          </div>
+          <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
+            <span>Shards Needed: <strong class="t-text">${fmtNum(st.planShards)}</strong></span>
+            <span>To Max: <strong class="t-text">${fmtNum(st.maxShardsRem)}</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Skills (Spreadsheet-Style Exploration & Expedition Columns) -->
+      <div class="t-sub p-3.5 space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b t-border">
+          <span class="text-xs font-extrabold uppercase t-text">Skills (${hero.skillSlots} Expl / ${hero.skillSlots} Expd)</span>
+          <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
+            <input id="studio-max-skills" type="checkbox" ${allSkillsMax ? 'checked' : ''} class="accent-current" /> Max All Skills
+          </label>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Exploration -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[10px] font-extrabold uppercase t-muted">
+              <span>Exploration</span>
+              <span>Plan: <strong class="t-text">${fmtNum(st.planExpl)}</strong> / Max: ${fmtNum(st.maxExplRem)}</span>
+            </div>
+            ${Array.from({ length: hero.skillSlots }, (_, idx) => `
+              <div class="grid grid-cols-12 items-center gap-2">
+                <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
+                <select data-skill-type="expl" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expl[idx])}</select>
+              </div>
+            `).join('')}
+            <div class="grid grid-cols-12 items-center gap-2 pt-1 border-t t-border">
+              <label for="studio-expl-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target All</label>
+              <select id="studio-expl-tgt" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillTgtOpts(p.explTgt)}</select>
+            </div>
+          </div>
+
+          <!-- Expedition -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[10px] font-extrabold uppercase t-muted">
+              <span>Expedition</span>
+              <span>Plan: <strong class="t-text">${fmtNum(st.planExpd)}</strong> / Max: ${fmtNum(st.maxExpdRem)}</span>
+            </div>
+            ${Array.from({ length: hero.skillSlots }, (_, idx) => `
+              <div class="grid grid-cols-12 items-center gap-2">
+                <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
+                <select data-skill-type="expd" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expd[idx])}</select>
+              </div>
+            `).join('')}
+            <div class="grid grid-cols-12 items-center gap-2 pt-1 border-t t-border">
+              <label for="studio-expd-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target All</label>
+              <select id="studio-expd-tgt" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillTgtOpts(p.expdTgt)}</select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      ${hero.hasWidget ? `
+        <!-- Exclusive Gear Widget (Stacked Rows) -->
+        <div class="t-sub p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between pb-2 border-b t-border">
+            <span class="text-xs font-extrabold uppercase t-text">Exclusive Gear Widget (Lv. 0–10)</span>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted cursor-pointer">
+              <input id="studio-max-wid" type="checkbox" ${p.widget === 10 ? 'checked' : ''} class="accent-current" /> Max Widget
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-12 items-center gap-2">
+              <label for="studio-wid" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Current</label>
+              <select id="studio-wid" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${widOpts(p.widget || 0)}</select>
+            </div>
+            <div class="grid grid-cols-12 items-center gap-2">
+              <label for="studio-wid-tgt" class="col-span-5 text-[10px] font-extrabold uppercase t-muted">Target</label>
+              <select id="studio-wid-tgt" class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select">${widTgtOpts(p.widgetTgt)}</select>
+            </div>
+          </div>
+          <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
+            <span>Widgets Needed: <strong class="t-text">${fmtNum(st.planWid)}</strong></span>
+            <span>To Max: <strong class="t-text">${fmtNum(st.maxWidRem)}</strong></span>
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- Compact Hero View Upgrade Summary Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-center">
+        <div class="t-sub p-2">
+          <div class="text-[9px] font-extrabold uppercase t-muted">Plan XP</div>
+          <div class="text-xs font-extrabold t-text">${fmtCompact(st.planXp)}</div>
+        </div>
+        <div class="t-sub p-2">
+          <div class="text-[9px] font-extrabold uppercase t-muted">Plan Shards</div>
+          <div class="text-xs font-extrabold t-text">${fmtNum(st.planShards)}</div>
+        </div>
+        <div class="t-sub p-2">
+          <div class="text-[9px] font-extrabold uppercase t-muted">Plan Expl</div>
+          <div class="text-xs font-extrabold t-text">${fmtNum(st.planExpl)}</div>
+        </div>
+        <div class="t-sub p-2">
+          <div class="text-[9px] font-extrabold uppercase t-muted">Plan Expd</div>
+          <div class="text-xs font-extrabold t-text">${fmtNum(st.planExpd)}</div>
+        </div>
+        <div class="t-sub p-2 col-span-2 sm:col-span-1">
+          <div class="text-[9px] font-extrabold uppercase t-muted">Plan Widget</div>
+          <div class="text-xs font-extrabold t-text">${hero.hasWidget ? fmtNum(st.planWid) : '—'}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Bind Studio Events
+  document.getElementById('studio-max-hero').addEventListener('click', () => {
+    updateHeroProgress(hero.id, cur => ({
+      ...cur,
+      level: 80, levelTgt: null,
+      stars: 5, tier: 'T0', shardTgt: null,
+      expl: Array(hero.skillSlots).fill(5), explTgt: null,
+      expd: Array(hero.skillSlots).fill(5), expdTgt: null,
+      widget: hero.hasWidget ? 10 : null, widgetTgt: null
+    }));
+  });
+  document.getElementById('studio-reset-hero').addEventListener('click', () => {
+    delete state.heroes[hero.id];
+    saveState();
+    renderActiveTab();
+  });
+  document.getElementById('studio-max-lvl').addEventListener('change', e => {
+    updateHeroProgress(hero.id, cur => ({ ...cur, level: e.target.checked ? 80 : 1 }));
+  });
+  document.getElementById('studio-lvl').addEventListener('change', e => {
+    const v = Math.min(80, Math.max(1, Number(e.target.value) || 1));
+    updateHeroProgress(hero.id, cur => ({ ...cur, level: v }));
+  });
+  document.getElementById('studio-lvl-tgt').addEventListener('change', e => {
+    updateHeroProgress(hero.id, cur => ({ ...cur, levelTgt: e.target.value ? Number(e.target.value) : null }));
+  });
+  document.getElementById('studio-max-stars').addEventListener('change', e => {
+    updateHeroProgress(hero.id, cur => ({ ...cur, stars: e.target.checked ? 5 : null, tier: 'T0' }));
+  });
+  document.getElementById('studio-stars').addEventListener('change', e => {
+    const val = e.target.value === '' ? null : Number(e.target.value);
+    updateHeroProgress(hero.id, cur => ({ ...cur, stars: val, tier: val === 5 ? 'T0' : cur.tier }));
+  });
+  document.getElementById('studio-tier').addEventListener('change', e => {
+    updateHeroProgress(hero.id, cur => ({ ...cur, tier: e.target.value }));
+  });
+  document.getElementById('studio-shard-tgt').addEventListener('change', e => {
+    updateHeroProgress(hero.id, cur => ({ ...cur, shardTgt: e.target.value || null }));
+  });
+  document.getElementById('studio-max-skills').addEventListener('change', e => {
+    const lv = e.target.checked ? 5 : 1;
+    updateHeroProgress(hero.id, cur => ({ ...cur, expl: Array(hero.skillSlots).fill(lv), expd: Array(hero.skillSlots).fill(lv) }));
+  });
+  studio.querySelectorAll('[data-skill-type]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const t = sel.dataset.skillType;
+      const idx = Number(sel.dataset.skillIdx);
+      updateHeroProgress(hero.id, cur => {
+        const arr = cur[t].slice();
+        arr[idx] = Number(e.target.value) || 1;
+        return { ...cur, [t]: arr };
+      });
+    });
+  });
+  document.getElementById('studio-expl-tgt').addEventListener('change', e => {
+    updateHeroProgress(hero.id, cur => ({ ...cur, explTgt: e.target.value ? Number(e.target.value) : null }));
+  });
+  document.getElementById('studio-expd-tgt').addEventListener('change', e => {
+    updateHeroProgress(hero.id, cur => ({ ...cur, expdTgt: e.target.value ? Number(e.target.value) : null }));
+  });
+  if (hero.hasWidget) {
+    document.getElementById('studio-max-wid').addEventListener('change', e => {
+      updateHeroProgress(hero.id, cur => ({ ...cur, widget: e.target.checked ? 10 : 0 }));
+    });
+    document.getElementById('studio-wid').addEventListener('change', e => {
+      updateHeroProgress(hero.id, cur => ({ ...cur, widget: Number(e.target.value) || 0 }));
+    });
+    document.getElementById('studio-wid-tgt').addEventListener('change', e => {
+      updateHeroProgress(hero.id, cur => ({ ...cur, widgetTgt: e.target.value === '' ? null : Number(e.target.value) }));
+    });
+  }
+}
+
+/* =========================================================================
+   7. TAB 2: HERO UPGRADES (WITH INVENTORY DEDUCTIONS)
+   ========================================================================= */
+function renderUpgradesTab() {
+  const mode = state.ui.upgMode;
+  document.getElementById('upg-mode-planned').className = `px-3 py-1.5 text-xs font-bold uppercase ${mode === 'planned' ? 't-btn-primary' : 't-btn'}`;
+  document.getElementById('upg-mode-max').className = `px-3 py-1.5 text-xs font-bold uppercase ${mode === 'max' ? 't-btn-primary' : 't-btn'}`;
+
+  const genSel = document.getElementById('upg-gen-filter');
+  const gens = ['All', ...getAvailableGenerations()];
+  if (!gens.includes(state.ui.upgGen)) state.ui.upgGen = 'All';
+  genSel.innerHTML = gens.map(g => `<option value="${g}" ${state.ui.upgGen === g ? 'selected' : ''}>${g === 'All' ? 'All Gens' : g}</option>`).join('');
+
+  document.getElementById('upg-troop-filter').value = state.ui.upgTroop;
+  document.getElementById('upg-only-planned').checked = state.ui.upgOnlyPlanned;
+
+  const avail = getAvailableHeroes();
+  const q = (state.ui.upgSearch || '').trim().toLowerCase();
+  const filtered = avail.filter(h => {
+    if (state.ui.upgGen !== 'All' && h.gen !== state.ui.upgGen) return false;
+    if (state.ui.upgTroop !== 'All' && h.type !== state.ui.upgTroop) return false;
+    if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q)) return false;
+    if (state.ui.upgOnlyPlanned) {
+      const st = calcHeroStats(h, getHeroProgress(h.id));
+      if (!st.hasPlan) return false;
+    }
+    return true;
+  });
+
+  document.getElementById('upg-count-label').textContent = `${filtered.length} Heroes`;
+
+  // Aggregate Gross & Net Needs with Inventory Rules
+  const inv = state.inventory;
+  let grossXp = 0;
+  const grossExpl = { Rare: 0, Epic: 0, Mythic: 0 };
+  const grossExpd = { Rare: 0, Epic: 0, Mythic: 0 };
+  const shardPoolNeed = { Rare: 0, Epic: 0, Mythic: 0 };
+  let lockedExclShardNeed = 0;
+  let vipShardNeed = 0;
+  let grossShardsTotal = 0;
+  let grossWidgetsTotal = 0;
+  const widgetGenNeed = {};
+  let vipWidgetNeed = 0;
+
+  const heroRows = filtered.map(h => {
+    const p = getHeroProgress(h.id);
+    const st = calcHeroStats(h, p);
+    const xp = mode === 'planned' ? st.planXp : st.maxXpRem;
+    const shards = mode === 'planned' ? st.planShards : st.maxShardsRem;
+    const expl = mode === 'planned' ? st.planExpl : st.maxExplRem;
+    const expd = mode === 'planned' ? st.planExpd : st.maxExpdRem;
+    const wid = mode === 'planned' ? st.planWid : st.maxWidRem;
+
+    grossXp += xp;
+    grossExpl[h.rarity] += expl;
+    grossExpd[h.rarity] += expd;
+    grossShardsTotal += shards;
+    grossWidgetsTotal += wid;
+
+    // Exclusive shards apply first; locked heroes need 10 exclusive shards to unlock before General Shards apply. VIP excluded from General Shards.
+    const ownExclShards = Number(inv.heroShards[h.id]) || 0;
+    let remShards = Math.max(0, shards - ownExclShards);
+    let heroLockedRem = 0;
+    if (st.isLocked && shards > 0) {
+      const unlockNeed = Math.min(10, shards);
+      const unlockCovered = Math.min(unlockNeed, ownExclShards);
+      heroLockedRem = unlockNeed - unlockCovered;
+      lockedExclShardNeed += heroLockedRem;
+      remShards = Math.max(0, remShards - heroLockedRem);
+    }
+    if (h.gen === 'VIP') {
+      vipShardNeed += remShards;
+    } else {
+      shardPoolNeed[h.rarity] += remShards;
+    }
+
+    // Exclusive widgets apply first; Generation Widget Chests apply to matching S1–S18 generation (VIP excluded).
+    if (h.hasWidget && wid > 0) {
+      const ownWid = Number(inv.heroWidgets[h.id]) || 0;
+      const remWid = Math.max(0, wid - ownWid);
+      if (h.gen === 'VIP') {
+        vipWidgetNeed += remWid;
+      } else {
+        widgetGenNeed[h.gen] = (widgetGenNeed[h.gen] || 0) + remWid;
+      }
+    }
+
+    return { hero: h, p, st, xp, shards, expl, expd, wid, ownExclShards };
+  });
+
+  const ownedXpTotal = getTotalOwnedHeroXp(inv);
+  const netXp = Math.max(0, grossXp - ownedXpTotal);
+  const wc = getWarChantYield(inv);
+
+  const netShardsByRarity = {
+    Rare: Math.max(0, shardPoolNeed.Rare - (inv.genShards.Rare || 0)),
+    Epic: Math.max(0, shardPoolNeed.Epic - (inv.genShards.Epic || 0)),
+    Mythic: Math.max(0, shardPoolNeed.Mythic - ((inv.genShards.Mythic || 0) + wc.mythicShards))
+  };
+  const netShardsTotal = lockedExclShardNeed + vipShardNeed + netShardsByRarity.Rare + netShardsByRarity.Epic + netShardsByRarity.Mythic;
+
+  const netExplByRarity = {
+    Rare: Math.max(0, grossExpl.Rare - (inv.explBooks.Rare || 0)),
+    Epic: Math.max(0, grossExpl.Epic - (inv.explBooks.Epic || 0)),
+    Mythic: Math.max(0, grossExpl.Mythic - (inv.explBooks.Mythic || 0))
+  };
+  const netExplTotal = netExplByRarity.Rare + netExplByRarity.Epic + netExplByRarity.Mythic;
+
+  const netExpdByRarity = {
+    Rare: Math.max(0, grossExpd.Rare - (inv.expdBooks.Rare || 0)),
+    Epic: Math.max(0, grossExpd.Epic - (inv.expdBooks.Epic || 0)),
+    Mythic: Math.max(0, grossExpd.Mythic - (inv.expdBooks.Mythic || 0))
+  };
+  const netExpdTotal = netExpdByRarity.Rare + netExpdByRarity.Epic + netExpdByRarity.Mythic;
+
+  let netWidgetsTotal = vipWidgetNeed;
+  for (const [gen, need] of Object.entries(widgetGenNeed)) {
+    const ownGenWid = Number(inv.genWidgets[gen]) || 0;
+    netWidgetsTotal += Math.max(0, need - ownGenWid);
+  }
+
+  const grossExplTotal = grossExpl.Rare + grossExpl.Epic + grossExpl.Mythic;
+  const grossExpdTotal = grossExpd.Rare + grossExpd.Epic + grossExpd.Mythic;
+
+  document.getElementById('upgrades-kpi-cards').innerHTML = [
+    renderKpiCard(
+      'Hero XP Needed',
+      fmtCompact(netXp),
+      `Gross: ${fmtCompact(grossXp)} • Own: ${fmtCompact(ownedXpTotal)}`
+    ),
+    renderKpiCard(
+      'Shards Needed',
+      fmtNum(netShardsTotal),
+      `R:${fmtNum(netShardsByRarity.Rare)} E:${fmtNum(netShardsByRarity.Epic)} M:${fmtNum(netShardsByRarity.Mythic)}${lockedExclShardNeed ? ` • Lock:${fmtNum(lockedExclShardNeed)}` : ''}${vipShardNeed ? ` • VIP:${fmtNum(vipShardNeed)}` : ''}${wc.mythicShards ? ' (incl. War Chant)' : ''}`
+    ),
+    renderKpiCard(
+      'Expl. Manuals',
+      fmtNum(netExplTotal),
+      `Gross: ${fmtNum(grossExplTotal)} • R:${fmtNum(netExplByRarity.Rare)} E:${fmtNum(netExplByRarity.Epic)} M:${fmtNum(netExplByRarity.Mythic)}`
+    ),
+    renderKpiCard(
+      'Expd. Manuals',
+      fmtNum(netExpdTotal),
+      `Gross: ${fmtNum(grossExpdTotal)} • R:${fmtNum(netExpdByRarity.Rare)} E:${fmtNum(netExpdByRarity.Epic)} M:${fmtNum(netExpdByRarity.Mythic)}`
+    ),
+    renderKpiCard(
+      'Widgets Needed',
+      fmtNum(netWidgetsTotal),
+      `Gross: ${fmtNum(grossWidgetsTotal)}${vipWidgetNeed ? ` • VIP:${fmtNum(vipWidgetNeed)}` : ''}`
+    )
+  ].join('');
+
+  const listEl = document.getElementById('upgrades-list');
+  if (heroRows.length === 0) {
+    listEl.innerHTML = `<div class="t-panel p-8 text-center text-xs font-semibold t-muted">No heroes match your current filters.</div>`;
+    return;
+  }
+
+  const groups = new Map();
+  for (const row of heroRows) {
+    if (!groups.has(row.hero.gen)) groups.set(row.hero.gen, []);
+    groups.get(row.hero.gen).push(row);
+  }
+
+  let html = '';
+  for (const [genName, rows] of groups.entries()) {
+    html += `<div class="space-y-2.5">
+      <div class="flex items-center justify-between px-3 py-1.5 t-sub text-xs font-extrabold uppercase tracking-wider t-muted">
+        <span>${genName}</span>
+        <span>${rows.length} Hero${rows.length === 1 ? '' : 'es'}</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${rows.map(({ hero: h, p, st, xp, shards, expl, expd, wid }) => {
+          const badgeCls = h.rarity === 'Rare' ? 'badge-rare' : (h.rarity === 'Epic' ? 'badge-epic' : 'badge-mythic');
+          return `
+            <div class="t-panel p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${renderHeroAvatar(h, 'sm')}
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-sm font-extrabold t-text truncate">${escapeHtml(h.name)}</span>
+                      <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${badgeCls}">${h.gen}</span>
+                    </div>
+                    <div class="text-[11px] t-muted truncate">${h.type} • Lv.${p.level} • ${formatStarsSummary(p.stars, p.tier)}</div>
+                  </div>
+                </div>
+                <button type="button" data-edit-hero="${h.id}" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-btn shrink-0">Edit</button>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-center">
+                <div class="t-sub p-1.5">
+                  <div class="text-[9px] font-bold uppercase t-muted">XP</div>
+                  <div class="text-xs font-extrabold t-text">${fmtCompact(xp)}</div>
+                </div>
+                <div class="t-sub p-1.5">
+                  <div class="text-[9px] font-bold uppercase t-muted">Shards</div>
+                  <div class="text-xs font-extrabold t-text">${fmtNum(shards)}</div>
+                </div>
+                <div class="t-sub p-1.5">
+                  <div class="text-[9px] font-bold uppercase t-muted">Expl</div>
+                  <div class="text-xs font-extrabold t-text">${fmtNum(expl)}</div>
+                </div>
+                <div class="t-sub p-1.5">
+                  <div class="text-[9px] font-bold uppercase t-muted">Expd</div>
+                  <div class="text-xs font-extrabold t-text">${fmtNum(expd)}</div>
+                </div>
+                <div class="t-sub p-1.5 col-span-2 sm:col-span-1">
+                  <div class="text-[9px] font-bold uppercase t-muted">Widget</div>
+                  <div class="text-xs font-extrabold t-text">${h.hasWidget ? fmtNum(wid) : '—'}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+  listEl.innerHTML = html;
+
+  listEl.querySelectorAll('[data-edit-hero]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ui.selectedHeroId = btn.dataset.editHero;
+      switchTab('roster');
+    });
+  });
+}
+
+function renderKpiCard(label, value, sub) {
+  return `
+    <div class="t-sub p-3 space-y-1">
+      <div class="text-[10px] font-extrabold uppercase tracking-wider t-muted">${escapeHtml(label)}</div>
+      <div class="text-lg sm:text-xl font-extrabold t-text leading-tight">${escapeHtml(value)}</div>
+      <div class="text-[10px] font-semibold t-muted leading-snug">${escapeHtml(sub)}</div>
+    </div>
+  `;
+}
+
+/* =========================================================================
+   8. TAB 3: HERO GEAR CALCULATOR (MULTI-SET + RARITY & LEGENDARY TOGGLES)
+   ========================================================================= */
+function renderGearTab() {
+  const activeSet = state.gearSets.find(s => s.id === state.activeGearSetId) || state.gearSets[0];
+  if (!activeSet) return;
+  state.activeGearSetId = activeSet.id;
+
+  const redAllowed = state.seasonCap >= 2;
+  const setSel = document.getElementById('gear-set-select');
+  setSel.innerHTML = state.gearSets.map(s =>
+    `<option value="${s.id}" ${s.id === activeSet.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+  ).join('');
+
+  document.getElementById('gear-scope-active').className =
+    `px-3 py-1.5 text-xs font-bold uppercase ${state.gearScope === 'active' ? 't-btn-primary' : 't-btn'}`;
+  document.getElementById('gear-scope-all').className =
+    `px-3 py-1.5 text-xs font-bold uppercase ${state.gearScope === 'all' ? 't-btn-primary' : 't-btn'}`;
+  document.getElementById('gear-max-set').textContent =
+    redAllowed ? 'Target All Red +100 / M20' : 'Target All Mythic 100 / M10';
+
+  const setsToSum = state.gearScope === 'all' ? state.gearSets : [activeSet];
+  let totXp = 0, totStones = 0, totMithril = 0, totMythicGear = 0;
+  for (const setObj of setsToSum) {
+    for (const troop of GEAR_TROOPS) {
+      for (const slot of GEAR_SLOTS) {
+        const c = calcGearPieceCost(setObj.pieces[troop][slot.id], redAllowed);
+        totXp += c.xp;
+        totStones += c.stones;
+        totMithril += c.mithril;
+        totMythicGear += c.mythicGear;
+      }
+    }
+  }
+
+  const invGear = state.inventory.gear || {};
+  const wc = getWarChantYield(state.inventory);
+  const ownXp = getTotalOwnedGearXp(state.inventory);
+  const ownStones = (invGear.stones || 0) + wc.stones;
+  const ownMithril = invGear.mithril || 0;
+  const ownMythicGear = invGear.mythicGear || 0;
+
+  document.getElementById('gear-kpi-cards').innerHTML = [
+    renderKpiCard(
+      'Enhancement XP',
+      fmtCompact(Math.max(0, totXp - ownXp)),
+      `Gross: ${fmtCompact(totXp)} • Own: ${fmtCompact(ownXp)}${wc.gearXp ? ' (incl. War Chant)' : ''}`
+    ),
+    renderKpiCard(
+      'Essence Stones',
+      fmtNum(Math.max(0, totStones - ownStones)),
+      `Gross: ${fmtNum(totStones)} • Own: ${fmtNum(ownStones)}${wc.stones ? ' (incl. War Chant)' : ''}`
+    ),
+    redAllowed
+      ? renderKpiCard('Mithril', fmtNum(Math.max(0, totMithril - ownMithril)), `Gross: ${fmtNum(totMithril)} • Own: ${fmtNum(ownMithril)}`)
+      : renderKpiCard('Mithril', 'Unlocks S2', 'Legendary Red Hero Gear unlocks Day 40 (S2)'),
+    redAllowed
+      ? renderKpiCard('Mythic Gear Pieces', fmtNum(Math.max(0, totMythicGear - ownMythicGear)), `Gross: ${fmtNum(totMythicGear)} • Own: ${fmtNum(ownMythicGear)}`)
+      : renderKpiCard('Mythic Gear Pieces', 'Unlocks S2', 'Required for Red Empowerment & M11–M20')
+  ].join('');
+
+  const lvlOpts = (cur, minLvl, maxLvl) => {
+    let out = '';
+    for (let lv = minLvl; lv <= maxLvl; lv++) {
+      out += `<option value="${lv}" ${cur === lv ? 'selected' : ''}>${formatGearLevelLabel(lv)}</option>`;
+    }
+    return out;
+  };
+  const mastOpts = (cur, maxMast) => {
+    let out = '';
+    for (let m = 0; m <= maxMast; m++) {
+      out += `<option value="${m}" ${cur === m ? 'selected' : ''}>M${m}</option>`;
+    }
+    return out;
+  };
+
+  const RARITY_BTNS = [
+    { id: 'Uncommon', label: 'Grn', title: 'Uncommon (Green)', color: '#15803d' },
+    { id: 'Rare', label: 'Blu', title: 'Rare (Blue)', color: '#1d4ed8' },
+    { id: 'Epic', label: 'Pur', title: 'Epic (Purple)', color: '#6d28d9' },
+    { id: 'Mythic', label: 'Org', title: 'Mythic (Orange)', color: '#b45309' }
+  ];
+
+  const container = document.getElementById('gear-troop-sections');
+  container.innerHTML = GEAR_TROOPS.map(troop => `
+    <div class="t-panel p-4 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b t-border">
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${troop} Hero Gear</h3>
+        <span class="text-[11px] font-bold t-muted">${escapeHtml(activeSet.name)}</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        ${GEAR_SLOTS.map(slot => {
+          const p = activeSet.pieces[troop][slot.id];
+          const n = normalizeGearPiece(p, redAllowed);
+          const cost = calcGearPieceCost(p, redAllowed);
+          const matchedRarity = RARITY_BTNS.find(r => r.id === n.rarity);
+          const borderHex = n.isLegendary
+            ? '#b91c1c'
+            : (matchedRarity ? matchedRarity.color : '#b45309');
+          return `
+            <div class="t-sub p-3 space-y-2.5" style="border-top:3px solid ${borderHex}">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase t-text">${slot.name}</span>
+                <span class="text-[10px] font-bold t-muted">${slot.stat}</span>
+              </div>
+
+              <!-- Rarity Toggle (Uncommon / Rare / Epic / Mythic) -->
+              <div class="grid grid-cols-4 gap-1">
+                ${RARITY_BTNS.map(r => {
+                  const active = n.rarity === r.id;
+                  return `<button type="button" title="${r.title}" data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-rarity="${r.id}" class="py-1 text-[10px] font-extrabold uppercase border cursor-pointer" style="${active ? `background:${r.color};color:#ffffff;border-color:${r.color}` : 'background:var(--bg-panel);color:var(--text-muted);border-color:var(--border-strong)'}">${r.label}</button>`;
+                }).join('')}
+              </div>
+
+              <!-- Exclusive Legendary (Red) Toggle on Mythic Gear -->
+              ${n.isMythic ? `
+                <div class="flex items-center justify-between gap-2 px-2 py-1 border t-border" style="background:var(--bg-panel)">
+                  <label class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase ${redAllowed ? 'cursor-pointer' : 'opacity-50'}" style="color:${n.isLegendary ? '#b91c1c' : 'var(--text-muted)'}">
+                    <input type="checkbox" data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-leg="1" ${n.isLegendary ? 'checked' : ''} ${redAllowed ? '' : 'disabled'} class="accent-red-700" />
+                    Legendary (Red)
+                  </label>
+                  <span class="text-[9px] font-bold t-muted">${redAllowed ? (n.isLegendary ? 'Red +100 / M20' : 'Mythic 100 / M10') : 'Unlocks S2'}</span>
+                </div>
+              ` : `
+                <div class="px-2 py-1 border t-border text-[9px] font-bold uppercase t-muted" style="background:var(--bg-panel)">
+                  ${n.rarity} Gear • Enhance Lv. 1–100 Only
+                </div>
+              `}
+
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Level</label>
+                  <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="curLvl" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvlOpts(n.curLvl, n.minLvl, n.maxLvl)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Level</label>
+                  <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="tgtLvl" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvlOpts(n.tgtLvl, n.minLvl, n.maxLvl)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Mastery</label>
+                  <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="curMastery" ${n.canCurMast ? '' : 'disabled'} class="w-full px-1.5 py-1 text-xs font-bold t-select ${n.canCurMast ? '' : 'opacity-50'}">${mastOpts(n.curMastery, n.maxMast)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Mastery</label>
+                  <select data-g-troop="${troop}" data-g-slot="${slot.id}" data-g-field="tgtMastery" ${n.canTgtMast ? '' : 'disabled'} class="w-full px-1.5 py-1 text-xs font-bold t-select ${n.canTgtMast ? '' : 'opacity-50'}">${mastOpts(n.tgtMastery, n.maxMast)}</select>
+                </div>
+              </div>
+              ${n.isMythic && !n.canTgtMast ? `<div class="text-[9px] font-semibold t-muted">Mastery Forging unlocks at Lv. 100.</div>` : ''}
+              <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border space-y-0.5">
+                <div>XP: <strong class="t-text">${fmtCompact(cost.xp)}</strong>${n.isMythic ? ` • Stones: <strong class="t-text">${fmtNum(cost.stones)}</strong>` : ''}</div>
+                ${n.isLegendary ? `<div>Mithril: <strong class="t-text">${fmtNum(cost.mithril)}</strong> • Mythic: <strong class="t-text">${fmtNum(cost.mythicGear)}</strong></div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('button[data-g-rarity]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const { gTroop, gSlot, gRarity } = btn.dataset;
+      const piece = activeSet.pieces[gTroop][gSlot];
+      piece.rarity = gRarity;
+      if (gRarity !== 'Mythic') {
+        piece.isLegendary = false;
+        piece.curLvl = Math.min(100, Math.max(1, piece.curLvl > 100 ? 100 : (piece.curLvl || 1)));
+        piece.tgtLvl = Math.min(100, Math.max(piece.curLvl, piece.tgtLvl > 100 ? 100 : (piece.tgtLvl || 1)));
+        piece.curMastery = 0;
+        piece.tgtMastery = 0;
+      }
+      saveState();
+      renderGearTab();
+    });
+  });
+
+  container.querySelectorAll('input[data-g-leg]').forEach(chk => {
+    chk.addEventListener('change', e => {
+      const { gTroop, gSlot } = chk.dataset;
+      const piece = activeSet.pieces[gTroop][gSlot];
+      piece.isLegendary = !!e.target.checked;
+      if (piece.isLegendary) {
+        piece.curLvl = Math.min(200, Math.max(101, piece.curLvl || 101));
+        piece.tgtLvl = Math.min(200, Math.max(piece.curLvl, piece.tgtLvl || 101));
+      } else {
+        piece.curLvl = Math.min(100, Math.max(1, piece.curLvl > 100 ? 100 : (piece.curLvl || 1)));
+        piece.tgtLvl = Math.min(100, Math.max(piece.curLvl, piece.tgtLvl > 100 ? 100 : (piece.tgtLvl || 1)));
+        piece.curMastery = Math.min(10, piece.curMastery || 0);
+        piece.tgtMastery = Math.min(10, Math.max(piece.curMastery, piece.tgtMastery || 0));
+      }
+      saveState();
+      renderGearTab();
+    });
+  });
+
+  container.querySelectorAll('select[data-g-field]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { gTroop, gSlot, gField } = sel.dataset;
+      const val = Number(e.target.value) || 0;
+      const piece = activeSet.pieces[gTroop][gSlot];
+      piece[gField] = val;
+      if (gField === 'curLvl') {
+        if (piece.tgtLvl < val) piece.tgtLvl = val;
+        if (val < 100) piece.curMastery = 0;
+      }
+      if (gField === 'tgtLvl' && val < 100) {
+        piece.tgtMastery = 0;
+      }
+      if (gField === 'curMastery' && piece.tgtMastery < val) piece.tgtMastery = val;
+      saveState();
+      renderGearTab();
+    });
+  });
+}
+
+/* =========================================================================
+   9. TAB 4: CHIEF GEAR CALCULATOR
+   ========================================================================= */
+function buildChiefGearOptions(selectedIdx, maxIdx) {
+  const grouped = new Map();
+  for (let i = 0; i <= maxIdx; i++) {
+    const s = CHIEF_GEAR_STEPS[i];
+    if (!grouped.has(s.group)) grouped.set(s.group, []);
+    grouped.get(s.group).push(s);
+  }
+  let out = '';
+  for (const [grp, items] of grouped.entries()) {
+    out += `<optgroup label="${escapeHtml(grp)}">` +
+      items.map(s => `<option value="${s.idx}" ${s.idx === selectedIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('') +
+      `</optgroup>`;
+  }
+  return out;
+}
+
+function renderChiefGearTab() {
+  const redUnlocked = state.seasonCap >= 3;
+  const maxIdx = redUnlocked ? CG_MAX_IDX : CG_MYTHIC_MAX_IDX;
+  document.getElementById('cg-max-all').textContent = redUnlocked ? 'Target All Red T6 3★' : 'Target All Mythic T2 3★';
+
+  let totAlloy = 0, totSol = 0, totPlans = 0, totAmber = 0;
+  let curPower = 0, tgtPower = 0, curCap = 0, tgtCap = 0;
+
+  for (const grp of CHIEF_GEAR_GROUPS) {
+    for (const s of grp.slots) {
+      const item = state.chiefGear[s.id];
+      const c = Math.min(maxIdx, item.cur || 0);
+      const t = Math.min(maxIdx, Math.max(c, item.tgt || 0));
+      totAlloy += CG_CUM[t].alloy - CG_CUM[c].alloy;
+      totSol += CG_CUM[t].solution - CG_CUM[c].solution;
+      totPlans += CG_CUM[t].plans - CG_CUM[c].plans;
+      totAmber += CG_CUM[t].amber - CG_CUM[c].amber;
+      curPower += CHIEF_GEAR_STEPS[c].power;
+      tgtPower += CHIEF_GEAR_STEPS[t].power;
+      curCap += CHIEF_GEAR_STEPS[c].deployCap;
+      tgtCap += CHIEF_GEAR_STEPS[t].deployCap;
+    }
+  }
+  const own = getEffectiveChiefGearOwned(state.inventory);
+  const netAlloy = Math.max(0, totAlloy - own.alloy);
+  const netSol = Math.max(0, totSol - own.solution);
+  const netPlans = Math.max(0, totPlans - own.plans);
+  const netAmber = Math.max(0, totAmber - own.amber);
+  const chestNote = own.matChests > 0 ? ` (incl. ${fmtNum(own.matChests)} chests)` : '';
+
+  const kpis = [
+    renderKpiCard('Hardened Alloy', fmtCompact(netAlloy), `Gross: ${fmtCompact(totAlloy)} • Own: ${fmtCompact(own.alloy)}${chestNote}`),
+    renderKpiCard('Polishing Solution', fmtNum(netSol), `Gross: ${fmtNum(totSol)} • Own: ${fmtNum(own.solution)}${chestNote}`),
+    renderKpiCard('Design Plans', fmtNum(netPlans), `Gross: ${fmtNum(totPlans)} • Own: ${fmtNum(own.plans)}${chestNote}`),
+    redUnlocked
+      ? renderKpiCard('Lunar Amber', fmtNum(netAmber), `Gross: ${fmtNum(totAmber)} • Own: ${fmtNum(own.amber)}`)
+      : renderKpiCard('Lunar Amber', 'Unlocks S3', 'Legendary Red Chief Gear unlocks Day 180 (S3)')
+  ];
+  document.getElementById('cg-kpi-cards').innerHTML = kpis.join('');
+
+  document.getElementById('cg-stats-bar').innerHTML = `
+    <span>Power Gain: <strong class="t-text">+${fmtCompact(tgtPower - curPower)}</strong> <span class="t-muted">(${fmtCompact(curPower)} → ${fmtCompact(tgtPower)})</span></span>
+    <span>Troop Deploy Cap Gain: <strong class="t-text">+${fmtNum(tgtCap - curCap)}</strong> <span class="t-muted">(${fmtNum(curCap)} → ${fmtNum(tgtCap)})</span></span>
+  `;
+
+  const container = document.getElementById('cg-troop-sections');
+  container.innerHTML = CHIEF_GEAR_GROUPS.map(grp => `
+    <div class="t-panel p-4 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b t-border">
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${grp.troop} Chief Gear</h3>
+        <span class="text-[11px] font-bold t-muted">${grp.stat}</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${grp.slots.map(s => {
+          const item = state.chiefGear[s.id];
+          const c = Math.min(maxIdx, item.cur || 0);
+          const t = Math.min(maxIdx, Math.max(c, item.tgt || 0));
+          const cStep = CHIEF_GEAR_STEPS[c];
+          const tStep = CHIEF_GEAR_STEPS[t];
+          const al = CG_CUM[t].alloy - CG_CUM[c].alloy;
+          const so = CG_CUM[t].solution - CG_CUM[c].solution;
+          const pl = CG_CUM[t].plans - CG_CUM[c].plans;
+          const am = CG_CUM[t].amber - CG_CUM[c].amber;
+          return `
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-extrabold uppercase t-text">${s.name}</span>
+                <span class="text-[11px] font-bold t-muted">+${cStep.bonusPct.toFixed(2)}% → +${tStep.bonusPct.toFixed(2)}%</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Current</label>
+                  <select data-cg-slot="${s.id}" data-cg-field="cur" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildChiefGearOptions(c, maxIdx)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Target</label>
+                  <select data-cg-slot="${s.id}" data-cg-field="tgt" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildChiefGearOptions(t, maxIdx)}</select>
+                </div>
+              </div>
+              <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
+                <span>Alloy: <strong class="t-text">${fmtCompact(al)}</strong></span>
+                <span>Sol: <strong class="t-text">${fmtNum(so)}</strong></span>
+                <span>Plans: <strong class="t-text">${fmtNum(pl)}</strong></span>
+                ${redUnlocked ? `<span>Amber: <strong class="t-text">${fmtNum(am)}</strong></span>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('select[data-cg-slot]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { cgSlot, cgField } = sel.dataset;
+      const val = Number(e.target.value) || 0;
+      state.chiefGear[cgSlot][cgField] = val;
+      if (cgField === 'cur' && state.chiefGear[cgSlot].tgt < val) state.chiefGear[cgSlot].tgt = val;
+      saveState();
+      renderChiefGearTab();
+    });
+  });
+}
+
+/* =========================================================================
+   10. TAB 5: CHIEF CHARMS CALCULATOR
+   ========================================================================= */
+function buildChiefCharmOptions(selectedIdx) {
+  const grouped = new Map();
+  for (const s of CHIEF_CHARM_STEPS) {
+    if (!grouped.has(s.group)) grouped.set(s.group, []);
+    grouped.get(s.group).push(s);
+  }
+  let out = '';
+  for (const [grp, items] of grouped.entries()) {
+    out += `<optgroup label="${escapeHtml(grp)}">` +
+      items.map(s => `<option value="${s.idx}" ${s.idx === selectedIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('') +
+      `</optgroup>`;
+  }
+  return out;
+}
+
+function renderChiefCharmsTab() {
+  let totGuides = 0, totDesigns = 0, totSecrets = 0;
+  let curPower = 0, tgtPower = 0;
+  const troopBonusCur = { Infantry: 0, Lancer: 0, Marksman: 0 };
+  const troopBonusTgt = { Infantry: 0, Lancer: 0, Marksman: 0 };
+
+  for (const grp of CHIEF_GEAR_GROUPS) {
+    for (const s of grp.slots) {
+      for (const slot of state.chiefCharms[s.id]) {
+        const c = Math.min(CC_MAX_IDX, slot.cur || 0);
+        const t = Math.min(CC_MAX_IDX, Math.max(c, slot.tgt || 0));
+        totGuides += CC_CUM[t].guides - CC_CUM[c].guides;
+        totDesigns += CC_CUM[t].designs - CC_CUM[c].designs;
+        totSecrets += CC_CUM[t].secrets - CC_CUM[c].secrets;
+        curPower += CHIEF_CHARM_STEPS[c].power;
+        tgtPower += CHIEF_CHARM_STEPS[t].power;
+        troopBonusCur[grp.troop] += CHIEF_CHARM_STEPS[c].bonusPct;
+        troopBonusTgt[grp.troop] += CHIEF_CHARM_STEPS[t].bonusPct;
+      }
+    }
+  }
+
+  const inv = state.inventory.chiefCharms;
+  const wc = getWarChantYield(state.inventory);
+  const ownGuides = (inv.guides || 0) + wc.charmGuides;
+  const ownDesigns = (inv.designs || 0) + wc.charmDesigns;
+  const ownSecrets = inv.secrets || 0;
+  const netGuides = Math.max(0, totGuides - ownGuides);
+  const netDesigns = Math.max(0, totDesigns - ownDesigns);
+  const netSecrets = Math.max(0, totSecrets - ownSecrets);
+
+  document.getElementById('cc-kpi-cards').innerHTML = [
+    renderKpiCard('Charm Guides', fmtNum(netGuides), `Gross: ${fmtNum(totGuides)} • Own: ${fmtNum(ownGuides)}${wc.charmGuides ? ' (incl. War Chant)' : ''}`),
+    renderKpiCard('Charm Designs', fmtNum(netDesigns), `Gross: ${fmtNum(totDesigns)} • Own: ${fmtNum(ownDesigns)}${wc.charmDesigns ? ' (incl. War Chant)' : ''}`),
+    renderKpiCard('Charm Secrets', fmtNum(netSecrets), `Gross: ${fmtNum(totSecrets)} • Own: ${fmtNum(ownSecrets)}`)
+  ].join('');
+
+  document.getElementById('cc-stats-bar').innerHTML = `
+    <span>Charm Power Gain: <strong class="t-text">+${fmtCompact(tgtPower - curPower)}</strong></span>
+    <span>Inf: <strong class="t-text">+${troopBonusTgt.Infantry.toFixed(1)}%</strong> • Lan: <strong class="t-text">+${troopBonusTgt.Lancer.toFixed(1)}%</strong> • Mrk: <strong class="t-text">+${troopBonusTgt.Marksman.toFixed(1)}%</strong> <span class="t-muted">(Lethality & Health)</span></span>
+  `;
+
+  const container = document.getElementById('cc-troop-sections');
+  container.innerHTML = CHIEF_GEAR_GROUPS.map(grp => `
+    <div class="t-panel p-4 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b t-border">
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${grp.troop} Chief Charms</h3>
+        <span class="text-[11px] font-bold t-muted">Lethality & Health</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${grp.slots.map(s => `
+          <div class="t-sub p-3.5 space-y-2.5">
+            <div class="text-xs font-extrabold uppercase t-text">${s.name} (3 Charm Slots)</div>
+            <div class="space-y-2">
+              ${state.chiefCharms[s.id].map((slot, idx) => {
+                const c = Math.min(CC_MAX_IDX, slot.cur || 0);
+                const t = Math.min(CC_MAX_IDX, Math.max(c, slot.tgt || 0));
+                const g = CC_CUM[t].guides - CC_CUM[c].guides;
+                const d = CC_CUM[t].designs - CC_CUM[c].designs;
+                const sec = CC_CUM[t].secrets - CC_CUM[c].secrets;
+                return `
+                  <div class="border t-border p-2 space-y-1.5" style="background:var(--bg-panel)">
+                    <div class="flex items-center justify-between text-[10px] font-bold">
+                      <span class="uppercase t-text">Slot ${idx + 1}</span>
+                      <span class="t-muted">G:${fmtNum(g)} • D:${fmtNum(d)}${sec ? ` • S:${fmtNum(sec)}` : ''}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="cur" class="w-full px-1.5 py-1 text-xs font-bold t-select">${buildChiefCharmOptions(c)}</select>
+                      <select data-cc-piece="${s.id}" data-cc-idx="${idx}" data-cc-field="tgt" class="w-full px-1.5 py-1 text-xs font-bold t-select">${buildChiefCharmOptions(t)}</select>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('select[data-cc-piece]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { ccPiece, ccIdx, ccField } = sel.dataset;
+      const val = Number(e.target.value) || 0;
+      const item = state.chiefCharms[ccPiece][Number(ccIdx)];
+      item[ccField] = val;
+      if (ccField === 'cur' && item.tgt < val) item.tgt = val;
+      saveState();
+      renderChiefCharmsTab();
+    });
+  });
+}
+
+/* =========================================================================
+   11. TAB 6: PETS CALCULATOR (S2+)
+   ========================================================================= */
+function renderPetsTab() {
+  const availPets = getAvailablePets();
+  let totFood = 0, totMan = 0, totPot = 0, totSer = 0, totAdvScore = 0;
+  let curStatPct = 0, tgtStatPct = 0;
+
+  for (const pet of availPets) {
+    const cfg = PET_RARITY_DATA[pet.rarity];
+    const maxAdv = Math.floor(cfg.maxLv / 10);
+    const p = state.pets[pet.id];
+    const cS = Math.min(maxAdv, Math.max(0, Number(p.curSkill) || 0));
+    const tS = Math.min(maxAdv, Math.max(cS, Number(p.tgtSkill) || 0));
+    const cRange = getPetLevelRange(cS, cfg.maxLv);
+    const tRange = getPetLevelRange(tS, cfg.maxLv);
+    const c = Math.min(cRange.max, Math.max(cRange.min, Number(p.cur) || 0));
+    const t = Math.min(tRange.max, Math.max(Math.max(c, tRange.min), Number(p.tgt) || 0));
+
+    const cost = calcPetCost(pet, c, t, cS, tS);
+    totFood += cost.food;
+    totMan += cost.manuals;
+    totPot += cost.potions;
+    totSer += cost.serums;
+    totAdvScore += cost.advScore;
+
+    const maxUnits = cfg.maxLv + maxAdv * 5;
+    curStatPct += cfg.maxStatPct * ((c + cS * 5) / maxUnits);
+    tgtStatPct += cfg.maxStatPct * ((t + tS * 5) / maxUnits);
+  }
+  const pa = getPetAdvChestYield(state.inventory);
+  const ownFood = getTotalOwnedPetFood(state.inventory);
+  const ownMan = (state.inventory.pets.manuals || 0) + pa.manuals;
+  const ownPot = (state.inventory.pets.potions || 0) + pa.potions;
+  const ownSer = (state.inventory.pets.serums || 0) + pa.serums;
+
+  document.getElementById('pets-kpi-cards').innerHTML = [
+    renderKpiCard('Pet Food', fmtCompact(Math.max(0, totFood - ownFood)), `Gross: ${fmtCompact(totFood)} • Own: ${fmtCompact(ownFood)}`),
+    renderKpiCard('Taming Manuals', fmtNum(Math.max(0, totMan - ownMan)), `Gross: ${fmtNum(totMan)} • Own: ${fmtNum(ownMan)}${pa.manuals ? ' (incl. Pet Chests)' : ''}`),
+    renderKpiCard('Energizing Potions', fmtNum(Math.max(0, totPot - ownPot)), `Gross: ${fmtNum(totPot)} • Own: ${fmtNum(ownPot)}${pa.potions ? ' (incl. Pet Chests)' : ''}`),
+    renderKpiCard('Strengthening Serums', fmtNum(Math.max(0, totSer - ownSer)), `Gross: ${fmtNum(totSer)} • Own: ${fmtNum(ownSer)}${pa.serums ? ' (incl. Pet Chests)' : ''}`)
+  ].join('');
+
+  document.getElementById('pets-stats-bar').innerHTML = `
+    <span>Troop Attack & Defense: <strong class="t-text">+${curStatPct.toFixed(2)}% → +${tgtStatPct.toFixed(2)}%</strong></span>
+    <span>Advancement Score: <strong class="t-text">+${fmtNum(totAdvScore)}</strong> <span class="t-muted">(SvS Day 3/5 Points: ${fmtCompact(totAdvScore * 50)})</span></span>
+  `;
+
+  const byGen = new Map();
+  for (const pet of availPets) {
+    const key = `Pet Gen ${pet.petGen} (Unlocks S${pet.minSeason} • Day ${pet.day}+)`;
+    if (!byGen.has(key)) byGen.set(key, []);
+    byGen.get(key).push(pet);
+  }
+
+  const container = document.getElementById('pets-gen-sections');
+  let html = '';
+  for (const [genLabel, pets] of byGen.entries()) {
+    html += `<div class="t-panel p-4 space-y-3">
+      <div class="pb-2 border-b t-border flex items-center justify-between">
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${genLabel}</h3>
+        <span class="text-[11px] font-bold t-muted">${pets.length} Pet${pets.length === 1 ? '' : 's'}</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        ${pets.map(pet => {
+          const cfg = PET_RARITY_DATA[pet.rarity];
+          const maxAdv = Math.floor(cfg.maxLv / 10);
+          const p = state.pets[pet.id];
+          const cS = Math.min(maxAdv, Math.max(0, Number(p.curSkill) || 0));
+          const tS = Math.min(maxAdv, Math.max(cS, Number(p.tgtSkill) || 0));
+          const cRange = getPetLevelRange(cS, cfg.maxLv);
+          const tRange = getPetLevelRange(tS, cfg.maxLv);
+          const c = Math.min(cRange.max, Math.max(cRange.min, Number(p.cur) || 0));
+          const t = Math.min(tRange.max, Math.max(Math.max(c, tRange.min), Number(p.tgt) || 0));
+          const cost = calcPetCost(pet, c, t, cS, tS);
+
+          const skillOpts = (selected, minS) => {
+            let out = '';
+            for (let s = minS; s <= maxAdv; s++) {
+              const r = getPetLevelRange(s, cfg.maxLv);
+              const rangeLabel = s === 0
+                ? 'Lv. 0–10'
+                : (s === maxAdv ? `Lv. ${cfg.maxLv} Max` : `Lv. ${r.min}–${r.max}`);
+              out += `<option value="${s}" ${selected === s ? 'selected' : ''}>Skill Lv. ${s} (${rangeLabel})</option>`;
+            }
+            return out;
+          };
+
+          const lvOptsRange = (selected, minLv, maxLv) => {
+            let out = '';
+            for (let lv = minLv; lv <= maxLv; lv++) {
+              out += `<option value="${lv}" ${selected === lv ? 'selected' : ''}>${lv === 0 ? 'Locked' : `Lv. ${lv}`}</option>`;
+            }
+            return out;
+          };
+
+          return `
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-start gap-3">
+                ${renderPetAvatar(pet)}
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-sm font-extrabold t-text leading-tight">${escapeHtml(pet.name)}</span>
+                    <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${cfg.badgeCls}">${pet.rarity}</span>
+                  </div>
+                  <div class="text-[11px] font-semibold t-muted mt-0.5">${escapeHtml(pet.skill)} (${pet.skillType})</div>
+                  <div class="text-[10px] t-muted leading-snug">${escapeHtml(pet.effect)}</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Skill (Adv)</label>
+                  <select data-pet-id="${pet.id}" data-pet-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skillOpts(cS, 0)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Level</label>
+                  <select data-pet-id="${pet.id}" data-pet-field="cur" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOptsRange(c, cRange.min, cRange.max)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Skill (Adv)</label>
+                  <select data-pet-id="${pet.id}" data-pet-field="tgtSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skillOpts(tS, cS)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Level</label>
+                  <select data-pet-id="${pet.id}" data-pet-field="tgt" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOptsRange(t, Math.max(c, tRange.min), tRange.max)}</select>
+                </div>
+              </div>
+              <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-2.5 gap-y-0.5">
+                <span>Food: <strong class="t-text">${fmtCompact(cost.food)}</strong></span>
+                <span>Man: <strong class="t-text">${fmtNum(cost.manuals)}</strong></span>
+                <span>Pot: <strong class="t-text">${fmtNum(cost.potions)}</strong></span>
+                <span>Ser: <strong class="t-text">${fmtNum(cost.serums)}</strong></span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+  container.innerHTML = html;
+
+  container.querySelectorAll('select[data-pet-id]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { petId, petField } = sel.dataset;
+      const pet = PETS.find(x => x.id === petId);
+      if (!pet) return;
+      const maxLv = PET_RARITY_DATA[pet.rarity].maxLv;
+      const maxAdv = Math.floor(maxLv / 10);
+      const val = Number(e.target.value) || 0;
+      const st = state.pets[petId];
+      st[petField] = val;
+
+      // Keep curSkill, cur, tgtSkill, and tgt synchronized within valid advancement caps
+      st.curSkill = Math.min(maxAdv, Math.max(0, Number(st.curSkill) || 0));
+      const cR = getPetLevelRange(st.curSkill, maxLv);
+      st.cur = Math.min(cR.max, Math.max(cR.min, Number(st.cur) || 0));
+
+      st.tgtSkill = Math.min(maxAdv, Math.max(st.curSkill, Number(st.tgtSkill) || 0));
+      const tR = getPetLevelRange(st.tgtSkill, maxLv);
+      st.tgt = Math.min(tR.max, Math.max(Math.max(st.cur, tR.min), Number(st.tgt) || 0));
+
+      saveState();
+      renderPetsTab();
+    });
+  });
+}
+
+/* =========================================================================
+   12. TAB 7: FIRE CRYSTAL BUILDINGS CALCULATOR (S2+)
+   ========================================================================= */
+function renderFcBuildingsTab() {
+  const maxTier = getMaxFcTierForSeason(state.seasonCap);
+  const rfcUnlocked = state.seasonCap >= 5;
+  const speedMult = 1 + (state.fcBuildings.speedBonusPct || 0) / 100;
+
+  document.getElementById('fc-speed-input').value = String(state.fcBuildings.speedBonusPct || 0);
+  document.getElementById('fc-max-all').textContent = `Target All FC ${maxTier}`;
+  document.getElementById('fc-subtitle').textContent = `Current State Season S${state.seasonCap} cap: FC ${maxTier}${state.seasonCap >= 4 ? ' • War Academy Unlocked' : ''}${rfcUnlocked ? ' • Refined Fire Crystals Active' : ''}.`;
+
+  const availBuildings = FC_BUILDINGS.filter(b => b.minSeason <= state.seasonCap);
+  let totFc = 0, totRfc = 0, totMeat = 0, totWood = 0, totCoal = 0, totIron = 0, totTimeSec = 0, powGain = 0;
+
+  for (const b of availBuildings) {
+    const capIdx = getMaxStepIdxForBuilding(b, state.seasonCap);
+    const st = state.fcBuildings.buildings[b.id];
+    const c = Math.min(capIdx, st.cur || 0);
+    const t = Math.min(capIdx, Math.max(c, st.tgt || 0));
+    totFc += b.cum[t].fc - b.cum[c].fc;
+    totRfc += b.cum[t].rfc - b.cum[c].rfc;
+    totMeat += b.cum[t].meat - b.cum[c].meat;
+    totWood += b.cum[t].wood - b.cum[c].wood;
+    totCoal += b.cum[t].coal - b.cum[c].coal;
+    totIron += b.cum[t].iron - b.cum[c].iron;
+    totTimeSec += b.cum[t].timeSec - b.cum[c].timeSec;
+    powGain += b.steps[t].power - b.steps[c].power;
+  }
+
+  const ownFc = state.inventory.fc.fc || 0;
+  const ownRfc = state.inventory.fc.rfc || 0;
+  const effTimeSec = totTimeSec / speedMult;
+
+  document.getElementById('fc-kpi-cards').innerHTML = [
+    renderKpiCard('Fire Crystals', fmtNum(Math.max(0, totFc - ownFc)), `Gross: ${fmtNum(totFc)} • Own: ${fmtNum(ownFc)}`),
+    rfcUnlocked
+      ? renderKpiCard('Refined Fire Crystals', fmtNum(Math.max(0, totRfc - ownRfc)), `Gross: ${fmtNum(totRfc)} • Own: ${fmtNum(ownRfc)}`)
+      : renderKpiCard('Refined Fire Crystals', 'Unlocks S5', 'Required starting at FC 6 (Day 315)'),
+    renderKpiCard('Effective Build Time', fmtDuration(effTimeSec), `Base: ${fmtDuration(totTimeSec)} (+${state.fcBuildings.speedBonusPct || 0}% speed)`),
+    renderKpiCard('Building Power Gain', `+${fmtCompact(powGain)}`, `Across ${availBuildings.length} available buildings`)
+  ].join('');
+
+  document.getElementById('fc-res-bar').innerHTML = `
+    <span>Meat: <strong class="t-text">${fmtCompact(totMeat)}</strong></span>
+    <span>Wood: <strong class="t-text">${fmtCompact(totWood)}</strong></span>
+    <span>Coal: <strong class="t-text">${fmtCompact(totCoal)}</strong></span>
+    <span>Iron: <strong class="t-text">${fmtCompact(totIron)}</strong></span>
+  `;
+
+  const groups = new Map();
+  for (const b of availBuildings) {
+    if (!groups.has(b.group)) groups.set(b.group, []);
+    groups.get(b.group).push(b);
+  }
+
+  const buildOpts = (b, selIdx, capIdx) => {
+    const gMap = new Map();
+    for (let i = 0; i <= capIdx; i++) {
+      const st = b.steps[i];
+      if (!gMap.has(st.group)) gMap.set(st.group, []);
+      gMap.get(st.group).push(st);
+    }
+    let out = '';
+    for (const [gn, arr] of gMap.entries()) {
+      out += `<optgroup label="${escapeHtml(gn)}">` +
+        arr.map(s => `<option value="${s.idx}" ${s.idx === selIdx ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('') +
+        `</optgroup>`;
+    }
+    return out;
+  };
+
+  const container = document.getElementById('fc-building-groups');
+  let html = '';
+  for (const [grpName, bList] of groups.entries()) {
+    html += `<div class="t-panel p-4 space-y-3">
+      <div class="pb-2 border-b t-border flex items-center justify-between">
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${grpName}</h3>
+        <span class="text-[11px] font-bold t-muted">Cap: FC ${maxTier}</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${bList.map(b => {
+          const capIdx = getMaxStepIdxForBuilding(b, state.seasonCap);
+          const st = state.fcBuildings.buildings[b.id];
+          const c = Math.min(capIdx, st.cur || 0);
+          const t = Math.min(capIdx, Math.max(c, st.tgt || 0));
+          const fc = b.cum[t].fc - b.cum[c].fc;
+          const rfc = b.cum[t].rfc - b.cum[c].rfc;
+          const sec = (b.cum[t].timeSec - b.cum[c].timeSec) / speedMult;
+          return `
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-extrabold t-text">${escapeHtml(b.name)}</span>
+                <span class="text-[11px] font-bold t-muted">+${fmtCompact(b.steps[t].power - b.steps[c].power)} Power</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Current</label>
+                  <select data-fc-id="${b.id}" data-fc-field="cur" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildOpts(b, c, capIdx)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Target</label>
+                  <select data-fc-id="${b.id}" data-fc-field="tgt" class="w-full px-2 py-1.5 text-xs font-bold t-select">${buildOpts(b, t, capIdx)}</select>
+                </div>
+              </div>
+              <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
+                <span>FC: <strong class="t-text">${fmtNum(fc)}</strong></span>
+                ${rfcUnlocked ? `<span>RFC: <strong class="t-text">${fmtNum(rfc)}</strong></span>` : ''}
+                <span>Time: <strong class="t-text">${fmtDuration(sec)}</strong></span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+  container.innerHTML = html;
+
+  container.querySelectorAll('select[data-fc-id]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { fcId, fcField } = sel.dataset;
+      const val = Number(e.target.value) || 0;
+      state.fcBuildings.buildings[fcId][fcField] = val;
+      if (fcField === 'cur' && state.fcBuildings.buildings[fcId].tgt < val) state.fcBuildings.buildings[fcId].tgt = val;
+      saveState();
+      renderFcBuildingsTab();
+    });
+  });
+}
+
+/* =========================================================================
+   13. TAB 8: DAWN ACADEMY EXPERTS CALCULATOR (S3+)
+   ========================================================================= */
+function renderExpertsTab() {
+  const availExperts = getAvailableExperts();
+  const speedMult = 1 + (state.experts.speedBonusPct || 0) / 100;
+  document.getElementById('exp-speed-input').value = String(state.experts.speedBonusPct || 0);
+
+  let totAffinity = 0, totSigilsGross = 0, remSigilsAfterSpecific = 0, totBooks = 0, totBaseSec = 0;
+  const specSigilsInv = state.inventory.experts.specificSigils || {};
+
+  for (const exp of availExperts) {
+    const prog = state.experts.items[exp.id];
+    const cost = calcExpertCost(exp, prog);
+    totAffinity += cost.affinity;
+    totSigilsGross += cost.sigils;
+    remSigilsAfterSpecific += Math.max(0, cost.sigils - (Number(specSigilsInv[exp.id]) || 0));
+    totBooks += cost.books;
+    totBaseSec += cost.baseSec;
+  }
+
+  const ownAffinity = getTotalOwnedExpertAffinity(state.inventory);
+  const ownCommonSigils = state.inventory.experts.commonSigils || 0;
+  const ownBooks = state.inventory.experts.books || 0;
+
+  const netAffinity = Math.max(0, totAffinity - ownAffinity);
+  const netSigils = Math.max(0, remSigilsAfterSpecific - ownCommonSigils);
+  const netBooks = Math.max(0, totBooks - ownBooks);
+  const effSec = totBaseSec / speedMult;
+  const svsPts = totSigilsGross * 6000 + totBooks * 60 + Math.round((effSec / 60) * 30);
+
+  document.getElementById('exp-kpi-cards').innerHTML = [
+    renderKpiCard('Affinity Needed', fmtCompact(netAffinity), `Gross: ${fmtCompact(totAffinity)} • Own Gifts: ${fmtCompact(ownAffinity)}`),
+    renderKpiCard('Expert Sigils', fmtNum(netSigils), `Gross: ${fmtNum(totSigilsGross)} • Common Own: ${fmtNum(ownCommonSigils)}`),
+    renderKpiCard('Books of Knowledge', fmtNum(netBooks), `Gross: ${fmtNum(totBooks)} • Own: ${fmtNum(ownBooks)}`),
+    renderKpiCard('Learning Time', fmtDuration(effSec), `Base: ${fmtDuration(totBaseSec)} (+${state.experts.speedBonusPct || 0}% speed)`)
+  ].join('');
+
+  document.getElementById('exp-stats-bar').innerHTML = `
+    <span>Estimated SvS Prep Points (Gross Plan): <strong class="t-text">${fmtCompact(svsPts)}</strong> <span class="t-muted">(6,000/Sigil • 60/Book • 30/min)</span></span>
+    <span>Available Experts in S${state.seasonCap}: <strong class="t-text">${availExperts.length} / ${EXPERTS.length}</strong></span>
+  `;
+
+  const byGen = new Map();
+  for (const exp of availExperts) {
+    const key = `Generation ${exp.gen} Experts`;
+    if (!byGen.has(key)) byGen.set(key, []);
+    byGen.get(key).push(exp);
+  }
+
+  const affOpts = cur => Array.from({ length: 101 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v === 0 ? 'Lv. 0' : `Lv. ${v}`}</option>`).join('');
+  const skOpts = cur => Array.from({ length: 11 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
+
+  const container = document.getElementById('exp-gen-sections');
+  let html = '';
+  for (const [genTitle, list] of byGen.entries()) {
+    html += `<div class="t-panel p-4 space-y-3">
+      <div class="pb-2 border-b t-border flex items-center justify-between">
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${genTitle}</h3>
+        <span class="text-[11px] font-bold t-muted">${list.length} Expert${list.length === 1 ? '' : 's'}</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${list.map(exp => {
+          const prog = state.experts.items[exp.id];
+          const cost = calcExpertCost(exp, prog);
+          const ownSpec = Number(specSigilsInv[exp.id]) || 0;
+          return `
+            <div class="t-sub p-3.5 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-extrabold t-text">${escapeHtml(exp.name)}</span>
+                    <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase badge-epic">${escapeHtml(exp.role)}</span>
+                  </div>
+                  <div class="text-[10px] t-muted mt-0.5">${escapeHtml(exp.summary)}</div>
+                </div>
+                <span class="text-[10px] font-bold t-muted shrink-0">Day ${exp.day}+</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Aff</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="curAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOpts(prog.curAff)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Aff</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="tgtAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOpts(prog.tgtAff)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Skill</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="curSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skOpts(prog.curSkill)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Skill</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="tgtSkill" class="w-full px-1.5 py-1 text-xs font-bold t-select">${skOpts(prog.tgtSkill)}</select>
+                </div>
+              </div>
+              <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-3 gap-y-0.5">
+                <span>Aff: <strong class="t-text">${fmtCompact(cost.affinity)}</strong></span>
+                <span>Sigils: <strong class="t-text">${fmtNum(cost.sigils)}</strong>${ownSpec ? ` (Own ${fmtNum(ownSpec)})` : ''}</span>
+                <span>Books: <strong class="t-text">${fmtNum(cost.books)}</strong></span>
+                <span>Time: <strong class="t-text">${fmtDuration(cost.baseSec / speedMult)}</strong></span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+  container.innerHTML = html;
+
+  container.querySelectorAll('select[data-exp-id]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { expId, expField } = sel.dataset;
+      const val = Number(e.target.value) || 0;
+      const prog = state.experts.items[expId];
+      prog[expField] = val;
+      if (expField === 'curAff' && prog.tgtAff < val) prog.tgtAff = val;
+      if (expField === 'curSkill' && prog.tgtSkill < val) prog.tgtSkill = val;
+      saveState();
+      renderExpertsTab();
+    });
+  });
+}
+
+/* =========================================================================
+   14. TAB 9: WAR ACADEMY TECH CALCULATOR (S4+ T11, S10+ T12)
+   ========================================================================= */
+function renderWarAcademyTab() {
+  const t12Unlocked = state.seasonCap >= 10;
+  if (!t12Unlocked && state.warAcademy.tier === 't12') {
+    state.warAcademy.tier = 't11';
+  }
+  const tier = state.warAcademy.tier;
+  const activeBranch = state.warAcademy.activeBranch;
+  const scope = state.warAcademy.scope;
+  const speedMult = 1 + (state.warAcademy.speedBonusPct || 0) / 100;
+
+  document.getElementById('wa-speed-input').value = String(state.warAcademy.speedBonusPct || 0);
+  document.getElementById('wa-tier-toggle').classList.toggle('hidden', !t12Unlocked);
+  document.getElementById('wa-tier-t11').className = `px-3 py-1.5 text-xs font-bold uppercase ${tier === 't11' ? 't-btn-primary' : 't-btn'}`;
+  document.getElementById('wa-tier-t12').className = `px-3 py-1.5 text-xs font-bold uppercase ${tier === 't12' ? 't-btn-primary' : 't-btn'}`;
+  document.getElementById('wa-target-unlock').textContent = tier === 't12' ? 'Target T12 Unlock' : 'Target T11 Unlock';
+
+  document.getElementById('wa-title').textContent = t12Unlocked
+    ? 'War Academy Tech (Helios T11 & Exalted T12)'
+    : 'War Academy Tech (Helios T11)';
+  document.getElementById('wa-subtitle').textContent = tier === 't12'
+    ? 'Exalted T12 Flame Tech (Unlocks S10 / Day 680) across Infantry, Lancer & Marksman.'
+    : 'Helios T11 Flame Tech (Unlocks S4 / Day 220) across Infantry, Lancer & Marksman.';
+
+  for (const br of WA_BRANCHES) {
+    document.getElementById(`wa-branch-${br.toLowerCase()}`).className =
+      `px-3 py-1.5 text-xs font-bold uppercase ${activeBranch === br ? 't-btn-primary' : 't-btn'}`;
+  }
+  document.getElementById('wa-scope-active').className = `px-3 py-1.5 text-xs font-bold uppercase ${scope === 'active' ? 't-btn-primary' : 't-btn'}`;
+  document.getElementById('wa-scope-all').className = `px-3 py-1.5 text-xs font-bold uppercase ${scope === 'all' ? 't-btn-primary' : 't-btn'}`;
+
+  const tierNodes = WA_NODE_TEMPLATES.filter(n => n.tier === tier);
+  const branchesToSum = scope === 'all' ? WA_BRANCHES : [activeBranch];
+
+  let totShards = 0, totRfc = 0, totSteel = 0, totMeat = 0, totWood = 0, totCoal = 0, totIron = 0, totTimeSec = 0;
+  for (const br of branchesToSum) {
+    for (const node of tierNodes) {
+      const st = state.warAcademy.branches[br][node.id];
+      const c = Math.min(node.maxLv, st.cur || 0);
+      const t = Math.min(node.maxLv, Math.max(c, st.tgt || 0));
+      totShards += node.cum[t].shards - node.cum[c].shards;
+      totRfc += node.cum[t].rfc - node.cum[c].rfc;
+      totSteel += node.cum[t].steel - node.cum[c].steel;
+      totMeat += node.cum[t].meat - node.cum[c].meat;
+      totWood += node.cum[t].wood - node.cum[c].wood;
+      totCoal += node.cum[t].coal - node.cum[c].coal;
+      totIron += node.cum[t].iron - node.cum[c].iron;
+      totTimeSec += node.cum[t].timeSec - node.cum[c].timeSec;
+    }
+  }
+
+  const ownShards = state.inventory.warAcademy.fcShards || 0;
+  const ownSteel = state.inventory.warAcademy.steel || 0;
+  const ownRfc = state.inventory.fc.rfc || 0;
+  const netShards = Math.max(0, totShards - ownShards);
+  const netSteel = Math.max(0, totSteel - ownSteel);
+  const netRfc = Math.max(0, totRfc - ownRfc);
+  const fcEquiv = Math.ceil((netShards / 13) * 10);
+
+  const kpis = [
+    renderKpiCard('Fire Crystal Shards', fmtNum(netShards), `Gross: ${fmtNum(totShards)} • Own: ${fmtNum(ownShards)} (~${fmtNum(fcEquiv)} FC)`),
+    renderKpiCard('Steel Needed', fmtCompact(netSteel), `Gross: ${fmtCompact(totSteel)} • Own: ${fmtCompact(ownSteel)}`),
+    tier === 't12'
+      ? renderKpiCard('Refined Fire Crystals', fmtNum(netRfc), `Gross: ${fmtNum(totRfc)} • Own: ${fmtNum(ownRfc)}`)
+      : renderKpiCard('FC Exchange Equiv.', fmtNum(fcEquiv), 'At 10 Fire Crystals → 13 FC Shards'),
+    renderKpiCard('Effective Research Time', fmtDuration(totTimeSec / speedMult), `Base: ${fmtDuration(totTimeSec)} (+${state.warAcademy.speedBonusPct || 0}% speed)`)
+  ];
+  document.getElementById('wa-kpi-cards').innerHTML = kpis.join('');
+
+  document.getElementById('wa-res-bar').innerHTML = `
+    <span>Meat: <strong class="t-text">${fmtCompact(totMeat)}</strong></span>
+    <span>Wood: <strong class="t-text">${fmtCompact(totWood)}</strong></span>
+    <span>Coal: <strong class="t-text">${fmtCompact(totCoal)}</strong></span>
+    <span>Iron: <strong class="t-text">${fmtCompact(totIron)}</strong></span>
+  `;
+
+  const groups = new Map();
+  for (const node of tierNodes) {
+    if (!groups.has(node.group)) groups.set(node.group, []);
+    groups.get(node.group).push(node);
+  }
+
+  const container = document.getElementById('wa-node-sections');
+  let html = '';
+  for (const [grpName, nodes] of groups.entries()) {
+    html += `<div class="t-panel p-4 space-y-3">
+      <div class="pb-2 border-b t-border flex items-center justify-between">
+        <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">${grpName}</h3>
+        <span class="text-[11px] font-bold t-muted">${activeBranch} Branch</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        ${nodes.map(node => {
+          const st = state.warAcademy.branches[activeBranch][node.id];
+          const c = Math.min(node.maxLv, st.cur || 0);
+          const t = Math.min(node.maxLv, Math.max(c, st.tgt || 0));
+          const sh = node.cum[t].shards - node.cum[c].shards;
+          const rfc = node.cum[t].rfc - node.cum[c].rfc;
+          const stl = node.cum[t].steel - node.cum[c].steel;
+          const sec = (node.cum[t].timeSec - node.cum[c].timeSec) / speedMult;
+          const lvOpts = cur => Array.from({ length: node.maxLv + 1 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
+          return `
+            <div class="t-sub p-3 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold t-text truncate">${escapeHtml(node.names[activeBranch])}</div>
+                  <div class="text-[10px] t-muted">${escapeHtml(node.bonus)}</div>
+                </div>
+                <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase t-panel t-muted shrink-0">WA ${node.reqWa}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur (0–${node.maxLv})</label>
+                  <select data-wa-node="${node.id}" data-wa-field="cur" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOpts(c)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt (0–${node.maxLv})</label>
+                  <select data-wa-node="${node.id}" data-wa-field="tgt" class="w-full px-1.5 py-1 text-xs font-bold t-select">${lvOpts(t)}</select>
+                </div>
+              </div>
+              <div class="text-[10px] font-semibold t-muted pt-1 border-t t-border flex flex-wrap gap-x-2.5 gap-y-0.5">
+                <span>Shards: <strong class="t-text">${fmtNum(sh)}</strong></span>
+                ${tier === 't12' ? `<span>RFC: <strong class="t-text">${fmtNum(rfc)}</strong></span>` : ''}
+                <span>Steel: <strong class="t-text">${fmtCompact(stl)}</strong></span>
+                ${sec > 0 ? `<span>Time: <strong class="t-text">${fmtDuration(sec)}</strong></span>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+  container.innerHTML = html;
+
+  container.querySelectorAll('select[data-wa-node]').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const { waNode, waField } = sel.dataset;
+      const val = Number(e.target.value) || 0;
+      const st = state.warAcademy.branches[activeBranch][waNode];
+      st[waField] = val;
+      if (waField === 'cur' && st.tgt < val) st.tgt = val;
+      saveState();
+      renderWarAcademyTab();
+    });
+  });
+}
+
+/* =========================================================================
+   15. TAB 10: BACKPACK (PLAYER INVENTORY WITH IN-GAME SUB-TABS)
+   ========================================================================= */
+const INV_SUBTABS = Object.freeze(['resources', 'speedup', 'bonus', 'gear', 'other']);
+
+function applyInventorySubTab() {
+  const active = INV_SUBTABS.includes(state.ui.invSubTab) ? state.ui.invSubTab : 'resources';
+  state.ui.invSubTab = active;
+
+  document.querySelectorAll('#inv-subtab-bar [data-inv-subtab]').forEach(btn => {
+    const isAct = btn.dataset.invSubtab === active;
+    btn.setAttribute('aria-selected', String(isAct));
+    btn.className = `px-2.5 py-2 text-xs font-extrabold uppercase tracking-wide ${btn.dataset.invSubtab === 'other' ? 'col-span-2 sm:col-span-1 ' : ''}${isAct ? 't-btn-primary' : 't-btn'}`;
+  });
+
+  for (const tabKey of INV_SUBTABS) {
+    const pane = document.getElementById(`inv-pane-${tabKey}`);
+    if (pane) pane.classList.toggle('hidden', tabKey !== active);
+  }
+}
+
+function renderInventoryTab() {
+  const inv = state.inventory;
+  const redHeroGearUnlocked = state.seasonCap >= 2;
+  const redChiefGearUnlocked = state.seasonCap >= 3;
+  const petsUnlocked = state.seasonCap >= 2;
+  const fcUnlocked = state.seasonCap >= 2;
+  const rfcUnlocked = state.seasonCap >= 5;
+  const expertsUnlocked = state.seasonCap >= 3;
+  const waUnlocked = state.seasonCap >= 4;
+
+  applyInventorySubTab();
+
+  // ---- SUB-TAB 1: RESOURCES (FC, RFC, General Shards, Hero XP) ----
+  document.getElementById('inv-res-core-grid').innerHTML = `
+    <!-- Fire Crystals & Refined Fire Crystals -->
+    <div class="t-panel p-4 space-y-2.5">
+      <div class="pb-2 border-b t-border">
+        <span class="text-xs font-extrabold uppercase t-text">Fire Crystals (FC &amp; RFC)</span>
+        <p class="text-[10px] t-muted">Subtracted from Fire Crystal Buildings &amp; T12 War Academy.</p>
+      </div>
+      ${fcUnlocked ? `
+        <div class="space-y-2">
+          <div>
+            <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Fire Crystals (FC)</label>
+            <input data-inv-path="fc.fc" type="number" min="0" value="${inv.fc.fc || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+          </div>
+          ${rfcUnlocked ? `
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase t-muted mb-0.5">Refined Fire Crystals (RFC)</label>
+              <input data-inv-path="fc.rfc" type="number" min="0" value="${inv.fc.rfc || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+            </div>
+          ` : `<div class="t-sub p-2 text-[10px] font-semibold t-muted">Refined Fire Crystals unlock in S5 (FC 6).</div>`}
+        </div>
+      ` : `<div class="t-sub p-3 text-[11px] font-semibold t-muted">Fire Crystals unlock in S2 (Day 60).</div>`}
+    </div>
+
+    <!-- General Hero Shards -->
+    <div class="t-panel p-4 space-y-2.5">
+      <div class="pb-2 border-b t-border">
+        <span class="text-xs font-extrabold uppercase t-text">General Hero Shards</span>
+        <p class="text-[10px] t-muted">Post-unlock only (excludes VIP). Enter Hero-Exclusive Shards below.</p>
+      </div>
+      <div class="space-y-1.5">
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">Rare General Shards</label>
+          <input data-inv-path="genShards.Rare" type="number" min="0" value="${inv.genShards.Rare || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">Epic General Shards</label>
+          <input data-inv-path="genShards.Epic" type="number" min="0" value="${inv.genShards.Epic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">Mythic General Shards</label>
+          <input data-inv-path="genShards.Mythic" type="number" min="0" value="${inv.genShards.Mythic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Universal Hero XP -->
+    <div class="t-panel p-4 space-y-2.5">
+      <div class="flex items-center justify-between pb-2 border-b t-border">
+        <span class="text-xs font-extrabold uppercase t-text">Hero XP</span>
+        <span id="inv-xp-total-badge" class="text-[11px] font-extrabold t-text">Total: ${fmtCompact(getTotalOwnedHeroXp(inv))}</span>
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase t-muted mb-0.5">Usable XP Pool</label>
+        <input data-inv-path="xp" type="number" min="0" value="${inv.xp || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#15803d">1K Bottles</label>
+          <input data-inv-path="xp1k" type="number" min="0" value="${inv.xp1k || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">5K Bottles</label>
+          <input data-inv-path="xp5k" type="number" min="0" value="${inv.xp5k || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">10K Bottles</label>
+          <input data-inv-path="xp10k" type="number" min="0" value="${inv.xp10k || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">50K Bottles</label>
+          <input data-inv-path="xp50k" type="number" min="0" value="${inv.xp50k || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+      </div>
+    </div>
+  `;
+
+  // ---- SUB-TAB 4: GEAR (UNEQUIPPED SPARE HERO GEAR BY RARITY) ----
+  const spareFodderXp = getSpareGearFodderXp(inv);
+  const fodderBadge = document.getElementById('inv-gear-fodder-badge');
+  if (fodderBadge) fodderBadge.textContent = `Fodder XP: ${fmtCompact(spareFodderXp)}`;
+
+  document.getElementById('inv-spare-gear-grid').innerHTML = `
+    <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #64748b">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase t-text">Grey</span>
+        <span class="text-[10px] font-bold t-muted">10 XP ea</span>
+      </div>
+      <div class="text-[10px] t-muted">Common Hero Gear</div>
+      <input data-inv-path="gear.grey" type="number" min="0" value="${inv.gear.grey || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #15803d">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase" style="color:#15803d">Green</span>
+        <span class="text-[10px] font-bold t-muted">30 XP ea</span>
+      </div>
+      <div class="text-[10px] t-muted">Uncommon Hero Gear</div>
+      <input data-inv-path="gear.green" type="number" min="0" value="${inv.gear.green || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #1d4ed8">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase" style="color:#1d4ed8">Blue</span>
+        <span class="text-[10px] font-bold t-muted">60 XP ea</span>
+      </div>
+      <div class="text-[10px] t-muted">Rare Hero Gear</div>
+      <input data-inv-path="gear.blue" type="number" min="0" value="${inv.gear.blue || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #6d28d9">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase" style="color:#6d28d9">Purple</span>
+        <span class="text-[10px] font-bold t-muted">150 XP ea</span>
+      </div>
+      <div class="text-[10px] t-muted">Epic Hero Gear</div>
+      <input data-inv-path="gear.purple" type="number" min="0" value="${inv.gear.purple || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1.5" style="border-top:3px solid #b45309">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase" style="color:#b45309">Gold</span>
+        <span class="text-[10px] font-bold t-muted">M11+ / Red</span>
+      </div>
+      <div class="text-[10px] t-muted">Mythic Hero Gear</div>
+      <input data-inv-path="gear.mythicGear" type="number" min="0" value="${inv.gear.mythicGear || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+  `;
+
+  // ---- SUB-TAB 5: OTHER (Manuals, Chests, Gear Mats, Chief, Pets, Experts, WA, Widgets) ----
+  document.getElementById('inv-manuals-grid').innerHTML = `
+    <div class="t-sub p-3.5 space-y-2.5">
+      <div>
+        <span class="text-xs font-extrabold uppercase t-text">Exploration Manuals</span>
+        <p class="text-[10px] t-muted">Scoped by hero rarity.</p>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">Rare</label>
+          <input data-inv-path="explBooks.Rare" type="number" min="0" value="${inv.explBooks.Rare || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">Epic</label>
+          <input data-inv-path="explBooks.Epic" type="number" min="0" value="${inv.explBooks.Epic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">Mythic</label>
+          <input data-inv-path="explBooks.Mythic" type="number" min="0" value="${inv.explBooks.Mythic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+      </div>
+    </div>
+
+    <div class="t-sub p-3.5 space-y-2.5">
+      <div>
+        <span class="text-xs font-extrabold uppercase t-text">Expedition Manuals</span>
+        <p class="text-[10px] t-muted">Scoped by hero rarity.</p>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#1d4ed8">Rare</label>
+          <input data-inv-path="expdBooks.Rare" type="number" min="0" value="${inv.expdBooks.Rare || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#6d28d9">Epic</label>
+          <input data-inv-path="expdBooks.Epic" type="number" min="0" value="${inv.expdBooks.Epic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-extrabold uppercase mb-0.5" style="color:#b45309">Mythic</label>
+          <input data-inv-path="expdBooks.Mythic" type="number" min="0" value="${inv.expdBooks.Mythic || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Custom Choice Upgrade Chests
+  const wc = getWarChantYield(inv);
+  const pa = getPetAdvChestYield(inv);
+  const wcYieldText = (y) => {
+    if (y.qty <= 0) return 'Yield: 0';
+    const labels = {
+      charmGuides: `+${fmtNum(y.charmGuides)} Charm Guides`,
+      charmDesigns: `+${fmtNum(y.charmDesigns)} Charm Designs`,
+      designPlans: `+${fmtNum(y.designPlans)} Design Plans`,
+      stones: `+${fmtNum(y.stones)} Essence Stones`,
+      gearXp: `+${fmtCompact(y.gearXp)} Hero Gear XP`,
+      mythicShards: `+${fmtNum(y.mythicShards)} Mythic General Shards`
+    };
+    return `Yield: ${labels[y.choice] || '0'}`;
+  };
+  const paYieldText = (y) => {
+    if (y.qty <= 0) return 'Yield: 0';
+    const labels = {
+      manuals: `+${fmtNum(y.manuals)} Taming Manuals`,
+      potions: `+${fmtNum(y.potions)} Energizing Potions`,
+      serums: `+${fmtNum(y.serums)} Strengthening Serums`
+    };
+    return `Yield: ${labels[y.choice] || '0'}`;
+  };
+
+  document.getElementById('inv-custom-chests-grid').innerHTML = `
+    <div class="t-sub p-3.5 space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-xs font-extrabold uppercase t-text">War Chant Custom Chest</div>
+          <div class="text-[10px] t-muted">Choose 1 reward per chest (excludes random/speedup picks).</div>
+        </div>
+        <span id="inv-wc-yield-badge" class="text-[10px] font-extrabold t-text shrink-0">${wcYieldText(wc)}</span>
+      </div>
+      <div class="grid grid-cols-12 gap-2">
+        <div class="col-span-4">
+          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Chests Owned</label>
+          <input data-inv-path="chests.warChant" type="number" min="0" value="${wc.qty}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+        </div>
+        <div class="col-span-8">
+          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Apply Choice To</label>
+          <select id="inv-wc-choice" class="w-full px-2 py-1.5 text-xs font-bold t-select">
+            <option value="charmGuides" ${wc.choice === 'charmGuides' ? 'selected' : ''}>4× Charm Guides (Chief Charms)</option>
+            <option value="charmDesigns" ${wc.choice === 'charmDesigns' ? 'selected' : ''}>4× Charm Designs (Chief Charms)</option>
+            <option value="designPlans" ${wc.choice === 'designPlans' ? 'selected' : ''}>6× Design Plans (Chief Gear)</option>
+            <option value="stones" ${wc.choice === 'stones' ? 'selected' : ''}>3× Essence Stones (Hero Gear)</option>
+            <option value="gearXp" ${wc.choice === 'gearXp' ? 'selected' : ''}>500 Enhancement XP (Hero Gear)</option>
+            <option value="mythicShards" ${wc.choice === 'mythicShards' ? 'selected' : ''}>2× Mythic General Shards (Heroes)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    ${petsUnlocked ? `
+      <div class="t-sub p-3.5 space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold uppercase t-text">Pet Advancement Materials Custom Chest</div>
+            <div class="text-[10px] t-muted">Choose 1 pet advancement material per chest (Unlocks S2).</div>
+          </div>
+          <span id="inv-pa-yield-badge" class="text-[10px] font-extrabold t-text shrink-0">${paYieldText(pa)}</span>
+        </div>
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-4">
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Chests Owned</label>
+            <input data-inv-path="chests.petAdv" type="number" min="0" value="${pa.qty}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+          </div>
+          <div class="col-span-8">
+            <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Apply Choice To</label>
+            <select id="inv-pa-choice" class="w-full px-2 py-1.5 text-xs font-bold t-select">
+              <option value="manuals" ${pa.choice === 'manuals' ? 'selected' : ''}>7× Taming Manuals (Pets)</option>
+              <option value="potions" ${pa.choice === 'potions' ? 'selected' : ''}>2× Energizing Potions (Pets)</option>
+              <option value="serums" ${pa.choice === 'serums' ? 'selected' : ''}>1× Strengthening Serum (Pets)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    ` : ''}
+  `;
+
+  const wcSelect = document.getElementById('inv-wc-choice');
+  if (wcSelect) {
+    wcSelect.addEventListener('change', e => {
+      state.inventory.chests.warChantChoice = e.target.value;
+      saveState();
+      const yEl = document.getElementById('inv-wc-yield-badge');
+      if (yEl) yEl.textContent = wcYieldText(getWarChantYield(state.inventory));
+      const gXpBadge = document.getElementById('inv-gear-xp-total-badge');
+      if (gXpBadge) gXpBadge.textContent = `Total: ${fmtCompact(getTotalOwnedGearXp(state.inventory))}`;
+    });
+  }
+  const paSelect = document.getElementById('inv-pa-choice');
+  if (paSelect) {
+    paSelect.addEventListener('change', e => {
+      state.inventory.chests.petAdvChoice = e.target.value;
+      saveState();
+      const yEl = document.getElementById('inv-pa-yield-badge');
+      if (yEl) yEl.textContent = paYieldText(getPetAdvChestYield(state.inventory));
+    });
+  }
+
+  // Hero Gear Upgrade Materials (Components, Stones, Mithril)
+  document.getElementById('inv-gear-grid').innerHTML = `
+    <div class="t-sub p-3 space-y-2 col-span-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase t-text">Enhancement XP</span>
+        <span id="inv-gear-xp-total-badge" class="text-[11px] font-extrabold t-text">Total: ${fmtCompact(getTotalOwnedGearXp(inv))}</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Direct XP</label>
+          <input data-inv-path="gear.xp" type="number" min="0" value="${inv.gear.xp || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">10 XP Comp.</label>
+          <input data-inv-path="gear.comp10" type="number" min="0" value="${inv.gear.comp10 || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+        <div>
+          <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">100 XP Comp.</label>
+          <input data-inv-path="gear.comp100" type="number" min="0" value="${inv.gear.comp100 || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+        </div>
+      </div>
+    </div>
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase t-muted">Essence Stones</label>
+      <input data-inv-path="gear.stones" type="number" min="0" value="${inv.gear.stones || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    ${redHeroGearUnlocked ? `
+      <div class="t-sub p-3 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Mithril</label>
+        <input data-inv-path="gear.mithril" type="number" min="0" value="${inv.gear.mithril || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      </div>
+    ` : `<div class="t-sub p-3 flex items-center text-[11px] font-semibold t-muted">Mithril unlocks in S2</div>`}
+  `;
+
+  // Chief Gear Materials
+  const cgChests = inv.chiefGear.matChests || 0;
+  document.getElementById('inv-chief-gear-grid').innerHTML = `
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase t-muted">Hardened Alloy</label>
+      <input data-inv-path="chiefGear.alloy" type="number" min="0" value="${inv.chiefGear.alloy || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase t-muted">Polishing Solution</label>
+      <input data-inv-path="chiefGear.solution" type="number" min="0" value="${inv.chiefGear.solution || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase t-muted">Design Plans</label>
+      <input data-inv-path="chiefGear.plans" type="number" min="0" value="${inv.chiefGear.plans || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    ${redChiefGearUnlocked ? `
+      <div class="t-sub p-3 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Lunar Amber</label>
+        <input data-inv-path="chiefGear.amber" type="number" min="0" value="${inv.chiefGear.amber || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      </div>
+    ` : `<div class="t-sub p-3 flex items-center text-[11px] font-semibold t-muted">Lunar Amber unlocks in S3</div>`}
+    <div class="t-sub p-3 col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="space-y-0.5">
+        <div class="text-xs font-extrabold uppercase t-text">Chief Gear Materials Chest <span class="text-[10px] font-bold t-muted">(Fixed Yield)</span></div>
+        <div class="text-[10px] t-muted">Each chest grants 400 Hardened Alloy, 4 Polishing Solution &amp; 1 Design Plan.</div>
+        <div id="inv-cg-chest-yield" class="text-[10px] font-bold t-text">Yield: +${fmtCompact(cgChests * 400)} Alloy • +${fmtNum(cgChests * 4)} Solution • +${fmtNum(cgChests)} Plans</div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <label class="text-[10px] font-extrabold uppercase t-muted">Chests</label>
+        <input data-inv-path="chiefGear.matChests" type="number" min="0" value="${cgChests}" class="w-24 px-2 py-1.5 text-xs font-bold t-input text-right" />
+      </div>
+    </div>
+  `;
+
+  // Chief Charm Materials
+  document.getElementById('inv-chief-charms-grid').innerHTML = `
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Guides</label>
+      <input data-inv-path="chiefCharms.guides" type="number" min="0" value="${inv.chiefCharms.guides || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Designs</label>
+      <input data-inv-path="chiefCharms.designs" type="number" min="0" value="${inv.chiefCharms.designs || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+    <div class="t-sub p-3 space-y-1">
+      <label class="block text-[10px] font-extrabold uppercase t-muted">Charm Secrets</label>
+      <input data-inv-path="chiefCharms.secrets" type="number" min="0" value="${inv.chiefCharms.secrets || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+    </div>
+  `;
+
+  // Pet Materials (S2+)
+  document.getElementById('inv-pets-panel').classList.toggle('hidden', !petsUnlocked);
+  if (petsUnlocked) {
+    document.getElementById('inv-pets-grid').innerHTML = `
+      <div class="t-sub p-3 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-extrabold uppercase t-muted">Pet Food</span>
+          <span id="inv-pet-food-total-badge" class="text-[10px] font-extrabold t-text">${fmtCompact(getTotalOwnedPetFood(inv))}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted">Pool</label>
+            <input data-inv-path="pets.food" type="number" min="0" value="${inv.pets.food || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold uppercase t-muted">10 Cans</label>
+            <input data-inv-path="pets.food10" type="number" min="0" value="${inv.pets.food10 || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
+          </div>
+        </div>
+      </div>
+      <div class="t-sub p-3 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Taming Manuals</label>
+        <input data-inv-path="pets.manuals" type="number" min="0" value="${inv.pets.manuals || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      </div>
+      <div class="t-sub p-3 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Energizing Potions</label>
+        <input data-inv-path="pets.potions" type="number" min="0" value="${inv.pets.potions || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      </div>
+      <div class="t-sub p-3 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Strengthening Serums</label>
+        <input data-inv-path="pets.serums" type="number" min="0" value="${inv.pets.serums || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      </div>
+    `;
+  }
+
+  // Dawn Academy Expert Materials (S3+)
+  document.getElementById('inv-experts-panel').classList.toggle('hidden', !expertsUnlocked);
+  if (expertsUnlocked) {
+    document.getElementById('inv-exp-general-grid').innerHTML = `
+      <div class="t-sub p-2.5 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Compass (10 Aff)</label>
+        <input data-inv-path="experts.compass" type="number" min="0" value="${inv.experts.compass || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+      </div>
+      <div class="t-sub p-2.5 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Fiery Heart (100)</label>
+        <input data-inv-path="experts.heart" type="number" min="0" value="${inv.experts.heart || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+      </div>
+      <div class="t-sub p-2.5 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Sail of Conq. (1K)</label>
+        <input data-inv-path="experts.sail" type="number" min="0" value="${inv.experts.sail || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+      </div>
+      <div class="t-sub p-2.5 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Common Sigils</label>
+        <input data-inv-path="experts.commonSigils" type="number" min="0" value="${inv.experts.commonSigils || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+      </div>
+      <div class="t-sub p-2.5 space-y-1">
+        <div class="flex items-center justify-between">
+          <label class="block text-[10px] font-extrabold uppercase t-muted">Books of Know.</label>
+          <span id="inv-exp-aff-badge" class="text-[9px] font-bold t-muted">Aff: ${fmtCompact(getTotalOwnedExpertAffinity(inv))}</span>
+        </div>
+        <input data-inv-path="experts.books" type="number" min="0" value="${inv.experts.books || 0}" class="w-full px-2 py-1 text-xs font-bold t-input" />
+      </div>
+    `;
+
+    document.getElementById('inv-exp-sigils-grid').innerHTML = getAvailableExperts().map(exp => `
+      <div class="t-sub p-2 space-y-1">
+        <label class="block text-[10px] font-extrabold t-text truncate">${escapeHtml(exp.name)}</label>
+        <input data-inv-path="experts.specificSigils.${exp.id}" type="number" min="0" value="${(inv.experts.specificSigils && inv.experts.specificSigils[exp.id]) || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
+      </div>
+    `).join('');
+  }
+
+  // War Academy Materials (S4+)
+  document.getElementById('inv-wa-panel').classList.toggle('hidden', !waUnlocked);
+  if (waUnlocked) {
+    document.getElementById('inv-wa-grid').innerHTML = `
+      <div class="t-sub p-3 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Fire Crystal Shards</label>
+        <input data-inv-path="warAcademy.fcShards" type="number" min="0" value="${inv.warAcademy.fcShards || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      </div>
+      <div class="t-sub p-3 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">Steel</label>
+        <input data-inv-path="warAcademy.steel" type="number" min="0" value="${inv.warAcademy.steel || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
+      </div>
+    `;
+  }
+
+  // Generation Widget Chests
+  const genWidGrid = document.getElementById('inv-gen-widgets-grid');
+  let genWidSum = 0;
+  let genWidHtml = '';
+  for (let s = 1; s <= state.seasonCap; s++) {
+    const k = 'S' + s;
+    const val = inv.genWidgets[k] || 0;
+    genWidSum += val;
+    genWidHtml += `
+      <div class="t-sub p-2 space-y-1">
+        <label class="block text-[10px] font-extrabold uppercase t-muted">${k} Chests</label>
+        <input data-inv-path="genWidgets.${k}" type="number" min="0" value="${val}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
+      </div>
+    `;
+  }
+  genWidGrid.innerHTML = genWidHtml;
+  document.getElementById('inv-gen-widget-total').textContent = `Total: ${fmtNum(genWidSum)}`;
+
+  // Bind all non-hero Backpack inputs across all sub-tabs
+  document.querySelectorAll('#view-inventory input[data-inv-path]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const val = Math.max(0, Number(e.target.value) || 0);
+      const parts = inp.dataset.invPath.split('.');
+      let obj = state.inventory;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (!obj[parts[i]] || typeof obj[parts[i]] !== 'object') obj[parts[i]] = {};
+        obj = obj[parts[i]];
+      }
+      obj[parts[parts.length - 1]] = val;
+      saveState();
+
+      const xpBadge = document.getElementById('inv-xp-total-badge');
+      if (xpBadge) xpBadge.textContent = `Total: ${fmtCompact(getTotalOwnedHeroXp(state.inventory))}`;
+      const fBadge = document.getElementById('inv-gear-fodder-badge');
+      if (fBadge) fBadge.textContent = `Fodder XP: ${fmtCompact(getSpareGearFodderXp(state.inventory))}`;
+      const gXpBadge = document.getElementById('inv-gear-xp-total-badge');
+      if (gXpBadge) gXpBadge.textContent = `Total: ${fmtCompact(getTotalOwnedGearXp(state.inventory))}`;
+      const pfBadge = document.getElementById('inv-pet-food-total-badge');
+      if (pfBadge) pfBadge.textContent = fmtCompact(getTotalOwnedPetFood(state.inventory));
+      const affBadge = document.getElementById('inv-exp-aff-badge');
+      if (affBadge) affBadge.textContent = `Aff: ${fmtCompact(getTotalOwnedExpertAffinity(state.inventory))}`;
+      const cgChestEl = document.getElementById('inv-cg-chest-yield');
+      if (cgChestEl) {
+        const c = state.inventory.chiefGear.matChests || 0;
+        cgChestEl.textContent = `Yield: +${fmtCompact(c * 400)} Alloy • +${fmtNum(c * 4)} Solution • +${fmtNum(c)} Plans`;
+      }
+      const wcBadge = document.getElementById('inv-wc-yield-badge');
+      if (wcBadge) wcBadge.textContent = wcYieldText(getWarChantYield(state.inventory));
+      const paBadge = document.getElementById('inv-pa-yield-badge');
+      if (paBadge) paBadge.textContent = paYieldText(getPetAdvChestYield(state.inventory));
+      let gwSum = 0;
+      for (let s = 1; s <= state.seasonCap; s++) gwSum += state.inventory.genWidgets['S' + s] || 0;
+      const gwEl = document.getElementById('inv-gen-widget-total');
+      if (gwEl) gwEl.textContent = `Total: ${fmtNum(gwSum)}`;
+    });
+  });
+
+  // Setup Hero-Exclusive Shards filters (Resources tab)
+  const gens = ['All', ...getAvailableGenerations()];
+  const genSel = document.getElementById('inv-hero-gen');
+  if (!gens.includes(state.ui.invGen)) state.ui.invGen = 'All';
+  genSel.innerHTML = gens.map(g => `<option value="${g}" ${state.ui.invGen === g ? 'selected' : ''}>${g === 'All' ? 'All Gens' : g}</option>`).join('');
+  document.getElementById('inv-hero-search').value = state.ui.invSearch || '';
+  document.getElementById('inv-only-owned').checked = !!state.ui.invOnlyOwned;
+
+  // Setup Hero-Exclusive Widgets filters (Other tab — Mythic gens only)
+  const widGens = ['All', 'VIP', ...Array.from({ length: state.seasonCap }, (_, i) => 'S' + (i + 1))];
+  const widGenSel = document.getElementById('inv-widget-gen');
+  if (!widGens.includes(state.ui.invWidgetGen)) state.ui.invWidgetGen = 'All';
+  widGenSel.innerHTML = widGens.map(g => `<option value="${g}" ${state.ui.invWidgetGen === g ? 'selected' : ''}>${g === 'All' ? 'All Gens' : g}</option>`).join('');
+  document.getElementById('inv-widget-search').value = state.ui.invWidgetSearch || '';
+  document.getElementById('inv-widget-only-owned').checked = !!state.ui.invWidgetOnlyOwned;
+
+  renderInventoryHeroesOnly();
+  renderInventoryWidgetsOnly();
+}
+
+function renderInventoryHeroesOnly() {
+  const inv = state.inventory;
+  const q = (state.ui.invSearch || '').trim().toLowerCase();
+  const filtered = getAvailableHeroes().filter(h => {
+    if (state.ui.invGen !== 'All' && h.gen !== state.ui.invGen) return false;
+    if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q)) return false;
+    if (state.ui.invOnlyOwned && (inv.heroShards[h.id] || 0) <= 0) return false;
+    return true;
+  });
+
+  const listEl = document.getElementById('inv-heroes-list');
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="p-6 text-center text-xs font-semibold t-muted t-sub">No heroes match your current shard filter.</div>`;
+    return;
+  }
+
+  const groups = new Map();
+  for (const h of filtered) {
+    if (!groups.has(h.gen)) groups.set(h.gen, []);
+    groups.get(h.gen).push(h);
+  }
+
+  let html = '';
+  for (const [genName, heroes] of groups.entries()) {
+    html += `<div class="space-y-2">
+      <div class="px-2.5 py-1 t-sub text-[10px] font-extrabold uppercase tracking-wider t-muted">${genName}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        ${heroes.map(h => `
+          <div class="t-sub p-2.5 flex items-center gap-2.5">
+            ${renderHeroAvatar(h, 'sm')}
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="text-xs font-extrabold t-text truncate">${escapeHtml(h.name)}</div>
+              <div>
+                <label class="block text-[9px] font-bold uppercase t-muted">Shards</label>
+                <input data-inv-hero-shard="${h.id}" type="number" min="0" value="${inv.heroShards[h.id] || 0}" class="w-full px-1.5 py-0.5 text-xs font-bold t-input" />
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+  }
+  listEl.innerHTML = html;
+
+  listEl.querySelectorAll('input[data-inv-hero-shard]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const val = Math.max(0, Number(e.target.value) || 0);
+      if (val > 0) state.inventory.heroShards[inp.dataset.invHeroShard] = val;
+      else delete state.inventory.heroShards[inp.dataset.invHeroShard];
+      saveState();
+    });
+  });
+}
+
+function renderInventoryWidgetsOnly() {
+  const inv = state.inventory;
+  const q = (state.ui.invWidgetSearch || '').trim().toLowerCase();
+  const filtered = getAvailableHeroes().filter(h => {
+    if (!h.hasWidget) return false;
+    if (state.ui.invWidgetGen !== 'All' && h.gen !== state.ui.invWidgetGen) return false;
+    if (q && !h.name.toLowerCase().includes(q) && !h.gen.toLowerCase().includes(q)) return false;
+    if (state.ui.invWidgetOnlyOwned && (inv.heroWidgets[h.id] || 0) <= 0) return false;
+    return true;
+  });
+
+  const listEl = document.getElementById('inv-widgets-list');
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="p-6 text-center text-xs font-semibold t-muted t-sub">No Mythic heroes match your current widget filter.</div>`;
+    return;
+  }
+
+  const groups = new Map();
+  for (const h of filtered) {
+    if (!groups.has(h.gen)) groups.set(h.gen, []);
+    groups.get(h.gen).push(h);
+  }
+
+  let html = '';
+  for (const [genName, heroes] of groups.entries()) {
+    html += `<div class="space-y-2">
+      <div class="px-2.5 py-1 t-sub text-[10px] font-extrabold uppercase tracking-wider t-muted">${genName}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        ${heroes.map(h => `
+          <div class="t-sub p-2.5 flex items-center gap-2.5">
+            ${renderHeroAvatar(h, 'sm')}
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="text-xs font-extrabold t-text truncate">${escapeHtml(h.name)}</div>
+              <div>
+                <label class="block text-[9px] font-bold uppercase t-muted">Widgets</label>
+                <input data-inv-hero-widget="${h.id}" type="number" min="0" value="${inv.heroWidgets[h.id] || 0}" class="w-full px-1.5 py-0.5 text-xs font-bold t-input" />
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+  }
+  listEl.innerHTML = html;
+
+  listEl.querySelectorAll('input[data-inv-hero-widget]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const val = Math.max(0, Number(e.target.value) || 0);
+      if (val > 0) state.inventory.heroWidgets[inp.dataset.invHeroWidget] = val;
+      else delete state.inventory.heroWidgets[inp.dataset.invHeroWidget];
+      saveState();
+    });
+  });
+}
+
+/* =========================================================================
+   16. INITIALIZE APPLICATION
+   ========================================================================= */
+function initApp() {
+  try {
+    applyTheme();
+    initHeaderControls();
+    switchTab(state.ui.activeTab);
+    loadGitHubPortraits();
+  } catch (err) {
+    console.error('WOS Upgrades initialization error:', err);
+    showToast('Initialization error — check console');
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}
