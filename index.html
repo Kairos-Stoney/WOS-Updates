@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='MdkhOwjg+gByJh/G2Owthg==' src='https://contribution.usercontent.google.com/liTg1m_nEaehnsj3ZxYXQQfQMj77wo6UmPuig-tKihtKJxPw0KNJmsuPUcpjb9gFh64hBlnbcwpjbLAApRAkq9htY9TwBD2gvIAMvvDdhQJS-j7m1d6L6FNW8ndE2G_phXoaTklz8sP5OvV9GvlaqOAswPyxR38dk0642dbmIjbtgGMnSMzkn3D5R9IWORIyoxcUKSB3xbQen144FK7RyBebaP19YVWs7wNkt1uIcIm-imVkFI7jutUGNDyPfY-hxuguE0X9P-5YNdgNrCbUrsLXLwvi8Lo8ZAxJm93fwz1094SA3nVdFLNPIps8VCh-5nf9yGZmM3gHx7H5TULeMaAKdmdG5wEPm4WzmbIwZWoysktRwCHhL5J7dOPES6heDRtpMoU1EXHNy59sHisykkK7nwRuO4G28Zi86YEniqIYj-uRzEVP4TsZLU7XsLOcwwPsXxkqwOzTCaiv8hDjxVPMMv4uhjAxnQRaTg7p2tvwMqaz-nG-OwYeut3OxKKvh9LgGvc_gwM5e-BeBprQ5duCfJjivjBRbCNHKzoEb3rn9lOktJ1rH7RbN9QoSF_JPisYjdKg0zhKv1Q_nCz-1FWcM_JKXNAbhNQXQoptrF5EdL6I5nN2ECRxVZitqob0XW9X4rtmOQMh9J0tBpUXOkvxVvPDwwbst-Z14V7DjAYt9L7BXUmpSZSTfws4iyr-2hGYeBASAg4GSjER7Q'></script>
+<head><script type='text/javascript' nonce='/wBa08KKgq6HeLTwFkmYDQ==' src='https://contribution.usercontent.google.com/XXceLtNH52_0kDO_K8G7g5z2zWBcPJf7vy_9ZXJ-X_EcupfLZkuucXZ8ROlRcX3Gv1bjvqDMiOqukNcE0Ee01FxNHkP-mZ7PBgmW1iyI5fDlM6pvl0zAcosTSnUQgfVI1gOk7XWYkLfIu_hfyq2oKYPBzBoYgpLUQKeRa3SSOhOSQ7JTcAZEKRMuCv4u_vXjqnYW8-dQwvqf733nTfY5_o-reQDtGzkVTEOp0gVXRMbA-4aJGc4j5-Q5xH_WXj4tdj2xbykXkh3YuMRmtU3k_yz3REfQA1ocx9FwE1-y7Dcx8tjrvfAgfa9qgCBUJ67YuZideYmj6rGtehILT6zWcdd3mp8V8sJzfokNXzwLNE7Be9R25uHD6Vu32rG6-zkOKsMNhwjS1yEI4AlgEnUwinMz43Z2wyrce1nO6pbLcNXs0aRaIZhBw28q7FTB_PiNzipXRnBRaStddl87NEjJv2ao0eYiDvs7hCRT3-M9aAVJXskzJJtpLMfVhtkVblonMLBHNpCh6qBUaSP3ztDLgAedKcgOvqi2NW3KW6EKU1baoGY22LnTHFeUldBAnzUf6KpRb1BA706DgvMXvtJcci6jMP-hJsDHV0XFH1NYQvSl2xX557ZuwiAx0fhemqjiLP2nCEaA-fYU4xDLL0UOqISkYbv4VriQ1Y5MXgGyGEHD3-AqfPnEpoX3K3CJf2VHIzGabmZXm5VJ5W9yYA'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -515,17 +515,20 @@
         <div id="wa-res-bar" class="t-sub p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold"></div>
       </div>
 
-      <!-- FC Shard Conversion & Accumulation Planner -->
-      <div id="wa-converter-panel" class="t-panel p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b t-border">
-          <div>
-            <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">FC Shard Conversions &amp; Accumulation Planner</h3>
+      <!-- FC Shard Conversion & Accumulation Planner (Collapsible) -->
+      <div id="wa-converter-panel" class="t-panel">
+        <button id="wa-conv-toggle" type="button" aria-expanded="false" aria-controls="wa-conv-body" class="w-full text-left p-3.5 sm:p-4 flex items-center justify-between gap-3 t-row cursor-pointer">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="wa-conv-chevron" class="text-xs font-extrabold t-text inline-block transition-transform duration-150" aria-hidden="true">&#9656;</span>
+              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wide t-text">FC Shard Conversions &amp; Accumulation Planner</h3>
+            </div>
             <p class="text-[11px] t-muted mt-0.5">Steel: 5,000 → 1 FC Shard (Limit: 100/day) • Fire Crystals: 10 FC → 13 FC Shards (Limit: 500/day).</p>
           </div>
-          <button id="wa-conv-toggle" type="button" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-btn">Hide</button>
-        </div>
+          <span id="wa-conv-toggle-label" class="px-2.5 py-1 text-[10px] font-extrabold uppercase t-sub t-text shrink-0">Expand</span>
+        </button>
 
-        <div id="wa-conv-body" class="space-y-4">
+        <div id="wa-conv-body" class="hidden p-4 sm:p-5 border-t t-border space-y-4">
           <!-- Part 1: Direct Conversions -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <!-- Steel to FC Shards -->
@@ -894,6 +897,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=2"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

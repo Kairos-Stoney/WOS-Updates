@@ -526,7 +526,7 @@ function createEmptyWarAcademy() {
     activeBranch: 'Infantry',
     scope: 'active',
     speedBonusPct: 0,
-    converterOpen: true,
+    converterOpen: false,
     converter: {
       steelAmt: 0,
       fcAmt: 0,
@@ -822,7 +822,7 @@ function normalizeWarAcademy(raw) {
   base.activeBranch = WA_BRANCHES.includes(raw.activeBranch) ? raw.activeBranch : 'Infantry';
   base.scope = raw.scope === 'all' ? 'all' : 'active';
   base.speedBonusPct = Math.min(1000, Math.max(0, Number(raw.speedBonusPct) || 0));
-  base.converterOpen = raw.converterOpen !== false;
+  base.converterOpen = raw.converterOpen === true;
   if (raw.converter && typeof raw.converter === 'object') {
     base.converter.steelAmt = Math.max(0, Number(raw.converter.steelAmt) || 0);
     base.converter.fcAmt = Math.max(0, Number(raw.converter.fcAmt) || 0);
@@ -3451,11 +3451,15 @@ function updateWaConverterUI(syncInputs = false) {
   };
   state.warAcademy.converter = conv;
 
-  const isOpen = state.warAcademy.converterOpen !== false;
+  const isOpen = state.warAcademy.converterOpen === true;
   const bodyEl = document.getElementById('wa-conv-body');
   const toggleBtn = document.getElementById('wa-conv-toggle');
+  const toggleLbl = document.getElementById('wa-conv-toggle-label');
+  const chevronEl = document.getElementById('wa-conv-chevron');
   if (bodyEl) bodyEl.classList.toggle('hidden', !isOpen);
-  if (toggleBtn) toggleBtn.textContent = isOpen ? 'Hide' : 'Show';
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  if (toggleLbl) toggleLbl.textContent = isOpen ? 'Collapse' : 'Expand';
+  if (chevronEl) chevronEl.style.transform = isOpen ? 'rotate(90deg)' : 'rotate(0deg)';
 
   if (syncInputs) {
     const steelEl = document.getElementById('wa-conv-steel-in');
