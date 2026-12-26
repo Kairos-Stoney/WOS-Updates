@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<head><script type='text/javascript' nonce='OXarX/k86Toc0ARMRTC+OA==' src='https://contribution.usercontent.google.com/qc0V5RwSb5Ai8pAbn5hldoMSQSoZIOIvViFsfnO6Vri-sdk0B5ynNcgSQ1K4ohz6DjTulm1Phd5hklGeS9dmo7Thl533g34Rr3kfvTtmJViciBkXOvD3oXLPCHqsIBOzDBRoBU5xzSVTf6E_VWQbpo-57SaEaEplzE1mPSVEHzuiIDOuPnez3FYhYhENsrpG14NDv0a0gXmPwQbSLaICfVA3Oicn3w8vo2f5W6tmoP7GnvB77YLydE0hBEYEd4wjLRH9W15D2CNVWtJs7-QQGPVaS8nACX7ffi3SCqanN_20BBBdar8oWiSZDmC9b8odjdwwXXeZOBKRtF092h1YAKXGDPSw85WRoI8TdEcrYl4kH4CYJD14hRlXtQXZd8qJEaLzvcC9sMce-yogzjv2MEL8P9Ed15N3TyO-5DPCaJ81E7mmXPvVC7XXVGvMr054Lbm4oGpfPZ0DQhvjalUWmsC2ZGmLpAUP3agDjoRkHUhM5d0sO_yQVNg6Duhz6l4z7FTjMbL9Jvno5rKVCiYSeNZxlC0F4pkE-Y7xtLkl1OjMfw326bVjYKnFbVA2XzfiJdLNDc49Rc9nlPxG6Xave2T32dl4bfMaz9oeEbjggaa1lnyyCPxpjOP92Z7LR4n9zphsGxrWTNjSgAvIHOmef0SrBARZAVThrLJIa5HPIVmD7ZjmotDPwE-MrvUCkGa5WGMg8e3WA4b8ZFjCCQ'></script>
+<head><script type='text/javascript' nonce='9fNB3zXrPUMUipuPuiv9HQ==' src='https://contribution.usercontent.google.com/_lmSmeekAl0sRwbQBNxY0N-G2Kd7ia5XK9mu77LDcNTSjg-gO64CJxT4ef3-8BYeIun7-cYXQRbF9fCw8a2yM3p3lGjoku0cQTEi7RMgf6H68iPlY5pXEu2jp2TNnfEXwpQ_QuZrjTr--XvsP8DeN-M-Rpv0HHdlU8_pOFOcnmEQLUDwKd2PJTCmYjl7weN4IxE0vw4aWFNuNFn8T4z6WAdeZdng-BFgKempFkjwkybSMf_40-rytbIrlKqJ3EfGYoGqRmoW5sFW0QKkrhXT3cKcFJIbsh7deg0R3PaiGP4a_RaMCh6dcR657RvMxMrN9Qw3-ioa0xNNLzcnTN6lePDcVTdU7tFLvBqMfP3CqWwSLjgFFsdrA6sB65XmZd720_IW-sNYFoEnRUsukPoDvpzZH0nEd3AEdp1uHaIDdAcleyl3gYo4M6a-8qG5S5qCv8AeFVGQzcOmT5Drc6EwUkUek5eyO33TdbxZH-flNqX7VTV9ms1LjAHi3Quh8vYahesztdxYPsO9NbLWUIVNE9DQaOVfTpWCCg5BgMl-l-TqrJ9jhF7JdFEUt_QxLjac5r37cn2_L_ZFC2XebFqFDGfQzORRkKVnP1G0pegmPQTtsUtEjz9AFYcmJVVtgek8jJuk9gn2JotspjY-R9ygK_14iM5mh8a4K048PGz4N-gR-Wk96VG4B6EKhfYeTm2I5LbIsvZ2zM_Ks-9UMg'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WOS Upgrades — Whiteout Survival Upgrade Planner</title>
@@ -486,7 +486,8 @@
               <label for="wa-speed-input" class="text-[10px] font-extrabold uppercase t-muted whitespace-nowrap">Research Speed %</label>
               <input id="wa-speed-input" type="number" min="0" max="1000" step="1" value="0" class="w-16 px-1.5 py-0.5 text-xs font-bold t-input text-right" />
             </div>
-            <button id="wa-target-unlock" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-primary">Target T11 Unlock</button>
+            <button id="wa-max-branch" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-primary">Max Infantry</button>
+            <button id="wa-target-unlock" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Target T11 Unlock</button>
             <button id="wa-target-full" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn">Target Full Branch</button>
             <button id="wa-reset-branch" type="button" class="px-3 py-1.5 text-xs font-bold uppercase t-btn-danger">Reset Branch</button>
           </div>
@@ -753,18 +754,13 @@
           <div class="text-[10px] font-semibold uppercase tracking-wider opacity-75">Whiteout Survival Upgrade Planner</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <!-- TODO: Replace YOUR_HANDLE with your Ko-fi / tip link, or delete this <a> tag if not using donations yet -->
-          <a href="https://ko-fi.com/YOUR_HANDLE" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide no-underline t-btn-primary">
-            Support This Project (Optional Tip)
-          </a>
-          <!-- TODO: Replace YOUR_EMAIL@example.com with your contact email or GitHub Issues URL -->
-          <a href="mailto:YOUR_EMAIL@example.com" class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide no-underline t-btn">
+          <a href="mailto:prinception3@gmail.com" class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide no-underline t-btn">
             Contact / Removal Requests
           </a>
         </div>
       </div>
       <p class="text-[11px] leading-relaxed t-muted m-0">
-        <strong class="t-text">Unofficial Fan Tool:</strong> WOS Upgrades is an independent, community-made upgrade calculator and is not affiliated with, endorsed by, or sponsored by Century Games Pte. Ltd. &ldquo;Whiteout Survival&rdquo; and all related names, characters, portraits, and game assets are trademarks and copyrights of their respective owners. This tool is 100% free to use; all donations are strictly voluntary and do not unlock any features or in-game items.
+        <strong class="t-text">Unofficial Fan Tool:</strong> WOS Upgrades is an independent, community-made upgrade calculator and is not affiliated with, endorsed by, or sponsored by Century Games Pte. Ltd. &ldquo;Whiteout Survival&rdquo; and all related names, characters, portraits, and game assets are trademarks and copyrights of their respective owners. This tool is 100% free to use.
       </p>
     </footer>
   </div>
@@ -812,6 +808,6 @@
 
   <!-- Load static game reference data first, then application logic (bump ?v= when updating) -->
   <script src="data.js?v=2"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

@@ -1549,6 +1549,18 @@ function initHeaderControls() {
     saveState();
     renderWarAcademyTab();
   });
+  document.getElementById('wa-max-branch').addEventListener('click', () => {
+    const tier = state.seasonCap >= 10 ? state.warAcademy.tier : 't11';
+    const br = state.warAcademy.activeBranch;
+    for (const node of WA_NODE_TEMPLATES) {
+      if (node.tier === tier) {
+        state.warAcademy.branches[br][node.id] = { cur: node.maxLv, tgt: node.maxLv };
+      }
+    }
+    saveState();
+    renderWarAcademyTab();
+    showToast(`${br} ${tier.toUpperCase()} maxed`);
+  });
   document.getElementById('wa-target-unlock').addEventListener('click', () => {
     const tier = state.seasonCap >= 10 ? state.warAcademy.tier : 't11';
     const br = state.warAcademy.activeBranch;
@@ -3176,6 +3188,7 @@ function renderWarAcademyTab() {
   document.getElementById('wa-tier-toggle').classList.toggle('hidden', !t12Unlocked);
   document.getElementById('wa-tier-t11').className = `px-3 py-1.5 text-xs font-bold uppercase ${tier === 't11' ? 't-btn-primary' : 't-btn'}`;
   document.getElementById('wa-tier-t12').className = `px-3 py-1.5 text-xs font-bold uppercase ${tier === 't12' ? 't-btn-primary' : 't-btn'}`;
+  document.getElementById('wa-max-branch').textContent = `Max ${activeBranch}`;
   document.getElementById('wa-target-unlock').textContent = tier === 't12' ? 'Target T12 Unlock' : 'Target T11 Unlock';
 
   document.getElementById('wa-title').textContent = t12Unlocked
@@ -3268,7 +3281,10 @@ function renderWarAcademyTab() {
                   <div class="text-xs font-extrabold t-text truncate">${escapeHtml(node.names[activeBranch])}</div>
                   <div class="text-[10px] t-muted">${escapeHtml(node.bonus)}</div>
                 </div>
-                <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase t-panel t-muted shrink-0">WA ${node.reqWa}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase t-panel t-muted">WA ${node.reqWa}</span>
+                  <button type="button" data-wa-max-node="${node.id}" title="Set Current & Target to Lv. ${node.maxLv}" class="px-2 py-0.5 text-[9px] font-extrabold uppercase ${c === node.maxLv ? 't-btn-primary' : 't-btn'}">${c === node.maxLv ? 'Maxed' : 'Max'}</button>
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-1.5">
                 <div>
@@ -3301,6 +3317,17 @@ function renderWarAcademyTab() {
       const st = state.warAcademy.branches[activeBranch][waNode];
       st[waField] = val;
       if (waField === 'cur' && st.tgt < val) st.tgt = val;
+      saveState();
+      renderWarAcademyTab();
+    });
+  });
+
+  container.querySelectorAll('button[data-wa-max-node]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nodeId = btn.dataset.waMaxNode;
+      const node = WA_NODE_TEMPLATES.find(n => n.id === nodeId);
+      if (!node) return;
+      state.warAcademy.branches[activeBranch][nodeId] = { cur: node.maxLv, tgt: node.maxLv };
       saveState();
       renderWarAcademyTab();
     });
