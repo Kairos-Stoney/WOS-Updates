@@ -3714,12 +3714,12 @@ const RFC_TIERS = Object.freeze([
 ]);
 
 const RFC_STRAT_PRESETS = Object.freeze([
-  { id: 'disc', name: 'Daily 50% Discount Only', k: 7, note: '1 discounted Tier 1 conv/day (cheapest possible)' },
-  { id: 't1', name: 'Golden Rule — Tier 1 Cap', k: 20, note: '20 conv/wk, stop before Tier 2 (best balance)' },
-  { id: 't2d', name: 'Tier 1 + Tier 2 Discounts', k: 26, note: 'Clear Tier 1 Day 1, take 6× Tier 2 half-price' },
-  { id: 't2', name: 'Tier 2 Cap', k: 40, note: 'Clear Tiers 1–2 each week' },
-  { id: 't3', name: 'Tier 3 Speed Push', k: 60, note: 'Fast RFC push (~3.18 RFC/conv in Tier 3)' },
-  { id: 'max', name: 'Max Speed — All 5 Tiers', k: 100, note: 'Weekly cap (100/wk) — highest FC cost' }
+  { id: 'disc', name: 'One Refinement per Day', k: 7, note: '1, 50% discounted, Tier 1 conversion/day (cheapest possible)' },
+  { id: 't1', name: 'Tier 1 Only', k: 20, note: '20 conv/wk, stop before Tier 2 (best balance)' },
+  { id: 't2d', name: '20 Tier 1 + 6 Tier 2', k: 26, note: 'All Tier 1 conversions on Day 1 (20), then 1 50% Tier 2 per day until reset' },
+  { id: 't2', name: 'All Tier 2', k: 40, note: 'Day 1 - clear Tier 1, Day 2 - 15 Tier 2, Days 3–7 - 1 Tier 2 at 50%' },
+  { id: 't3', name: 'All Tier 3', k: 60, note: 'Day 1 - clear Tiers 1 & 2 (40), Day 2 - 15 Tier 3, Days 3–7 - 1 Tier 3 at 50%' },
+  { id: 'max', name: 'Max (100) Refinements', k: 100, note: 'Day 1 - clear Tiers 1–4 (80), Day 2 - 15 Tier 5, Days 3–7 - 1 Tier 5 at 50%' }
 ]);
 
 let lastFcNetRfc = 0;
