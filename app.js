@@ -593,6 +593,8 @@ function createEmptyExperts() {
   const items = {};
   for (const e of EXPERTS) {
     items[e.id] = {
+      curRel: 0,
+      tgtRel: 0,
       curAff: 0,
       tgtAff: 0,
       skills: e.skills.map(() => ({ cur: 0, tgt: 0 }))
@@ -891,6 +893,12 @@ function normalizeFcBuildings(raw) {
   return base;
 }
 
+function getExpertAffinityRange(relIdx) {
+  const r = Math.min(10, Math.max(0, Number(relIdx) || 0));
+  const cfg = EXP_RELATIONSHIP_LEVELS[r];
+  return { min: cfg.minLv, max: cfg.maxLv };
+}
+
 function normalizeExperts(raw) {
   const base = createEmptyExperts();
   if (!raw || typeof raw !== 'object') return base;
@@ -898,8 +906,23 @@ function normalizeExperts(raw) {
   for (const e of EXPERTS) {
     const it = src[e.id];
     if (it && typeof it === 'object') {
-      const curAff = Math.min(100, Math.max(0, Number(it.curAff) || 0));
-      const tgtAff = Math.min(100, Math.max(curAff, Number(it.tgtAff) || 0));
+      const rawCurAff = Math.min(100, Math.max(0, Number(it.curAff) || 0));
+      const rawTgtAff = Math.min(100, Math.max(rawCurAff, Number(it.tgtAff) || 0));
+
+      const inferredCurRel = rawCurAff === 0 ? 0 : (rawCurAff >= 100 ? 10 : Math.floor(rawCurAff / 10));
+      const curRel = it.curRel !== undefined
+        ? Math.min(10, Math.max(0, Number(it.curRel) || 0))
+        : inferredCurRel;
+      const curRange = getExpertAffinityRange(curRel);
+      const curAff = Math.min(curRange.max, Math.max(curRange.min, rawCurAff));
+
+      const inferredTgtRel = Math.max(curRel, rawTgtAff === 0 ? 0 : (rawTgtAff >= 100 ? 10 : Math.floor(rawTgtAff / 10)));
+      const tgtRel = it.tgtRel !== undefined
+        ? Math.min(10, Math.max(curRel, Number(it.tgtRel) || 0))
+        : inferredTgtRel;
+      const tgtRange = getExpertAffinityRange(tgtRel);
+      const tgtAff = Math.min(tgtRange.max, Math.max(Math.max(curAff, tgtRange.min), rawTgtAff));
+
       const skills = e.skills.map((sk, idx) => {
         if (Array.isArray(it.skills) && it.skills[idx] && typeof it.skills[idx] === 'object') {
           const cur = Math.min(sk.maxLv, Math.max(0, Number(it.skills[idx].cur) || 0));
@@ -911,7 +934,7 @@ function normalizeExperts(raw) {
         const legTgt = Math.min(sk.maxLv, Math.max(legCur, Number(it.tgtSkill) || 0));
         return { cur: legCur, tgt: legTgt };
       });
-      base.items[e.id] = { curAff, tgtAff, skills };
+      base.items[e.id] = { curRel, tgtRel, curAff, tgtAff, skills };
     }
   }
   return base;
@@ -1344,8 +1367,12 @@ function calcPetCost(pet, curLv, tgtLv, curSkill, tgtSkill) {
 }
 
 function calcExpertCost(exp, prog) {
-  const cA = Math.min(100, Math.max(0, Number(prog.curAff) || 0));
-  const tA = Math.min(100, Math.max(cA, Number(prog.tgtAff) || 0));
+  const cR = Math.min(10, Math.max(0, Number(prog.curRel) || 0));
+  const tR = Math.min(10, Math.max(cR, Number(prog.tgtRel) || 0));
+  const cRange = getExpertAffinityRange(cR);
+  const tRange = getExpertAffinityRange(tR);
+  const cA = Math.min(cRange.max, Math.max(cRange.min, Number(prog.curAff) || 0));
+  const tA = Math.min(tRange.max, Math.max(Math.max(cA, tRange.min), Number(prog.tgtAff) || 0));
 
   const wSum = EXP_AFFINITY_WEIGHTS.reduce((a, b) => a + b, 0);
   let affinity = 0, sigils = 0;
@@ -1357,9 +1384,9 @@ function calcExpertCost(exp, prog) {
       const hi = Math.min(tA, bEnd);
       affinity += Math.round((exp.totalAffinity * (EXP_AFFINITY_WEIGHTS[i] / wSum)) * ((hi - lo) / 10));
     }
-    if (cA < bEnd && tA >= bEnd) {
-      sigils += exp.sigilSteps[i];
-    }
+  }
+  for (let i = cR; i < tR; i++) {
+    sigils += exp.sigilSteps[i];
   }
 
   let books = 0, baseSec = 0;
@@ -1785,6 +1812,7 @@ function initHeaderControls() {
   document.getElementById('exp-max-all').addEventListener('click', () => {
     for (const exp of getAvailableExperts()) {
       const it = state.experts.items[exp.id];
+      it.tgtRel = 10;
       it.tgtAff = 100;
       it.skills = exp.skills.map((sk, idx) => ({
         cur: (it.skills && it.skills[idx] ? it.skills[idx].cur : 0),
@@ -3433,10 +3461,13 @@ function renderFcBuildingsTab() {
 /* =========================================================================
    13. TAB 8: DAWN ACADEMY EXPERTS CALCULATOR (S3+)
    ========================================================================= */
-function getExpertAffinityStatPct(exp, lv) {
+function getExpertAffinityStatPct(exp, lv, relIdx) {
   const lvl = Math.min(100, Math.max(0, Number(lv) || 0));
   if (lvl <= 0) return 0;
-  return Number((exp.affinityMaxPct * (0.10 + 0.005 * lvl + 0.04 * Math.floor(lvl / 10))).toFixed(2));
+  const rel = relIdx !== undefined
+    ? Math.min(10, Math.max(0, Number(relIdx) || 0))
+    : Math.floor(lvl / 10);
+  return Number((exp.affinityMaxPct * (0.10 + 0.005 * lvl + 0.04 * rel)).toFixed(2));
 }
 
 function renderExpertsTab() {
@@ -3483,7 +3514,23 @@ function renderExpertsTab() {
     byGen.get(key).push(exp);
   }
 
-  const affOpts = cur => Array.from({ length: 101 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>Lv. ${v}</option>`).join('');
+  const relOpts = (selected, minRel) => EXP_RELATIONSHIP_LEVELS
+    .filter(r => r.idx >= minRel)
+    .map(r => {
+      const rangeLbl = r.idx === 0
+        ? 'Lv. 0–10'
+        : (r.idx === 10 ? 'Lv. 100 Max' : `Lv. ${r.minLv}–${r.maxLv}`);
+      return `<option value="${r.idx}" ${selected === r.idx ? 'selected' : ''}>${escapeHtml(r.name)} (${rangeLbl})</option>`;
+    }).join('');
+
+  const affOptsRange = (selected, minLv, maxLv) => {
+    let out = '';
+    for (let lv = minLv; lv <= maxLv; lv++) {
+      out += `<option value="${lv}" ${selected === lv ? 'selected' : ''}>${lv === 0 ? 'Locked' : `Lv. ${lv}`}</option>`;
+    }
+    return out;
+  };
+
   const skOpts = (cur, maxLv) => Array.from({ length: maxLv + 1 }, (_, v) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${v === 0 ? 'Locked' : `Lv. ${v}`}</option>`).join('');
 
   const container = document.getElementById('exp-gen-sections');
@@ -3497,13 +3544,27 @@ function renderExpertsTab() {
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
         ${list.map(exp => {
           const prog = state.experts.items[exp.id];
+          const cR = Math.min(10, Math.max(0, Number(prog.curRel) || 0));
+          const tR = Math.min(10, Math.max(cR, Number(prog.tgtRel) || 0));
+          const cRange = getExpertAffinityRange(cR);
+          const tRange = getExpertAffinityRange(tR);
+          const cA = Math.min(cRange.max, Math.max(cRange.min, Number(prog.curAff) || 0));
+          const tA = Math.min(tRange.max, Math.max(Math.max(cA, tRange.min), Number(prog.tgtAff) || 0));
+
           const cost = calcExpertCost(exp, prog);
           const ownSpec = Number(specSigilsInv[exp.id]) || 0;
-          const isMaxed = prog.curAff === 100 && exp.skills.every((sk, i) => prog.skills[i] && prog.skills[i].cur === sk.maxLv);
-          const curAffPct = getExpertAffinityStatPct(exp, prog.curAff);
-          const tgtAffPct = getExpertAffinityStatPct(exp, prog.tgtAff);
-          const curAffTxt = prog.curAff > 0 ? `+${curAffPct.toFixed(2)}%` : '0%';
-          const tgtAffTxt = prog.tgtAff > prog.curAff ? ` → Tgt (Lv.${prog.tgtAff}): <strong class="t-text">+${tgtAffPct.toFixed(2)}%</strong>` : '';
+          const isMaxed = cR === 10 && cA === 100 && exp.skills.every((sk, i) => prog.skills[i] && prog.skills[i].cur === sk.maxLv);
+
+          const curRelName = EXP_RELATIONSHIP_LEVELS[cR].name;
+          const tgtRelName = EXP_RELATIONSHIP_LEVELS[tR].name;
+          const curAffPct = getExpertAffinityStatPct(exp, cA, cR);
+          const tgtAffPct = getExpertAffinityStatPct(exp, tA, tR);
+          const curAffLbl = cA === 0 ? 'Locked' : `${curRelName} • Lv.${cA}`;
+          const curAffVal = cA > 0 ? `+${curAffPct.toFixed(2)}%` : '0%';
+          const hasAffTgt = (tR > cR) || (tA > cA);
+          const tgtAffTxt = hasAffTgt
+            ? ` → Tgt (${tgtRelName} • Lv.${tA}): <strong class="t-text">+${tgtAffPct.toFixed(2)}%</strong>`
+            : '';
 
           return `
             <div class="t-sub p-3.5 space-y-3">
@@ -3517,23 +3578,31 @@ function renderExpertsTab() {
                       <span class="text-[10px] font-bold t-muted">Day ${exp.day}+</span>
                     </div>
                     <div class="text-[10px] font-semibold t-muted mt-1 leading-snug">
-                      <div>${escapeHtml(exp.affinityStat)} • Max (Lv.100): <strong class="t-text">+${exp.affinityMaxPct.toFixed(2)}%</strong></div>
-                      <div>Cur (Lv.${prog.curAff}): <strong class="t-text">${curAffTxt}</strong>${tgtAffTxt}</div>
+                      <div>${escapeHtml(exp.affinityStat)} • Max (Intimate • Lv.100): <strong class="t-text">+${exp.affinityMaxPct.toFixed(2)}%</strong></div>
+                      <div>Cur (${escapeHtml(curAffLbl)}): <strong class="t-text">${curAffVal}</strong>${tgtAffTxt}</div>
                     </div>
                   </div>
                 </div>
-                <button type="button" data-exp-max="${exp.id}" title="Set Affinity & all 4 skills to Max" class="px-2 py-1 text-[9px] font-extrabold uppercase shrink-0 ${isMaxed ? 't-btn-primary' : 't-btn'}">${isMaxed ? 'Maxed' : 'Max'}</button>
+                <button type="button" data-exp-max="${exp.id}" title="Set Intimate Lv. 100 & all 4 skills to Max" class="px-2 py-1 text-[9px] font-extrabold uppercase shrink-0 ${isMaxed ? 't-btn-primary' : 't-btn'}">${isMaxed ? 'Maxed' : 'Max'}</button>
               </div>
 
-              <!-- Relationship Affinity (0–100) -->
+              <!-- Relationship Status & Affinity Level (Gated Ranges) -->
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Affinity (0–100)</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="curAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOpts(prog.curAff)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Relationship Status</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="curRel" class="w-full px-1.5 py-1 text-xs font-bold t-select">${relOpts(cR, 0)}</select>
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Affinity (0–100)</label>
-                  <select data-exp-id="${exp.id}" data-exp-field="tgtAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOpts(prog.tgtAff)}</select>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Cur Affinity Level</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="curAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOptsRange(cA, cRange.min, cRange.max)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Relationship Status</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="tgtRel" class="w-full px-1.5 py-1 text-xs font-bold t-select">${relOpts(tR, cR)}</select>
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold uppercase t-muted mb-0.5">Tgt Affinity Level</label>
+                  <select data-exp-id="${exp.id}" data-exp-field="tgtAff" class="w-full px-1.5 py-1 text-xs font-bold t-select">${affOptsRange(tA, Math.max(cA, tRange.min), tRange.max)}</select>
                 </div>
               </div>
 
@@ -3594,7 +3663,16 @@ function renderExpertsTab() {
       const val = Number(e.target.value) || 0;
       const prog = state.experts.items[expId];
       prog[expField] = val;
-      if (expField === 'curAff' && prog.tgtAff < val) prog.tgtAff = val;
+
+      // Synchronize curRel, curAff, tgtRel, tgtAff within valid Relationship Status ranges
+      prog.curRel = Math.min(10, Math.max(0, Number(prog.curRel) || 0));
+      const cR = getExpertAffinityRange(prog.curRel);
+      prog.curAff = Math.min(cR.max, Math.max(cR.min, Number(prog.curAff) || 0));
+
+      prog.tgtRel = Math.min(10, Math.max(prog.curRel, Number(prog.tgtRel) || 0));
+      const tR = getExpertAffinityRange(prog.tgtRel);
+      prog.tgtAff = Math.min(tR.max, Math.max(Math.max(prog.curAff, tR.min), Number(prog.tgtAff) || 0));
+
       saveState();
       renderExpertsTab();
     });
@@ -3620,6 +3698,8 @@ function renderExpertsTab() {
       const exp = EXPERTS.find(x => x.id === expId);
       if (!exp) return;
       state.experts.items[expId] = {
+        curRel: 10,
+        tgtRel: 10,
         curAff: 100,
         tgtAff: 100,
         skills: exp.skills.map(sk => ({ cur: sk.maxLv, tgt: sk.maxLv }))

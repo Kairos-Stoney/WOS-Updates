@@ -548,6 +548,19 @@ function buildScaledLevelArray(maxLv, total, ratio) {
 
 // Dawn Academy Experts (Unlocks S3 / Day 120) — Exact 4-Skill Wiki Tables & Per-Level Buffs
 const EXP_AFFINITY_WEIGHTS = Object.freeze([1, 2, 4, 6, 8, 10, 13, 16, 19, 21]);
+const EXP_RELATIONSHIP_LEVELS = Object.freeze([
+  { idx: 0, name: 'Stranger', minLv: 0, maxLv: 10 },
+  { idx: 1, name: 'Acquaintance 1', minLv: 10, maxLv: 20 },
+  { idx: 2, name: 'Acquaintance 2', minLv: 20, maxLv: 30 },
+  { idx: 3, name: 'Acquaintance 3', minLv: 30, maxLv: 40 },
+  { idx: 4, name: 'Casual 1', minLv: 40, maxLv: 50 },
+  { idx: 5, name: 'Casual 2', minLv: 50, maxLv: 60 },
+  { idx: 6, name: 'Casual 3', minLv: 60, maxLv: 70 },
+  { idx: 7, name: 'Close 1', minLv: 70, maxLv: 80 },
+  { idx: 8, name: 'Close 2', minLv: 80, maxLv: 90 },
+  { idx: 9, name: 'Close 3', minLv: 90, maxLv: 100 },
+  { idx: 10, name: 'Intimate', minLv: 100, maxLv: 100 }
+]);
 const EXPERTS = Object.freeze([
   {
     id: 'cyrille', name: 'Cyrille', gen: 1, minSeason: 3, day: 114, role: 'Bear Hunt',
