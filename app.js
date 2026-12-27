@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v18';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v19';
 let portraitMap = {};
 let portraitCandidates = {};
 let heroAssetIconMap = {};
@@ -4307,19 +4307,52 @@ function renderHeroStudio() {
               <select id="studio-wid-tgt" ${tgtWidgetUnlocked ? '' : 'disabled'} class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select ${tgtWidgetUnlocked ? '' : 'opacity-50'}">${widTgtOpts(p.widgetTgt)}</select>
             </div>
           </div>
-          ${hd && hd.widget ? `
-            <div class="t-panel p-2.5 text-[10px] t-muted space-y-1">
+          ${hd && hd.widget ? (() => {
+            const curWidLv = curWidgetUnlocked ? (p.widget || 0) : 0;
+            const tgtWidLv = (tgtWidgetUnlocked && p.widgetTgt !== null && p.widgetTgt > curWidLv) ? p.widgetTgt : curWidLv;
+            const curExplLv = curWidLv <= 0 ? 0 : Math.min(5, Math.ceil(curWidLv / 2));
+            const tgtExplLv = tgtWidLv <= 0 ? 0 : Math.min(5, Math.ceil(tgtWidLv / 2));
+            const curExpdLv = curWidLv < 2 ? 0 : Math.min(5, Math.floor(curWidLv / 2));
+            const tgtExpdLv = tgtWidLv < 2 ? 0 : Math.min(5, Math.floor(tgtWidLv / 2));
+            const renderWidSkillRow = (assetKey, typeLbl, sk, curLv, tgtLv, unlockReqLv) => {
+              const lvArr = Array.isArray(sk.levels) ? sk.levels : [];
+              if (lvArr.length === 0) {
+                return `<div class="flex items-start gap-2">${renderHeroAssetIcon(assetKey, sk.name, 26, '#d97706')}<div class="min-w-0"><strong class="t-text">${escapeHtml(sk.name)} (${typeLbl}):</strong> ${escapeHtml(sk.desc)}</div></div>`;
+              }
+              const curTxt = curLv > 0 ? lvArr[curLv - 1] : `Locked (Req. Widget Lv.${unlockReqLv})`;
+              const tgtTxt = tgtLv > curLv ? lvArr[tgtLv - 1] : '';
+              const maxTxt = lvArr[lvArr.length - 1];
+              return `
+                <div class="flex items-start gap-2" title="${escapeHtml(`${sk.name}: ${sk.desc}`)}">
+                  ${renderHeroAssetIcon(assetKey, sk.name, 28, '#d97706')}
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="flex flex-wrap items-center justify-between gap-1">
+                      <span class="font-extrabold t-text">${escapeHtml(sk.name)} <span class="font-semibold t-muted">(${typeLbl})</span></span>
+                      <span class="text-[9px] font-bold t-muted">${curLv > 0 ? `Lv.${curLv}/5` : 'Locked'}</span>
+                    </div>
+                    <div class="leading-snug">
+                      <span>Cur: <strong class="t-text">${escapeHtml(curTxt)}</strong></span>
+                      ${tgtTxt ? `<span> → Tgt (Lv.${tgtLv}): <strong class="t-text">${escapeHtml(tgtTxt)}</strong></span>` : ''}
+                      <span class="opacity-75"> • Max: ${escapeHtml(maxTxt)}</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            };
+            return `
+            <div class="t-panel p-2.5 text-[10px] t-muted space-y-1.5">
               <div class="flex flex-wrap gap-x-3 gap-y-0.5 font-semibold">
                 <span>Max Power: <strong class="t-text">${fmtNum(hd.widget.power)}</strong></span>
                 <span>ATK/DEF/HP: <strong class="t-text">${fmtNum(hd.widget.attack)}/${fmtNum(hd.widget.defense)}/${fmtNum(hd.widget.health)}</strong></span>
                 <span>${hero.type} Leth/HP: <strong class="t-text">+${hd.widget.lethalityPct.toFixed(2)}%</strong></span>
               </div>
-              <div class="pt-1.5 border-t t-border space-y-1.5">
-                <div class="flex items-start gap-2">${renderHeroAssetIcon(`${hero.id}:widget:expl`, hd.widget.explSkill.name, 26, '#d97706')}<div class="min-w-0"><strong class="t-text">${escapeHtml(hd.widget.explSkill.name)} (Expl):</strong> ${escapeHtml(hd.widget.explSkill.desc)}</div></div>
-                <div class="flex items-start gap-2">${renderHeroAssetIcon(`${hero.id}:widget:expd`, hd.widget.expdSkill.name, 26, '#d97706')}<div class="min-w-0"><strong class="t-text">${escapeHtml(hd.widget.expdSkill.name)} (Expd):</strong> ${escapeHtml(hd.widget.expdSkill.desc)}</div></div>
+              <div class="pt-1.5 border-t t-border space-y-2">
+                ${renderWidSkillRow(`${hero.id}:widget:expl`, 'Expl', hd.widget.explSkill, curExplLv, tgtExplLv, 1)}
+                ${renderWidSkillRow(`${hero.id}:widget:expd`, 'Expd', hd.widget.expdSkill, curExpdLv, tgtExpdLv, 2)}
               </div>
             </div>
-          ` : ''}
+            `;
+          })() : ''}
           <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
             <span>Widgets Needed: <strong class="t-text">${fmtNum(st.planWid)}</strong></span>
             <span>To Max: <strong class="t-text">${fmtNum(st.maxWidRem)}</strong></span>

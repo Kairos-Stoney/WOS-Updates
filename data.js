@@ -1319,6 +1319,54 @@ const HEROES = Object.freeze(RAW_HEROES.map(([gen, genOrder, name, type]) => {
 const HERO_MAP = Object.freeze(Object.fromEntries(HEROES.map(h => [h.id, h])));
 
 const HERO_DETAILS = Object.freeze({
+  cloris: {
+    subClass: 'Growth',
+    maxStats: { attack: 1752, defense: 2220, health: 10822, troopAtkPct: 90.07, troopDefPct: 90.07 },
+    expl: [
+      { name: 'Rain of Arrows', desc: 'Launches a hail of arrows, dealing Attack × 180%/198%/216%/234%/252% AoE damage around the target.' },
+      { name: "Hunter's Mark", desc: 'Paints a bullseye on a target, raising damage inflicted on the target by 10%/15%/20%/25%/30% for this attack.' }
+    ],
+    expd: [
+      { name: 'Top Hunter', desc: "Raises City Hunter's Hut Output by 5%/10%/15%/20%/25%." },
+      { name: 'Predator', desc: '+5%/10%/15%/20%/25% Meat Gathering Speed on the map.' }
+    ]
+  },
+  charlie: {
+    subClass: 'Growth',
+    maxStats: { attack: 1442, defense: 2220, health: 14430, troopAtkPct: 90.07, troopDefPct: 90.07 },
+    expl: [
+      { name: 'Shrapnel Load', desc: 'Throws a homemade explosive, dealing Attack × 140%/154%/168%/182%/196% AoE damage to the target and nearby enemies.' },
+      { name: 'Grenadier', desc: 'Grenades have a 10%/15%/15%/20%/20% chance of stunning targets for 0.5/0.5/1/1/1.5s.' }
+    ],
+    expd: [
+      { name: 'Demolitions Expert', desc: 'Raises City Coal Mine Output by 5%/10%/15%/20%/25%.' },
+      { name: 'Coal Extraction', desc: '+5%/10%/15%/20%/25% Coal Gathering Speed on the map.' }
+    ]
+  },
+  smith: {
+    subClass: 'Growth',
+    maxStats: { attack: 1106, defense: 2220, health: 21644, troopAtkPct: 90.07, troopDefPct: 90.07 },
+    expl: [
+      { name: 'Hammer Burn', desc: 'Swings his hammer forward in a devastating arc, dealing Attack × 200%/220%/240%/260%/280% damage.' },
+      { name: 'Armor Enhancement', desc: 'Upgrades his armor to reduce damage taken by 10%/15%/20%/25%/30%.' }
+    ],
+    expd: [
+      { name: 'Burnished Iron', desc: 'Raises City Iron Mine Output by 5%/10%/15%/20%/25%.' },
+      { name: 'Craftsmanship', desc: '+5%/10%/15%/20%/25% Iron Gathering Speed on the map.' }
+    ]
+  },
+  eugene: {
+    subClass: 'Growth',
+    maxStats: { attack: 1106, defense: 2220, health: 21644, troopAtkPct: 90.07, troopDefPct: 90.07 },
+    expl: [
+      { name: 'Axe Whirl', desc: "Eugene's axe pirouette deals Attack × 80%/88%/96%/104%/110% damage every 0.5s to nearby enemies for 3s." },
+      { name: 'Razor Sharp', desc: "Eugene's sharpened axe deals 10%/15%/20%/25%/30% more damage per second." }
+    ],
+    expd: [
+      { name: 'Woodland Inheritor', desc: 'Raises City Sawmill Output by 5%/10%/15%/20%/25%.' },
+      { name: 'Master Woodcutter', desc: '+5%/10%/15%/20%/25% Wood Gathering Speed on the map.' }
+    ]
+  },
   jeronimo: {
     subClass: 'Combat',
     maxStats: { attack: 2128, defense: 2220, health: 41624, troopAtkPct: 260.20, troopDefPct: 260.20 },
@@ -1346,8 +1394,16 @@ const HERO_DETAILS = Object.freeze({
     widget: {
       name: 'Dawnbreak',
       power: 281250, attack: 431, defense: 562, health: 8437, lethalityPct: 62.50, healthPct: 62.50,
-      explSkill: { name: 'Shield of Swords', desc: 'When attacking, sword energy forms a shield reducing damage received by 10%/15%/20%/25%/30%.' },
-      expdSkill: { name: 'Discernment', desc: "Increases Rally Troops' Attack by 5%/7.5%/10%/12.5%/15%." }
+      explSkill: {
+        name: 'Shield of Swords',
+        desc: 'When attacking, sword energy forms a shield reducing damage received by 10%/15%/20%/25%/30%.',
+        levels: ['Damage Received -10%', 'Damage Received -15%', 'Damage Received -20%', 'Damage Received -25%', 'Damage Received -30%']
+      },
+      expdSkill: {
+        name: 'Discernment',
+        desc: "Increases Rally Troops' Attack by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Rally Troops Attack +5%', 'Rally Troops Attack +7.5%', 'Rally Troops Attack +10%', 'Rally Troops Attack +12.5%', 'Rally Troops Attack +15%']
+      }
     }
   },
   natalia: {
@@ -1370,15 +1426,23 @@ const HERO_DETAILS = Object.freeze({
       { name: 'Rage Response', desc: '10% chance of gaining +4%/6%/8%/10%/12% Attack for 3s upon taking damage (max 5 stacks).' }
     ],
     expd: [
-      { name: 'Wildling Roar', desc: "Grants all troops' attacks a 4%/8%/12%/16%/20% chance of stunning the target for 1 turn." },
+      { name: 'Feral Protection', desc: "40% chance of reducing all troops' Damage Taken by 10%/20%/30%/40%/50%." },
       { name: 'Queen of the Wild', desc: 'Increases Attack by 5%/10%/15%/20%/25% for all troops.' },
       { name: 'Call of the Wild', desc: 'Increases Damage Dealt by 5%/10%/15%/20%/25% for all troops.' }
     ],
     widget: {
       name: 'Gale Force',
       power: 247500, attack: 379, defense: 495, health: 7425, lethalityPct: 55.50, healthPct: 55.50,
-      explSkill: { name: 'Unity', desc: 'Natalia and her Polar Bear are in perfect synchrony, increasing damage dealt by 10%/15%/20%/25%/30%.' },
-      expdSkill: { name: 'Invincibles', desc: "Increases Rally Troops' Lethality by 5%/7.5%/10%/12.5%/15%." }
+      explSkill: {
+        name: 'Unity',
+        desc: 'Natalia and her Polar Bear are in perfect synchrony, increasing damage dealt by 10%/15%/20%/25%/30%.',
+        levels: ['Damage Dealt +10%', 'Damage Dealt +15%', 'Damage Dealt +20%', 'Damage Dealt +25%', 'Damage Dealt +30%']
+      },
+      expdSkill: {
+        name: 'Invincibles',
+        desc: "Increases Rally Troops' Lethality by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Rally Troops Lethality +5%', 'Rally Troops Lethality +7.5%', 'Rally Troops Lethality +10%', 'Rally Troops Lethality +12.5%', 'Rally Troops Lethality +15%']
+      }
     }
   }
 });
