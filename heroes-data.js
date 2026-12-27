@@ -78,6 +78,97 @@ const HERO_DETAILS = Object.freeze({
       { name: 'Bulwarks', desc: 'Reduces damage taken by 4%/8%/12%/16%/20% for all troops.' }
     ]
   },
+  bahiti: {
+    subClass: 'Combat',
+    maxStats: { attack: 2157, defense: 2220, health: 13320, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'Precise Shot', desc: 'Bahiti targets enemy weak points with devastating precision, dealing Attack × 400%/440%/480%/520%/560% damage.' },
+      { name: 'Quick Shot', desc: 'Bahiti gains +10%/15%/20%/25%/30% Attack Speed as he is very experienced in wilderness survival.' },
+      { name: 'Pathfinder Vision', desc: 'Bahiti deals 10%/15%/20%/25%/30% extra damage.' }
+    ],
+    expd: [
+      { name: 'Sixth Sense', desc: "Bahiti's senses for dangers ahead reduce damage taken by 4%/8%/12%/16%/20% for all troops." },
+      { name: 'Fluorescence', desc: "Bahiti's battlefield instinct grants all troops' attacks a 50% chance of increasing damage dealt by 10%/20%/30%/40%/50%." }
+    ]
+  },
+  jasser: {
+    subClass: 'Growth',
+    maxStats: { attack: 2157, defense: 2220, health: 13320, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'Triple Volley', desc: 'Jasser precisely aims and fires three consecutive bullets, dealing Attack × 100%, Attack × 125%/137.5%/150%/162.5%/175%, and Attack × 150%/165%/180%/195%/210% damage respectively, with the third being area of effect damage.' },
+      { name: 'Suppressive Fire', desc: "Jasser relies on masterful marksmanship and overwhelming firepower to suppress the enemy, dealing Attack × 100%/110%/120%/130%/140% damage and reducing the target's Attack Speed by 30%/35%/40%/45%/50% for 2s." },
+      { name: 'Natural Precision', desc: "Jasser's impeccable marksmanship has become second nature, increasing Attack by 8%/12%/16%/20%/24%." }
+    ],
+    expd: [
+      { name: 'Tactical Genius', desc: "Jasser's combination of courage and wisdom enriches the army, increasing damage dealt by 5%/10%/15%/20%/25% for all troops." },
+      { name: 'Enlightened Warfare', desc: "Jasser's profound knowledge increases the city's Research Speed by 3%/6%/9%/12%/15%." }
+    ]
+  },
+  seo_yoon: {
+    subClass: 'Growth',
+    maxStats: { attack: 2157, defense: 2220, health: 13320, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'Heartbeat of Valor', desc: "Seo-yoon lifts the army's spirits with invigorating drum beats, increasing all troops' Attack by 1.5%/2%/2.5%/3%/3.5% and Attack Speed by 2.5%/3%/3.5%/4%/4.5% for 4s." },
+      { name: 'Bullseye Bash', desc: "Seo-yoon aims for the enemy's weak spot and hurls the drumstick with full force, dealing Attack × 150%/165%/180%/195%/210% damage." },
+      { name: "Gale's Pulse", desc: 'Seo-yoon dances to the rhythm, sharpening her assault. For every 3 basic attacks, increases Attack Speed by 1%/2%/3%/4%/5% until the end of the battle.' }
+    ],
+    expd: [
+      { name: 'Rallying Beat', desc: 'Seo-yoon beats the war drum to boost morale, increasing Troops Attack by 5%/10%/15%/20%/25%.' },
+      { name: 'Soothing Dance', desc: 'Seo-yoon treats wounded troops with traditional medicine, increasing Healing Speed in the infirmary by 10%/20%/30%/40%/50%.' }
+    ]
+  },
+  patrick: {
+    subClass: 'Combat',
+    maxStats: { attack: 1776, defense: 2220, health: 17760, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'BBQ Feast', desc: 'Patrick prepares a lavish feast, restoring Health by Attack × 200%/220%/240%/260%/280% to all troops and increasing Attack by 5%/5.5%/6%/6.5%/7% for all troops for 4s.' },
+      { name: 'Thick Belly', desc: "Patrick's protective blubber reduces damage taken by 10%/15%/20%/25%/30%." },
+      { name: 'Emergency Snack', desc: "Patrick's regular snacking restores Health equal to Attack × 50%/55%/60%/65%/70% every 5s." }
+    ],
+    expd: [
+      { name: 'Super Nutrients', desc: "Patrick's culinary masterpieces invigorate our troops, increasing Health by 5%/10%/15%/20%/25% for all troops." },
+      { name: 'Caloric Booster', desc: "Patrick's gourmet meals motivate and unleash the potential of our soldiers, increasing Attack by 5%/10%/15%/20%/25% for all troops." }
+    ]
+  },
+  lumak_bokan: {
+    subClass: 'Combat',
+    maxStats: { attack: 1776, defense: 2220, health: 17760, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'Earthshake', desc: 'Lumak Bokan lets out an intimidating war cry, reducing Attack by 1%/2%/3%/4%/5% for all enemy troops for 2s.' },
+      { name: 'Echoing Boost', desc: "Beyond intimidating enemies, Lumak Bokan's war cry invigorates allies. Upon casting Earthshake, increases his and nearby friendly troops' Attack by 15%/20%/25%/30%/35% for 2s." },
+      { name: 'Jungle-Born Agility', desc: 'Years of fighting in the jungles and mountains grant Lumak Bokan swift agility, increasing Attack Speed by 10%/15%/20%/25%/30%.' }
+    ],
+    expd: [
+      { name: 'Tactical Deception', desc: "With Lumak Bokan's expert guerrilla tactics, all enemy troops' damage dealt is reduced by 4%/8%/12%/16%/20%." },
+      { name: 'Emerald Warrior', desc: "Lumak Bokan passes his people's traditional techniques to the soldiers, increasing Hunting March Speed by 20%/40%/60%/80%/100%." }
+    ]
+  },
+  ling_xue: {
+    subClass: 'Growth',
+    maxStats: { attack: 1776, defense: 2220, health: 17760, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'Hurricane Whirl', desc: 'Ling Xue slashes the area ahead with stormlike fury, dealing Attack × 300%/330%/360%/390%/420% damage.' },
+      { name: 'Galeforce', desc: 'Ling Xue commands the Iron Eagles with strength and honor, increasing Attack by 16%/24%/32%/40%/48% when over 50% Health.' },
+      { name: 'Desperate Measures', desc: 'Ling Xue is at her most cunning when cornered, gaining 50%/75%/100%/125%/150% Defense when under 50% Health.' }
+    ],
+    expd: [
+      { name: 'Fearsome Aura', desc: "Ling Xue's withering assault disturbs enemies' formation, reducing all enemy Troops' Attack by 4%/8%/12%/16%/20%." },
+      { name: 'Total Control', desc: "Ling Xue's hands-on, disciplined instruction increases Training Speed by 4%/8%/12%/16%/20%." }
+    ]
+  },
+  sergey: {
+    subClass: 'Combat',
+    maxStats: { attack: 1361, defense: 2220, health: 26640, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'Shielded Strike', desc: 'Sergey gives an enemy a solid whack with his heavy shield, knocking the target back while dealing Attack × 200%/220%/240%/260%/280% Area of Effect damage.' },
+      { name: 'Joint Defense', desc: 'Sergey can organize strong perimeters, increasing all friendly hero Defense by 5%/7.5%/10%/12.5%/15%.' },
+      { name: 'Shield Block', desc: 'Sergey trades in his shield for an upgraded model, reducing damage taken by 10%/15%/20%/25%/30%.' }
+    ],
+    expd: [
+      { name: "Defenders' Edge", desc: 'Sergey guards our troops with his shield, reducing damage taken by 4%/8%/12%/16%/20% for all troops.' },
+      { name: 'Weaken', desc: "Sergey's intimidating presence reduces Attack by 4%/8%/12%/16%/20% for all enemy troops." }
+    ]
+  },
   jeronimo: {
     subClass: 'Combat',
     maxStats: { attack: 2128, defense: 2220, health: 41624, troopAtkPct: 260.20, troopDefPct: 260.20 },
