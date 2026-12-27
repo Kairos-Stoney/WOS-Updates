@@ -364,7 +364,7 @@ const HERO_DETAILS = Object.freeze({
     maxStats: { attack: 2043, defense: 2664, health: 39960, troopAtkPct: 240.19, troopDefPct: 240.19 },
     expl: [
       { name: 'Fires of Vengeance', desc: "Flint's fire-breathing attack deals Attack × 60%/66%/72%/78%/84% damage every 0.5s and amplifies damage taken by the target by 10%/15%/20%/25%/30% for 2s." },
-      { name: 'Incinerator', desc: 'Pain only boosts Flint's potential. Flint immediately regains 20%/25%/30%/35%/40% of his max Health when Health is below 50%. Can only activate once per battle.' },
+      { name: 'Incinerator', desc: "Pain only boosts Flint's potential. Flint immediately regains 20%/25%/30%/35%/40% of his max Health when Health is below 50%. Can only activate once per battle." },
       { name: 'Heat Diffusion', desc: "The warmth of Flint's fire represents hope in troubling times, boosting your heroes' Attack Speed by 3%/4%/5%/6%/7%." }
     ],
     expd: [
@@ -377,13 +377,181 @@ const HERO_DETAILS = Object.freeze({
       power: 270000, attack: 414, defense: 540, health: 8100, lethalityPct: 60.00, healthPct: 60.00,
       explSkill: {
         name: 'Vengeful Task',
-        desc: 'Once released, the fires of Flint's vengeance cannot be quenched, boosting Attack by 8%/12%/16%/20%/24% until the end of battle once "Incinerator" is triggered.',
+        desc: 'Once released, the fires of Flint\'s vengeance cannot be quenched, boosting Attack by 8%/12%/16%/20%/24% until the end of battle once "Incinerator" is triggered.',
         levels: ['Attack +8% (after Incinerator)', 'Attack +12% (after Incinerator)', 'Attack +16% (after Incinerator)', 'Attack +20% (after Incinerator)', 'Attack +24% (after Incinerator)']
       },
       expdSkill: {
         name: 'Dragonbreath',
         desc: "Flint fortifies his flamethrower for city defense, increasing Defender Troops' Attack by 5%/7.5%/10%/12.5%/15%.",
         levels: ['Defender Troops Attack +5%', 'Defender Troops Attack +7.5%', 'Defender Troops Attack +10%', 'Defender Troops Attack +12.5%', 'Defender Troops Attack +15%']
+      }
+    }
+  },
+  greg: {
+    subClass: 'Combat',
+    maxStats: { attack: 4045, defense: 3330, health: 24974, troopAtkPct: 290.23, troopDefPct: 290.23 },
+    expl: [
+      { name: 'Righteous Wind', desc: 'Summons a cage from the sky, dealing Attack × 160%/176%/192%/208%/224% damage to enemies within range and stunning them for 2s.' },
+      { name: 'Poetic Justice', desc: "Puts an enemy target on trial and imposes punishment or gives commendation. Punishment deals damage equal to Greg's Attack × 220%/240%/260%/280%/300% to the target, whereas commendation restores Health equal to Greg's Attack × 50% for the target." },
+      { name: 'Fair Judgment', desc: 'Let the enemies be severely punished for the crimes they have committed, increasing their damage taken by 10%/15%/20%/25%/30% for 3s.' }
+    ],
+    expd: [
+      { name: 'Sword of Justice', desc: 'Greg transforms our troops into a relentless sword of justice, granting a 20% chance of increasing damage dealt by 8%/16%/24%/32%/40% for all troops for 3 turns.' },
+      { name: 'Deterrence of Law', desc: "Greg uses the authority of the law to intimidate enemies, granting all troops' attacks a 20% chance of reducing damage dealt by 10%/20%/30%/40%/50% for all enemy troops for 2 turns." },
+      { name: 'Law and Order', desc: "Greg's faith in law and order uplifts everyone, increasing Health by 5%/10%/15%/20%/25% for all troops." }
+    ],
+    widget: {
+      name: 'State Edict',
+      power: 315000, attack: 764, defense: 630, health: 4725, lethalityPct: 70.00, healthPct: 70.00,
+      explSkill: {
+        name: 'Courtroom Order',
+        desc: 'Greg silences and prevents the target from using skills for 3s/3.5s/4s/4.5s/5s (skills already cast are not affected), dealing Attack × 220%/240%/260%/280%/300% damage.',
+        levels: ['Silence 3s & Attack × 220%', 'Silence 3.5s & Attack × 240%', 'Silence 4s & Attack × 260%', 'Silence 4.5s & Attack × 280%', 'Silence 5s & Attack × 300%']
+      },
+      expdSkill: {
+        name: 'Trumpet of Justice',
+        desc: 'Greg mobilizes the army under the banner of justice and belief, increasing Rally Troop Health by 5%/7.5%/10%/12.5%/15%.',
+        levels: ['Rally Troop Health +5%', 'Rally Troop Health +7.5%', 'Rally Troop Health +10%', 'Rally Troop Health +12.5%', 'Rally Troop Health +15%']
+      }
+    }
+  },
+  mia: {
+    subClass: 'Combat',
+    maxStats: { attack: 3330, defense: 3330, health: 33300, troopAtkPct: 290.23, troopDefPct: 290.23 },
+    expl: [
+      { name: "Fate's Finale", desc: "Mia throws a tarot card at enemies, dealing Attack × 270%/297%/324%/351%/378% damage, and can either reduce the target's Attack by 20% for 2s or stun the target for 1.5s." },
+      { name: 'Bad Omen', desc: 'Mia curses an enemy target, dealing fluctuating damage based on a "base value" of Mia\'s Attack × 50%/55%/60%/65%/70%. The final damage dealt is a random figure ranging from 5% to 600% of the "base value".' },
+      { name: 'Guardian of Destiny', desc: 'Mia protects the hero with the lowest remaining Health and restores Health based on a "base value" of Mia\'s Attack × 100%/110%/120%/130%/140%. The final Health restored is a random figure ranging from 5% to 400% of the "base value".' }
+    ],
+    expd: [
+      { name: 'Bad Luck Streak', desc: "Grants all troops' attacks a 50% chance of cursing the target, increasing their damage taken by 10%/20%/30%/40%/50%." },
+      { name: 'Lucky Charm', desc: "Mia brings good luck to our troops, granting all troops' attacks a 50% chance of dealing 10%/20%/30%/40%/50% more damage." },
+      { name: 'Ritual Deciphering', desc: 'Mia foresees potential dangers before battle, granting a 40% chance of reducing damage taken by 10%/20%/30%/40%/50% for all troops.' }
+    ],
+    widget: {
+      name: 'Fate Crystal',
+      power: 315000, attack: 630, defense: 630, health: 6300, lethalityPct: 70.00, healthPct: 70.00,
+      explSkill: {
+        name: 'Vision of Truth',
+        desc: 'Figures out the secret of fate through the crystal ball, increasing the upper limit and lower limit of all "fluctuating" skills of Mia by 30%/60%/90%/120%/150%.',
+        levels: ['Fluctuating Limits +30%', 'Fluctuating Limits +60%', 'Fluctuating Limits +90%', 'Fluctuating Limits +120%', 'Fluctuating Limits +150%']
+      },
+      expdSkill: {
+        name: 'Rally of Fate',
+        desc: 'Mia divines the most advantageous moments for an assault, increasing Rally Troop Attack by 5%/7.5%/10%/12.5%/15%.',
+        levels: ['Rally Troop Attack +5%', 'Rally Troop Attack +7.5%', 'Rally Troop Attack +10%', 'Rally Troop Attack +12.5%', 'Rally Troop Attack +15%']
+      }
+    }
+  },
+  logan: {
+    subClass: 'Combat',
+    maxStats: { attack: 2554, defense: 3330, health: 49950, troopAtkPct: 290.23, troopDefPct: 290.23 },
+    expl: [
+      { name: 'Fists of Destruction', desc: 'Smashes Fists of Steel on the ground, releasing a powerful blast that deals Attack × 120%/132%/144%/156%/168% damage to the target and reduces the Attack Speed of the target by 50% for 4s.' },
+      { name: 'Power Suit', desc: "Logan's Power Suit provides extraordinary protection and has an 8%/10%/12%/14%/16% chance of increasing Defense by 8%/11%/14%/17%/20% when attacked for 2s up to 5 stacks." },
+      { name: 'Blustery Strike', desc: 'Performs a powerful punch that comes with a freezing and blustery wind, dealing Attack × 80%/88%/96%/104%/112% damage to targets in a cone-shaped area with a 30% chance of stunning targets for 1s.' }
+    ],
+    expd: [
+      { name: "Lion's Might", desc: "Logan overwhelms his enemies with a fierce presence, reducing all enemy troops' Attack by 4%/8%/12%/16%/20%." },
+      { name: 'Lion Intimidation', desc: 'Logan intimidates his opponents with the ferocity of a lion, reducing damage taken by 4%/8%/12%/16%/20% for all troops.' },
+      { name: 'Leader Inspiration', desc: 'Logan inspires everyone with his inherent leadership qualities, increasing Health by 5%/10%/15%/20%/25% for all troops.' }
+    ],
+    widget: {
+      name: 'Fists of Steel',
+      power: 315000, attack: 482, defense: 630, health: 9450, lethalityPct: 70.00, healthPct: 70.00,
+      explSkill: {
+        name: 'Enhanced Fists of Steel',
+        desc: 'Modifies and upgrades Fists of Steel to make them more powerful and deal 10%/15%/20%/25%/30% more damage.',
+        levels: ['Damage Dealt +10%', 'Damage Dealt +15%', 'Damage Dealt +20%', 'Damage Dealt +25%', 'Damage Dealt +30%']
+      },
+      expdSkill: {
+        name: 'Strong Protection',
+        desc: 'Logan defends the city with his mighty fists, increasing Defender Troop Defense by 5%/7.5%/10%/12.5%/15%.',
+        levels: ['Defender Troop Defense +5%', 'Defender Troop Defense +7.5%', 'Defender Troop Defense +10%', 'Defender Troop Defense +12.5%', 'Defender Troop Defense +15%']
+      }
+    }
+  },
+  lynn: {
+    subClass: 'Combat',
+    maxStats: { attack: 4989, defense: 4106, health: 30802, troopAtkPct: 370.29, troopDefPct: 370.29 },
+    expl: [
+      { name: 'Hymn of Sidrak', desc: 'Lynn strikes a rousing battle hymn to uplift the troops, clearing all debuffs (Freeze, Stun, etc.) for all troops and increasing their Attack by 3%/4%/5%/6%/7% for 3s/3.5s/4s/4.5s/5s, during which they remain immune to all debuffs.' },
+      { name: 'Lethal Finale', desc: 'Seizes the opportunity to fire a bullet with strong penetrating power, dealing Attack × 220%/240%/260%/280%/300% damage to enemies along the way.' },
+      { name: 'Discordant Tune', desc: 'Lynn bewilders the enemies with a mysterious and strange tune, reducing Attack Speed by 1%/1.5%/2%/2.5%/3% and Healing effects by 40%/45%/50%/55%/60% for all enemy troops.' }
+    ],
+    expd: [
+      { name: 'Song of Lion', desc: 'Lynn uplifts our troops with an enthusiastic rhythm, granting a 40% chance of increasing damage dealt by 10%/20%/30%/40%/50% for all troops.' },
+      { name: 'Melancholic Ballad', desc: 'Lynn demoralizes the enemies with a somber tune, reducing damage dealt by 4%/8%/12%/16%/20% for all enemy troops.' },
+      { name: 'Oonai Cadenza', desc: "Lynn harnesses the power of music to elevate troops' morale, increasing her Marksmen's Attack by 1%/2%/3%/4%/5% for every 3 attacks. Stackable and lasts until the end of the battle." }
+    ],
+    widget: {
+      name: "Ella's Tear",
+      power: 416250, attack: 1010, defense: 832, health: 6243, lethalityPct: 92.50, healthPct: 92.50,
+      explSkill: {
+        name: "Aira's Elegy",
+        desc: 'Lynn increases Attack by 5%/7.5%/10%/12.5%/15% until the end of the battle after casting "Hymn of Sidrak".',
+        levels: ['Attack +5% (after Hymn of Sidrak)', 'Attack +7.5% (after Hymn of Sidrak)', 'Attack +10% (after Hymn of Sidrak)', 'Attack +12.5% (after Hymn of Sidrak)', 'Attack +15% (after Hymn of Sidrak)']
+      },
+      expdSkill: {
+        name: "Iranon's Determination",
+        desc: "Lynn stirs the defenders with a nostalgic poem, increasing Defender Troops' Lethality by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Lethality +5%', 'Defender Troops Lethality +7.5%', 'Defender Troops Lethality +10%', 'Defender Troops Lethality +12.5%', 'Defender Troops Lethality +15%']
+      }
+    }
+  },
+  reina: {
+    subClass: 'Combat',
+    maxStats: { attack: 4106, defense: 4106, health: 41070, troopAtkPct: 370.29, troopDefPct: 370.29 },
+    expl: [
+      { name: 'Phantom Assault', desc: 'Reina conjures an illusion to ambush enemy forces from behind, dealing Attack × 300%/330%/360%/390%/420% Area of Effect damage.' },
+      { name: 'Vanishing Technique', desc: 'Reina has a 5%/10%/15%/20%/25% chance of confusing the opponent with Illusion and dodging the damage when receiving a Normal Attack.' },
+      { name: 'Poison of Demon', desc: 'Reina inflicts Illusion on enemy targets (hero first), dealing damage equal to Attack × 100%/110%/120%/130%/140% and immobilizing them for 1.5s.' }
+    ],
+    expd: [
+      { name: "Assassin's Instinct", desc: 'Reina targets enemy weak spots, increasing normal attack damage by 10%/15%/20%/25%/30% for all troops.' },
+      { name: 'Swift Jive', desc: "Reina's adept leadership grants all troops a 4%/8%/12%/16%/20% chance of dodging normal attacks." },
+      { name: 'Shadow Blade', desc: "With Reina's clever tactics, her Lancers have a 25% chance of performing an extra attack, dealing 120%/140%/160%/180%/200% damage." }
+    ],
+    widget: {
+      name: 'Ninjaken - Raikiri',
+      power: 416250, attack: 832, defense: 832, health: 8325, lethalityPct: 92.50, healthPct: 92.50,
+      explSkill: {
+        name: 'Silhouette Strike',
+        desc: 'Reina has a 40% chance of throwing an extra kunai, dealing Attack × 25%/30%/35%/40%/45% damage with Normal Attack.',
+        levels: ['40% Extra Kunai (Attack × 25%)', '40% Extra Kunai (Attack × 30%)', '40% Extra Kunai (Attack × 35%)', '40% Extra Kunai (Attack × 40%)', '40% Extra Kunai (Attack × 45%)']
+      },
+      expdSkill: {
+        name: 'Fiery Invasion',
+        desc: "Reina's unmatched precision increases Rally Troops' Lethality by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Rally Troops Lethality +5%', 'Rally Troops Lethality +7.5%', 'Rally Troops Lethality +10%', 'Rally Troops Lethality +12.5%', 'Rally Troops Lethality +15%']
+      }
+    }
+  },
+  ahmose: {
+    subClass: 'Combat',
+    maxStats: { attack: 3150, defense: 4106, health: 61604, troopAtkPct: 370.29, troopDefPct: 370.29 },
+    expl: [
+      { name: "Cthugha's Protection", desc: 'Ahmose wields his robust shield, entering an invulnerable state (unable to move or cast skills, immune to control effects) and reducing damage taken by 30%/40%/50%/60%/70% for nearby friendly troops for 2s.' },
+      { name: 'Daybreak Knife', desc: "Ahmose pierces the enemies at the front with a sharp spear, dealing Attack × 70%/77%/84%/91%/98% damage, tearing apart the enemy's defense, and making enemies take 20% more damage for the next 2s." },
+      { name: 'Ancestral Blessing', desc: 'The energy of Fire Crystal, which is akin to the blessing of ancestors, heals Ahmose's wounds. After casting "Cthugha's Protection", Ahmose recovers Attack × 30%/33%/36%/39%/42% Health for 5s.' }
+    ],
+    expd: [
+      { name: 'Viper Formation', desc: 'Ahmose revives the lost art of ancient guardians. His Infantry pauses the attack once every four times, reducing damage taken by Lancers and Marksmen by 10%/15%/20%/25%/30% and Infantry by 10%/25%/40%/55%/70% for 2 turns.' },
+      { name: 'Prayer of Flame', desc: 'Ahmose amplifies the combat spirit of friendly Infantry with the power of the Fire Crystal, increasing their damage dealt by 20%/40%/60%/80%/100%.' },
+      { name: 'Blade of Light', desc: "Ahmose infuses friendly Infantry's weapons with the essence of Fire Crystals, increasing his Infantry's damage per attack by 12%/24%/36%/48%/60% and the target's damage taken by 5%/10%/15%/20%/25% for 1 turn." }
+    ],
+    widget: {
+      name: "Guardian's Relic",
+      power: 416250, attack: 638, defense: 832, health: 12487, lethalityPct: 92.50, healthPct: 92.50,
+      explSkill: {
+        name: 'Unyielding Determination',
+        desc: "Ahmose imbues allies with steadfast conviction, increasing Attack by 30%/33%/36%/39%/42% for friendly troops under Cthugha's Protection for 2.5s.",
+        levels: ["Attack +30% (under Cthugha's Protection)", "Attack +33% (under Cthugha's Protection)", "Attack +36% (under Cthugha's Protection)", "Attack +39% (under Cthugha's Protection)", "Attack +42% (under Cthugha's Protection)"]
+      },
+      expdSkill: {
+        name: 'Oath of Guardian',
+        desc: "Ahmose fortifies the city with the resolve of a guardian, increasing Defender Troops' Health by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Health +5%', 'Defender Troops Health +7.5%', 'Defender Troops Health +10%', 'Defender Troops Health +12.5%', 'Defender Troops Health +15%']
       }
     }
   }
