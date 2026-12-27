@@ -302,5 +302,89 @@ const HERO_DETAILS = Object.freeze({
         levels: ['Defender Troops Lethality +5%', 'Defender Troops Lethality +7.5%', 'Defender Troops Lethality +10%', 'Defender Troops Lethality +12.5%', 'Defender Troops Lethality +15%']
       }
     }
+  },
+  alonso: {
+    subClass: 'Combat',
+    maxStats: { attack: 3235, defense: 2220, health: 19980, troopAtkPct: 240.19, troopDefPct: 240.19 },
+    expl: [
+      { name: 'Trapnet', desc: 'Alonso casts a wide net over the target area, dealing Attack × 200%/220%/240%/260%/280% Area of Effect damage and immobilizing enemies for 1.5s.' },
+      { name: 'Tidal Force', desc: 'Alonso shoots a harpoon with tsunami-like force at a target, dealing Attack × 50%/55%/60%/65%/70% Area of Effect damage.' },
+      { name: 'Harpoon Blast', desc: "Alonso's heavy harpoon can really do some damage, stunning targets for 0.2/0.2/0.4/0.4/0.5s after every 8/7/7/6/5 strikes." }
+    ],
+    expd: [
+      { name: 'Onslaught', desc: "Alonso attacks like the waves, granting a 40% chance of increasing all troops' Lethality by 10%/20%/30%/40%/50%." },
+      { name: 'Iron Strength', desc: "Alonso's indomitable will grants all troops' attacks a 20% chance of reducing damage dealt by 10%/20%/30%/40%/50% for all enemy troops for 2 turns." },
+      { name: 'Poison Harpoon', desc: "Alonso coats weapons with lethal toxins, granting all troops' attacks a 50% chance of dealing +10%/20%/30%/40%/50% more damage." }
+    ],
+    widget: {
+      name: 'Captain Ahab',
+      power: 270000, attack: 655, defense: 540, health: 4050, lethalityPct: 60.00, healthPct: 60.00,
+      explSkill: {
+        name: "Ocean's Bounty",
+        desc: 'Alonso knows how to share the spoils of success, with his fresh fish meals healing your weakest hero by 5%/7.5%/10%/12.5%/15% with each basic attack.',
+        levels: ['Heal Weakest Hero +5%', 'Heal Weakest Hero +7.5%', 'Heal Weakest Hero +10%', 'Heal Weakest Hero +12.5%', 'Heal Weakest Hero +15%']
+      },
+      expdSkill: {
+        name: 'Harpoon Enhancement',
+        desc: "Alonso has made some modifications to your troops' weapons, boosting Rally Squad Lethality by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Rally Squad Lethality +5%', 'Rally Squad Lethality +7.5%', 'Rally Squad Lethality +10%', 'Rally Squad Lethality +12.5%', 'Rally Squad Lethality +15%']
+      }
+    }
+  },
+  philly: {
+    subClass: 'Combat',
+    maxStats: { attack: 2664, defense: 2220, health: 26640, troopAtkPct: 240.19, troopDefPct: 240.19 },
+    expl: [
+      { name: 'First Aid', desc: "Philly's advanced medical training immediately restores Health equal to her Attack × 200%/220%/240%/260%/280% to all friendly heroes." },
+      { name: 'Restorative Hands', desc: 'A master of first aid on the point of death, Philly immediately restores Health equal to her Attack × 100%/110%/120%/130%/140% to the weakest friendly hero.' },
+      { name: 'Paralytic Lotion', desc: 'Philly poisons the target, disabling the enemy for 1s while dealing Attack × 140%/154%/168%/182%/196% damage.' }
+    ],
+    expd: [
+      { name: 'Vigor Tactics', desc: "Philly's secret remedy strengthens the soldiers, increasing Attack by 3%/6%/9%/12%/15% and Defense by 2%/4%/6%/8%/10% for all troops." },
+      { name: 'Dosage Boost', desc: "Philly uses her secret tonic to enhance the warriors' strength, granting all troops' attacks a 25% chance of dealing +120%/140%/160%/180%/200% damage." },
+      { name: 'Energizing Shot', desc: "Philly's special shot improves troops' focus, granting a 40% chance of reducing all troops' Damage Taken by 10%/20%/30%/40%/50%." }
+    ],
+    widget: {
+      name: 'Pharmacologica',
+      power: 270000, attack: 540, defense: 540, health: 5400, lethalityPct: 60.00, healthPct: 60.00,
+      explSkill: {
+        name: 'Extraction',
+        desc: 'Philly has done much to raise the strength of her herbal skills, increasing their healing effects by 30%/40%/50%/60%/70%.',
+        levels: ['Healing Effects +30%', 'Healing Effects +40%', 'Healing Effects +50%', 'Healing Effects +60%', 'Healing Effects +70%']
+      },
+      expdSkill: {
+        name: 'First Aid Training',
+        desc: "Philly imparts her basic first-aid and care techniques, increasing Defender Troops' Health by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Health +5%', 'Defender Troops Health +7.5%', 'Defender Troops Health +10%', 'Defender Troops Health +12.5%', 'Defender Troops Health +15%']
+      }
+    }
+  },
+  flint: {
+    subClass: 'Combat',
+    maxStats: { attack: 2043, defense: 2664, health: 39960, troopAtkPct: 240.19, troopDefPct: 240.19 },
+    expl: [
+      { name: 'Fires of Vengeance', desc: "Flint's fire-breathing attack deals Attack × 60%/66%/72%/78%/84% damage every 0.5s and amplifies damage taken by the target by 10%/15%/20%/25%/30% for 2s." },
+      { name: 'Incinerator', desc: 'Pain only boosts Flint's potential. Flint immediately regains 20%/25%/30%/35%/40% of his max Health when Health is below 50%. Can only activate once per battle.' },
+      { name: 'Heat Diffusion', desc: "The warmth of Flint's fire represents hope in troubling times, boosting your heroes' Attack Speed by 3%/4%/5%/6%/7%." }
+    ],
+    expd: [
+      { name: 'Pyromaniac', desc: "Every flame, no matter how small, can ignite a roaring fire. Flint increases his Infantry's Damage Dealt by 20%/40%/60%/80%/100%." },
+      { name: 'Burning Resolve', desc: "Flint's fire not only dispels the cold but also ignites the passion for battle, increasing Attack by 5%/10%/15%/20%/25% for all troops." },
+      { name: 'Immolation', desc: "Flint's flame of anger devours everything, increasing all troops' Lethality by 5%/10%/15%/20%/25%." }
+    ],
+    widget: {
+      name: 'Dragonbane',
+      power: 270000, attack: 414, defense: 540, health: 8100, lethalityPct: 60.00, healthPct: 60.00,
+      explSkill: {
+        name: 'Vengeful Task',
+        desc: 'Once released, the fires of Flint's vengeance cannot be quenched, boosting Attack by 8%/12%/16%/20%/24% until the end of battle once "Incinerator" is triggered.',
+        levels: ['Attack +8% (after Incinerator)', 'Attack +12% (after Incinerator)', 'Attack +16% (after Incinerator)', 'Attack +20% (after Incinerator)', 'Attack +24% (after Incinerator)']
+      },
+      expdSkill: {
+        name: 'Dragonbreath',
+        desc: "Flint fortifies his flamethrower for city defense, increasing Defender Troops' Attack by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Attack +5%', 'Defender Troops Attack +7.5%', 'Defender Troops Attack +10%', 'Defender Troops Attack +12.5%', 'Defender Troops Attack +15%']
+      }
+    }
   }
 });
