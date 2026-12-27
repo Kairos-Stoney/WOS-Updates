@@ -1868,7 +1868,7 @@ function createEmptyInventory() {
     gear: { xp: 0, comp10: 0, comp100: 0, grey: 0, green: 0, blue: 0, purple: 0, stones: 0, mithril: 0, mythicGear: 0 },
     chiefGear: { alloy: 0, solution: 0, plans: 0, amber: 0, matChests: 0 },
     chiefCharms: { guides: 0, designs: 0, secrets: 0 },
-    pets: { food: 0, food10: 0, manuals: 0, potions: 0, serums: 0 },
+    pets: { food: 0, manuals: 0, potions: 0, serums: 0 },
     fc: { fc: 0, rfc: 0 },
     experts: { compass: 0, heart: 0, sail: 0, commonSigils: 0, books: 0, specificSigils: {} },
     warAcademy: { fcShards: 0, steel: 0 },
@@ -1990,7 +1990,6 @@ function normalizeInventory(raw) {
   }
   if (raw.pets && typeof raw.pets === 'object') {
     base.pets.food = Math.max(0, Number(raw.pets.food) || 0);
-    base.pets.food10 = Math.max(0, Number(raw.pets.food10) || 0);
     base.pets.manuals = Math.max(0, Number(raw.pets.manuals) || 0);
     base.pets.potions = Math.max(0, Number(raw.pets.potions) || 0);
     base.pets.serums = Math.max(0, Number(raw.pets.serums) || 0);
@@ -2426,7 +2425,7 @@ function getTotalOwnedGearXp(inv) {
 function getTotalOwnedPetFood(inv) {
   const p = inv && inv.pets;
   if (!p) return 0;
-  return (Number(p.food) || 0) + (Number(p.food10) || 0) * 10;
+  return Number(p.food) || 0;
 }
 
 function getTotalOwnedExpertAffinity(inv) {
@@ -7053,12 +7052,8 @@ function updateBackpackTotalsUI() {
   setHtml('inv-cc-guides-breakdown', formatOwnedWithBonusHtml(ccDirect.guides || 0, wc.charmGuides, 'If chests opened'));
   setHtml('inv-cc-designs-breakdown', formatOwnedWithBonusHtml(ccDirect.designs || 0, wc.charmDesigns, 'If chests opened'));
 
-  // 7. Pet Materials (Food Pool + 10-Cans; Manuals/Potions/Serums + Pet Adv. Custom Chest)
+  // 7. Pet Materials (Manuals/Potions/Serums + Pet Adv. Custom Chest)
   const petDirect = inv.pets || {};
-  const petFoodPool = Number(petDirect.food) || 0;
-  const petFoodCans = (Number(petDirect.food10) || 0) * 10;
-  setText('inv-pet-food-total-badge', fmtCompact(petFoodPool + petFoodCans));
-  setHtml('inv-pet-food-breakdown', formatOwnedWithBonusHtml(petFoodPool, petFoodCans, 'With 10-Cans', true));
   setHtml('inv-pet-manuals-breakdown', formatOwnedWithBonusHtml(petDirect.manuals || 0, pa.manuals, 'If chests opened'));
   setHtml('inv-pet-potions-breakdown', formatOwnedWithBonusHtml(petDirect.potions || 0, pa.potions, 'If chests opened'));
   setHtml('inv-pet-serums-breakdown', formatOwnedWithBonusHtml(petDirect.serums || 0, pa.serums, 'If chests opened'));
@@ -7477,22 +7472,9 @@ function renderInventoryTab() {
   document.getElementById('inv-pets-panel').classList.toggle('hidden', !petsUnlocked);
   if (petsUnlocked) {
     document.getElementById('inv-pets-grid').innerHTML = `
-      <div class="t-sub p-3 space-y-1.5">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('petFood', 'Pet Food', 20)}<span>Pet Food</span></span>
-          <span id="inv-pet-food-total-badge" class="text-[10px] font-extrabold t-text"></span>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <div>
-            <label class="block text-[9px] font-bold uppercase t-muted">Pool</label>
-            <input data-inv-path="pets.food" type="number" min="0" value="${inv.pets.food || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
-          </div>
-          <div>
-            <label class="block text-[9px] font-bold uppercase t-muted">10 Cans</label>
-            <input data-inv-path="pets.food10" type="number" min="0" value="${inv.pets.food10 || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
-          </div>
-        </div>
-        <div id="inv-pet-food-breakdown" class="pt-1 border-t t-border text-[10px] font-semibold t-muted leading-snug space-y-0.5"></div>
+      <div class="t-sub p-3 space-y-1">
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('petFood', 'Pet Food', 20)}<span>Pet Food</span></label>
+        <input data-inv-path="pets.food" type="number" min="0" value="${inv.pets.food || 0}" class="w-full px-2 py-1.5 text-xs font-bold t-input" />
       </div>
       <div class="t-sub p-3 space-y-1.5">
         <label class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase t-muted">${renderItemIcon('tamingManual', 'Taming Manuals', 20)}<span>Taming Manuals</span></label>
@@ -7544,7 +7526,7 @@ function renderInventoryTab() {
 
     document.getElementById('inv-exp-sigils-grid').innerHTML = getAvailableExperts().map(exp => `
       <div class="t-sub p-2 space-y-1">
-        <label class="flex items-center gap-1.5 text-[10px] font-extrabold t-text truncate">${renderExpertAvatar(exp, 20)}<span class="truncate">${escapeHtml(exp.name)}</span></label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold t-text truncate">${renderExpertAvatar(exp, 20)}<span class="truncate">${escapeHtml(exp.name)} Sigils</span></label>
         <input data-inv-path="experts.specificSigils.${exp.id}" type="number" min="0" value="${(inv.experts.specificSigils && inv.experts.specificSigils[exp.id]) || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
       </div>
     `).join('');
