@@ -533,7 +533,7 @@ const HERO_DETAILS = Object.freeze({
     expl: [
       { name: "Cthugha's Protection", desc: 'Ahmose wields his robust shield, entering an invulnerable state (unable to move or cast skills, immune to control effects) and reducing damage taken by 30%/40%/50%/60%/70% for nearby friendly troops for 2s.' },
       { name: 'Daybreak Knife', desc: "Ahmose pierces the enemies at the front with a sharp spear, dealing Attack × 70%/77%/84%/91%/98% damage, tearing apart the enemy's defense, and making enemies take 20% more damage for the next 2s." },
-      { name: 'Ancestral Blessing', desc: 'The energy of Fire Crystal, which is akin to the blessing of ancestors, heals Ahmose's wounds. After casting "Cthugha's Protection", Ahmose recovers Attack × 30%/33%/36%/39%/42% Health for 5s.' }
+      { name: 'Ancestral Blessing', desc: 'The energy of Fire Crystal, which is akin to the blessing of ancestors, heals Ahmose\'s wounds. After casting "Cthugha\'s Protection", Ahmose recovers Attack × 30%/33%/36%/39%/42% Health for 5s.' }
     ],
     expd: [
       { name: 'Viper Formation', desc: 'Ahmose revives the lost art of ancient guardians. His Infantry pauses the attack once every four times, reducing damage taken by Lancers and Marksmen by 10%/15%/20%/25%/30% and Infantry by 10%/25%/40%/55%/70% for 2 turns.' },
@@ -552,6 +552,90 @@ const HERO_DETAILS = Object.freeze({
         name: 'Oath of Guardian',
         desc: "Ahmose fortifies the city with the resolve of a guardian, increasing Defender Troops' Health by 5%/7.5%/10%/12.5%/15%.",
         levels: ['Defender Troops Health +5%', 'Defender Troops Health +7.5%', 'Defender Troops Health +10%', 'Defender Troops Health +12.5%', 'Defender Troops Health +15%']
+      }
+    }
+  },
+  gwen: {
+    subClass: 'Combat',
+    maxStats: { attack: 5987, defense: 4928, health: 36962, troopAtkPct: 444.35, troopDefPct: 444.35 },
+    expl: [
+      { name: 'Salvo', desc: "Gwen unleashes a devastating salvo against enemies at the rear (heroes first), dealing Attack × 180%/198%/216%/234%/252% Area of Effect damage. Shockwaves also decrease the target's Attack Speed by 50% for 2s." },
+      { name: 'Sky Sniper', desc: 'Gwen unleashes a devastating air-assisted precision strike against the target (heroes first), dealing Attack × 100%/110%/120%/130%/140% damage with a 50% chance of dealing double damage.' },
+      { name: 'Hellfire', desc: 'Gwen launches an incendiary grenade to burn all enemy targets in the area, dealing Attack × 35%/38.5%/42%/45.5%/49% damage per second for 3s.' }
+    ],
+    expd: [
+      { name: 'Eagle Vision', desc: "Gwen provides unfettered vision of enemy weakpoints during flights, increasing the target's Damage Taken by 5%/10%/15%/20%/25%." },
+      { name: 'Air Dominance', desc: 'Gwen dominates the skies, dealing 20%/40%/60%/80%/100% extra damage once every 5 attacks and granting 5%/7.5%/10%/12.5%/15% extra damage to the next attack from any source.' },
+      { name: 'Blastmaster', desc: 'Gwen equips her troops with grenades, dealing 10%/20%/30%/40%/50% extra damage to all enemies once every 4 attacks.' }
+    ],
+    widget: {
+      name: 'Wings of Hope',
+      power: 499500, attack: 1212, defense: 999, health: 7492, lethalityPct: 111.00, healthPct: 111.00,
+      explSkill: {
+        name: 'Fire Support Unit',
+        desc: "Gwen's automated secondary weapon attacks a random target on skill cast (heroes first), dealing Attack × 50%/55%/60%/65%/70% damage.",
+        levels: ['Attack × 50% on Skill Cast', 'Attack × 55% on Skill Cast', 'Attack × 60% on Skill Cast', 'Attack × 65% on Skill Cast', 'Attack × 70% on Skill Cast']
+      },
+      expdSkill: {
+        name: 'Marauder',
+        desc: "Gwen uses her expertise in offensive tactics, boosting Rally Troops' Lethality by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Rally Troops Lethality +5%', 'Rally Troops Lethality +7.5%', 'Rally Troops Lethality +10%', 'Rally Troops Lethality +12.5%', 'Rally Troops Lethality +15%']
+      }
+    }
+  },
+  norah: {
+    subClass: 'Combat',
+    maxStats: { attack: 4928, defense: 4928, health: 49284, troopAtkPct: 444.35, troopDefPct: 444.35 },
+    expl: [
+      { name: 'Barrage', desc: 'Norah unleashes a 5-grenade cascade against random targets (heroes first), dealing Attack × 60%/66%/72%/78%/84% Area of Effect damage.' },
+      { name: 'Flashbang', desc: 'Norah throws a flashbang, dealing Attack × 50%/55%/60%/65%/70% damage and stunning the target for 1.5s.' },
+      { name: 'Valkyrie Cry', desc: 'Norah blitzes the enemy, boosting all Troops Attack by 3%/3.5%/4%/4.5%/5%.' }
+    ],
+    expd: [
+      { name: 'Combined Arms', desc: 'Norah is well trained in combined arms tactics, decreasing Damage Taken by 3%/6%/9%/12%/15% and boosting Damage Dealt by 3%/6%/9%/12%/15% for Infantry and Marksmen.' },
+      { name: 'Sneak Strike', desc: 'Norah has an eye for weaknesses, granting her Lancers a 20% chance of dealing 20%/40%/60%/80%/100% extra damage to all enemies on attack.' },
+      { name: 'Momentum', desc: "Norah motivates our troops, increasing all troops' Damage Dealt by 5%/10%/15%/20%/25% and reducing their Damage Taken by 5%/10%/15%/20%/25% every 5 attacks made by Lancers for 2 turns." }
+    ],
+    widget: {
+      name: 'Snow Cruiser',
+      power: 499500, attack: 999, defense: 999, health: 9990, lethalityPct: 111.00, healthPct: 111.00,
+      explSkill: {
+        name: 'Disruptor',
+        desc: 'Norah improves her Barrage grenades, granting a 25%/27.5%/30%/32.5%/35% chance of stunning the target for 0.6s/0.7s/0.8s/0.9s/1s.',
+        levels: ['25% Stun (0.6s)', '27.5% Stun (0.7s)', '30% Stun (0.8s)', '32.5% Stun (0.9s)', '35% Stun (1s)']
+      },
+      expdSkill: {
+        name: 'True Grit',
+        desc: "Norah inspires others with her courage under fire, boosting Defender Troops' Defense by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Defense +5%', 'Defender Troops Defense +7.5%', 'Defender Troops Defense +10%', 'Defender Troops Defense +12.5%', 'Defender Troops Defense +15%']
+      }
+    }
+  },
+  hector: {
+    subClass: 'Combat',
+    maxStats: { attack: 3780, defense: 4928, health: 73926, troopAtkPct: 444.35, troopDefPct: 444.35 },
+    expl: [
+      { name: 'Sword Whirlwind', desc: 'Hector unleashes a whirlwind of swordplay, increasing Attack Speed by 80%/90%/100%/110%/120% and becoming immune to Freeze, Stun, and other control effects for 4s.' },
+      { name: 'Desperado', desc: 'Hector thrives with danger, reducing Damage Taken by 20%/30%/40%/50%/60% under 50% Health.' },
+      { name: 'Adrenaline Surge', desc: "Mortal peril is a powerful elixir to Hector's battle-hardened will. Hector gains +16%/24%/32%/40%/48% Attack under 50% Health." }
+    ],
+    expd: [
+      { name: 'Survival Instincts', desc: "A seasoned warrior with an uncanny knack for reading the battlefield, Hector's presence has a 40% chance of reducing damage taken by 10%/20%/30%/40%/50% for all troops." },
+      { name: 'Rampant', desc: "Hector excels at raiding fortified positions with well-coordinated Marksmen, increasing Infantry's Damage Dealt by 100%/125%/150%/175%/200% and Marksmen's Damage Dealt by 20%/40%/60%/80%/100%. Effective for 10 attacks, with each attack's damage boost being 85% of the previous one." },
+      { name: 'Blitz', desc: 'Hector has mastered offensive strategy, granting a 25% chance of dealing 120%/140%/160%/180%/200% damage on attack.' }
+    ],
+    widget: {
+      name: 'Steel Fangs',
+      power: 499500, attack: 765, defense: 999, health: 14985, lethalityPct: 111.00, healthPct: 111.00,
+      explSkill: {
+        name: "Reaper's Embrace",
+        desc: "The heat of battle reforges a warrior's spirit, extending Hector's Sword Whirlwind by 1.5s and restoring Hector's Health by 7%/9%/11%/13%/15% of damage dealt.",
+        levels: ['+1.5s & Heal 7% of Damage', '+1.5s & Heal 9% of Damage', '+1.5s & Heal 11% of Damage', '+1.5s & Heal 13% of Damage', '+1.5s & Heal 15% of Damage']
+      },
+      expdSkill: {
+        name: 'Goliath',
+        desc: "Hector excels at using terrain against attackers, increasing Defender Troops' Attack by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Attack +5%', 'Defender Troops Attack +7.5%', 'Defender Troops Attack +10%', 'Defender Troops Attack +12.5%', 'Defender Troops Attack +15%']
       }
     }
   }
