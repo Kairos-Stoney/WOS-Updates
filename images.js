@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v21';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v22';
 let portraitMap = {};
 let portraitCandidates = {};
 let heroAssetIconMap = {};
@@ -760,6 +760,76 @@ function matchBackpackItemKey(filename, norm) {
   return null;
 }
 
+function matchScopedItemKey(scope, filename, norm) {
+  const lower = String(filename || '').replace(/\.[^.]+$/, '').toLowerCase();
+
+  if (scope === 'expertMaterials') {
+    if (/compass/i.test(norm)) return 'compass';
+    if (/fieryheart|heart/i.test(norm)) return 'fieryHeart';
+    if (/sailofconquest|conquest|sail/i.test(norm)) return 'sailOfConquest';
+    if (/commonsigil|sigil/i.test(norm)) return 'commonSigil';
+    if (/bookofknowledge|knowledge|book/i.test(norm)) return 'bookOfKnowledge';
+    return null;
+  }
+
+  if (scope === 'fcMaterials') {
+    if (/refined|\brfc\b/i.test(lower)) return 'rfc';
+    if (/shard/i.test(lower)) return 'fcShards';
+    if (/steel/i.test(lower)) return 'steel';
+    if (/fire.*crystal|crystal|\bfc\b/i.test(lower)) return 'fc';
+    return null;
+  }
+
+  if (scope === 'petMaterials') {
+    if (/chest|custom/i.test(norm)) return 'petAdvChest';
+    if (/taming|manual/i.test(norm)) return 'tamingManual';
+    if (/food/i.test(norm)) return 'petFood';
+    if (/energizing|potion/i.test(norm)) return 'energizingPotion';
+    if (/strengthening|serum/i.test(norm)) return 'strengtheningSerum';
+    return null;
+  }
+
+  if (scope === 'heroManuals') {
+    if (/explor/i.test(norm)) {
+      if (/rare|blue/i.test(norm)) return 'explRare';
+      if (/epic|purple/i.test(norm)) return 'explEpic';
+      if (/mythic|gold|orange/i.test(norm)) return 'explMythic';
+      return 'explManual';
+    }
+    if (/exped/i.test(norm)) {
+      if (/rare|blue/i.test(norm)) return 'expdRare';
+      if (/epic|purple/i.test(norm)) return 'expdEpic';
+      if (/mythic|gold|orange/i.test(norm)) return 'expdMythic';
+      return 'expdManual';
+    }
+    return 'skillManual';
+  }
+
+  if (scope === 'heroShards') {
+    if (/rare|blue/i.test(norm)) return 'shardRare';
+    if (/epic|purple/i.test(norm)) return 'shardEpic';
+    if (/mythic|gold|orange/i.test(norm)) return 'shardMythic';
+    return 'genShard';
+  }
+
+  if (scope === 'heroGearMaterials') {
+    if (/essencestone|essence/i.test(norm)) return 'essenceStone';
+    if (/mithril/i.test(norm)) return 'mithril';
+    if (/(?:100.*xp|xp.*100|comp.*100|100.*comp|^100$)/i.test(norm)) return 'comp100';
+    if (/(?:10.*xp|xp.*10|comp.*10|10.*comp|^10$)/i.test(norm)) return 'comp10';
+    if (/enhanc|xp|exp|comp/i.test(norm)) return 'gearXp';
+    if (/grey|gray|common/i.test(norm)) return 'gearGrey';
+    if (/green|uncommon/i.test(norm)) return 'gearGreen';
+    if (/blue|rare/i.test(norm)) return 'gearBlue';
+    if (/purple|epic/i.test(norm)) return 'gearPurple';
+    if (/gold|orange|mythic/i.test(norm)) return 'gearGold';
+    if (/gear/i.test(norm)) return 'heroGear';
+    return null;
+  }
+
+  return matchBackpackItemKey(filename, norm);
+}
+
 function mapPathsToPortraits(paths, baseUrl) {
   const heroLookup = buildHeroNormLookup();
   const petLookup = buildPetNormLookup();
@@ -804,13 +874,23 @@ function mapPathsToPortraits(paths, baseUrl) {
     const waStripped = stripWaDecorators(filename);
     const detectedBranch = detectTroopFromPath(cleanPath);
     const hasExpertsDir = /(^|\/)experts?\//i.test(cleanPath);
-    const inFcUpgradeMaterialsFolder = /(^|\/)fc[\s_-]*buildings?\/upgrade[\s_-]*materials?\//i.test(cleanPath)
+    const inFcUpgradeMaterialsFolder = /(^|\/)fc[\s_-]*buildin(?:g|gs|s)?\/upgrade[\s_-]*materials?\//i.test(cleanPath)
+      || /(^|\/)war[\s_-]*academy\/upgrade[\s_-]*materials?\//i.test(cleanPath)
       || /(^|\/)upgrade[\s_-]*materials?\//i.test(cleanPath);
-    const inFcBuildingsFolder = !inFcUpgradeMaterialsFolder && /(^|\/)fc[\s_-]*buildings?\//i.test(cleanPath);
+    const inFcBuildingsFolder = !inFcUpgradeMaterialsFolder && /(^|\/)fc[\s_-]*buildin(?:g|gs|s)?\//i.test(cleanPath);
+    const inWarAcademyFolder = !inFcUpgradeMaterialsFolder && /(^|\/)war[\s_-]*academy\//i.test(cleanPath);
     const inPetSkillsFolder = /(^|\/)pets?\/pet[\s_-]*skills?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*skills?\//i.test(cleanPath);
+    const inPetMaterialsFolder = /(^|\/)pets?\/pet[\s_-]*materials?\//i.test(cleanPath) || /(^|\/)pet[\s_-]*materials?\//i.test(cleanPath);
     const inCharmMaterialsFolder = /(^|\/)charm[\s_-]*materials?\//i.test(cleanPath);
     const inGearMaterialsFolder = /(^|\/)gear[\s_-]*materials?\//i.test(cleanPath);
     const inItemsFolder = /(^|\/)items?\//i.test(cleanPath);
+    const itemScope = !inItemsFolder ? null
+      : (/(^|\/)items?\/expert[\s_-]*materials?\//i.test(cleanPath) ? 'expertMaterials'
+      : (/(^|\/)items?\/fc[\s_-]*materials?\//i.test(cleanPath) ? 'fcMaterials'
+      : (/(^|\/)items?\/hero[\s_-]*materials?\/manuals?\//i.test(cleanPath) ? 'heroManuals'
+      : (/(^|\/)items?\/hero[\s_-]*materials?\/shards?\//i.test(cleanPath) ? 'heroShards'
+      : (/(^|\/)items?\/hero[\s_-]*materials?\/gear\//i.test(cleanPath) ? 'heroGearMaterials'
+      : 'general')))));
     const inHeroGearFolder = /(^|\/)heroes?\/hero[\s_-]*gear\//i.test(cleanPath) || /(^|\/)hero[\s_-]*gear\//i.test(cleanPath);
     const hasHeroesDir = !inHeroGearFolder && /(^|\/)heroes?\//i.test(cleanPath);
     let folderHeroId = null;
@@ -852,8 +932,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      hasHeroesDir, folderHeroId, inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inHeroGearFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByHeroAsset: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByExpSigil: false, usedByFc: false, usedByFcMat: false, usedByHg: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
+      hasHeroesDir, folderHeroId, inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inWarAcademyFolder, inPetSkillsFolder, inPetMaterialsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, itemScope, inHeroGearFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByHeroAsset: false, usedByPet: false, usedByPetSkill: false, usedByPetMat: false, usedByExpert: false, usedByExpSkill: false, usedByExpSigil: false, usedByFc: false, usedByFcMat: false, usedByHg: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
     });
   }
 
@@ -930,6 +1010,17 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
+    // 1A2b. Pet Materials folder (Pets/Pet Materials/)
+    if (item.inPetMaterialsFolder) {
+      const pmKey = matchScopedItemKey('petMaterials', item.filename, item.norm);
+      if (pmKey && !items[pmKey]) {
+        items[pmKey] = item.fullUrl;
+        item.usedByPetMat = true;
+        item.usedByItem = true;
+      }
+      continue;
+    }
+
     // 1A2y. Hero Gear folder (Heroes/Hero Gear/)
     if (item.inHeroGearFolder) {
       const relPath = item.cleanPath.replace(/^.*?hero[\s_-]*gear\//i, '');
@@ -979,12 +1070,63 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
-        // 1A2z. Backpack Items folder (Items/)
+        // 1A2z. Backpack Items folder (Items/ & dedicated subfolders)
     if (item.inItemsFolder) {
-      const itemKey = matchBackpackItemKey(item.filename, item.norm);
+      // If a Hero Gear slot icon (Goggles/Gauntlets/Belt/Boots) is inside Items/Hero Materials/Gear/, map it to heroGear too
+      if (item.itemScope === 'heroGearMaterials') {
+        const relPath = item.cleanPath.replace(/^.*?hero[\s_-]*materials?\/gear\//i, '');
+        const relLower = relPath.replace(/\.[^.]+$/, '').toLowerCase();
+        const hgClean = item.norm
+          .replace(/(herogear|hero|gear|guardian|saboteur|sniper|infantry|lancer|lancers|marksman|marksmen|inf|lan|mrk|legendary|mythic|epic|rare|uncommon|common|red|gold|orange|purple|blue|green|grey|gray|icon|img|image)/g, '');
+        let slotId = heroGearLookup[item.norm] || heroGearLookup[hgClean] || null;
+        if (!slotId) {
+          for (const [k, id] of Object.entries(heroGearLookup)) {
+            if (k.length >= 4 && (item.norm.includes(k) || hgClean.includes(k))) {
+              slotId = id;
+              break;
+            }
+          }
+        }
+        if (slotId) {
+          let rarityTag = null;
+          if (/legendary|\bred\b/i.test(relLower)) rarityTag = 'Legendary';
+          else if (/mythic|\bgold\b|\borange\b/i.test(relLower)) rarityTag = 'Mythic';
+          else if (/epic|\bpurple\b/i.test(relLower)) rarityTag = 'Epic';
+          else if (/rare|\bblue\b/i.test(relLower)) rarityTag = 'Rare';
+          else if (/uncommon|\bgreen\b/i.test(relLower)) rarityTag = 'Uncommon';
+          else if (/common|\bgrey\b|\bgray\b/i.test(relLower)) rarityTag = 'Common';
+          let tr = item.detectedBranch;
+          if (!tr) {
+            if (/guardian/i.test(relLower)) tr = 'Infantry';
+            else if (/saboteur/i.test(relLower)) tr = 'Lancer';
+            else if (/sniper/i.test(relLower)) tr = 'Marksman';
+          }
+          if (tr && rarityTag) {
+            const k = `${tr}:${slotId}:${rarityTag}`;
+            if (!heroGear[k]) heroGear[k] = item.fullUrl;
+            if (!heroGear[`${tr}:${slotId}:_any`]) heroGear[`${tr}:${slotId}:_any`] = item.fullUrl;
+          } else if (tr) {
+            if (!heroGear[`${tr}:${slotId}`]) heroGear[`${tr}:${slotId}`] = item.fullUrl;
+          } else if (rarityTag) {
+            const k = `${slotId}:${rarityTag}`;
+            if (!heroGear[k]) heroGear[k] = item.fullUrl;
+            if (!heroGear[`${slotId}:_any`]) heroGear[`${slotId}:_any`] = item.fullUrl;
+          } else {
+            if (!heroGear[slotId]) heroGear[slotId] = item.fullUrl;
+          }
+          if (!heroGear[`${slotId}:_any`]) heroGear[`${slotId}:_any`] = item.fullUrl;
+          item.usedByHg = true;
+          continue;
+        }
+      }
+
+      const itemKey = matchScopedItemKey(item.itemScope, item.filename, item.norm);
       if (itemKey && !items[itemKey]) {
         items[itemKey] = item.fullUrl;
         item.usedByItem = true;
+        if (item.itemScope === 'fcMaterials' && !fcMaterials[itemKey]) {
+          fcMaterials[itemKey] = item.fullUrl;
+        }
       }
       continue;
     }
@@ -1071,6 +1213,33 @@ function mapPathsToPortraits(paths, baseUrl) {
         } else if (charmTroop) {
           if (!chiefCharms[charmTroop]) chiefCharms[charmTroop] = item.fullUrl;
           item.usedByCg = true;
+        }
+      }
+      continue;
+    }
+
+        // 1A4. War Academy folder (War Academy/Infantry|Lancer|Marksman/)
+    if (item.inWarAcademyFolder) {
+      const waCandidates = waExactMap[item.norm] || waStrippedMap[item.waStripped] || null;
+      if (waCandidates && waCandidates.length > 0) {
+        if (item.detectedBranch) {
+          const branchMatch = waCandidates.find(c => c.branch === item.detectedBranch);
+          if (branchMatch) {
+            const k = `${branchMatch.branch}:${branchMatch.nodeId}`;
+            if (!waTech[k]) waTech[k] = item.fullUrl;
+            item.usedByWa = true;
+          }
+        } else if (waCandidates.length === 1) {
+          const only = waCandidates[0];
+          const k = `${only.branch}:${only.nodeId}`;
+          if (!waTech[k]) waTech[k] = item.fullUrl;
+          item.usedByWa = true;
+        } else {
+          for (const c of waCandidates) {
+            const k = `${c.branch}:${c.nodeId}`;
+            if (!waGenericFallback[k]) waGenericFallback[k] = item.fullUrl;
+          }
+          item.usedByWa = true;
         }
       }
       continue;
@@ -1223,7 +1392,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByHeroAsset || item.folderHeroId || item.usedByWa || item.usedByExpSkill || item.usedByExpSigil || item.usedByFc || item.usedByFcMat || item.usedByHg || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
+    if (item.usedByHero || item.usedByHeroAsset || item.folderHeroId || item.usedByWa || item.inWarAcademyFolder || item.usedByExpSkill || item.usedByExpSigil || item.usedByFc || item.usedByFcMat || item.usedByHg || item.usedByPetSkill || item.usedByPetMat || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
