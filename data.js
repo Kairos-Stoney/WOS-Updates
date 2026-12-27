@@ -1311,10 +1311,12 @@ const RAW_HEROES = Object.freeze([
 const HEROES = Object.freeze(RAW_HEROES.map(([gen, genOrder, name, type]) => {
   const rarity = gen === 'Rare' ? 'Rare' : (gen === 'Epic' ? 'Epic' : 'Mythic');
   const seasonNum = gen.startsWith('S') ? parseInt(gen.slice(1), 10) : 0;
-  const skillSlots = rarity === 'Rare' ? 2 : 3;
+  const explSlots = rarity === 'Rare' ? 2 : 3;
+  const expdSlots = rarity === 'Mythic' ? 3 : 2;
+  const skillSlots = explSlots;
   const hasWidget = rarity === 'Mythic';
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  return Object.freeze({ id, gen, genOrder, seasonNum, name, type, rarity, skillSlots, hasWidget });
+  return Object.freeze({ id, gen, genOrder, seasonNum, name, type, rarity, skillSlots, explSlots, expdSlots, hasWidget });
 }));
 const HERO_MAP = Object.freeze(Object.fromEntries(HEROES.map(h => [h.id, h])));
 
@@ -1365,6 +1367,32 @@ const HERO_DETAILS = Object.freeze({
     expd: [
       { name: 'Woodland Inheritor', desc: 'Raises City Sawmill Output by 5%/10%/15%/20%/25%.' },
       { name: 'Master Woodcutter', desc: '+5%/10%/15%/20%/25% Wood Gathering Speed on the map.' }
+    ]
+  },
+  gina: {
+    subClass: 'Combat',
+    maxStats: { attack: 2157, defense: 2220, health: 13320, troopAtkPct: 110.08, troopDefPct: 110.08 },
+    expl: [
+      { name: 'Incendiary Arrow', desc: "Gina's Incendiary Shot deals Attack × 210%/230%/250%/270%/290% damage to an enemy target as well as Attack × 70%/77%/84%/91%/98% damage to others nearby." },
+      { name: 'Windtalker', desc: 'Improves the design of her crossbow, increasing Attack Speed by 10%/15%/20%/25%/30%.' },
+      { name: 'Eagle Eyes', desc: "Quickly latches onto an enemy's weakness, increasing Crit Rate by 7%/10%/13%/16%/20%." }
+    ],
+    expd: [
+      { name: 'Endurance Training', desc: 'Reduces Stamina cost by 10%/12%/15%/18%/20%.' },
+      { name: 'Quick Paced', desc: 'Boosts Wilderness March Speed by 20%/40%/60%/80%/100%.' }
+    ]
+  },
+  jessie: {
+    subClass: 'Combat',
+    maxStats: { attack: 1776, defense: 2220, health: 17760, troopAtkPct: 140.11, troopDefPct: 140.11 },
+    expl: [
+      { name: 'Burst Fire', desc: 'Sprays enemies in a forward arc with her machine gun, dealing Attack × 55%/60%/65%/70%/75% damage every 0.5s for 2s.' },
+      { name: 'Defense Upgrade', desc: 'Upgrades her armor, increasing Defense by 25%/37.5%/50%/62.5%/70%.' },
+      { name: 'Weapon Upgrade', desc: 'Upgraded weapon boosts Attack by 8%/12%/16%/20%/24%.' }
+    ],
+    expd: [
+      { name: 'Stand of Arms', desc: 'Increases damage dealt by 5%/10%/15%/20%/25% for all troops.' },
+      { name: 'Bulwarks', desc: 'Reduces damage taken by 4%/8%/12%/16%/20% for all troops.' }
     ]
   },
   jeronimo: {

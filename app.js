@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v19';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v20';
 let portraitMap = {};
 let portraitCandidates = {};
 let heroAssetIconMap = {};
@@ -2022,9 +2022,9 @@ function createDefaultHeroProgress(hero) {
     stars: null,
     tier: 'T0',
     shardTgt: null,
-    expl: Array(hero.skillSlots).fill(1),
+    expl: Array(hero.explSlots).fill(1),
     explTgt: null,
-    expd: Array(hero.skillSlots).fill(1),
+    expd: Array(hero.expdSlots).fill(1),
     expdTgt: null,
     widget: hero.hasWidget ? 0 : null,
     widgetTgt: null
@@ -2411,12 +2411,20 @@ function saveState() {
 }
 
 function getHeroSkillUnlockInfo(hero, stars) {
+  const explSlots = hero.explSlots ?? hero.skillSlots;
+  const expdSlots = hero.expdSlots ?? hero.skillSlots;
+  const totalSlots = explSlots + expdSlots;
   const s = (stars === null || stars === undefined || stars === '') ? -1 : Math.min(5, Math.max(0, Number(stars)));
   if (s < 1) {
-    return { unlockedSlots: 0, maxSkillLv: 0 };
+    return { unlockedSlots: 0, totalSlots, unlockedExpl: 0, unlockedExpd: 0, maxSkillLv: 0 };
   }
+  const unlockedExpl = Math.min(explSlots, s + 1);
+  const unlockedExpd = Math.min(expdSlots, s + 1);
   return {
-    unlockedSlots: Math.min(hero.skillSlots, s + 1),
+    unlockedSlots: unlockedExpl + unlockedExpd,
+    totalSlots,
+    unlockedExpl,
+    unlockedExpd,
     maxSkillLv: Math.min(5, s + 1)
   };
 }
@@ -2450,13 +2458,13 @@ function getHeroProgress(heroId) {
   const tgtStars = getHeroTargetStars({ stars, shardTgt });
   const tgtUnlock = getHeroSkillUnlockInfo(hero, tgtStars < 0 ? null : tgtStars);
 
-  const expl = Array.isArray(saved.expl) ? saved.expl.slice(0, hero.skillSlots) : base.expl.slice();
-  while (expl.length < hero.skillSlots) expl.push(1);
-  const expd = Array.isArray(saved.expd) ? saved.expd.slice(0, hero.skillSlots) : base.expd.slice();
-  while (expd.length < hero.skillSlots) expd.push(1);
+  const expl = Array.isArray(saved.expl) ? saved.expl.slice(0, hero.explSlots) : base.expl.slice();
+  while (expl.length < hero.explSlots) expl.push(1);
+  const expd = Array.isArray(saved.expd) ? saved.expd.slice(0, hero.expdSlots) : base.expd.slice();
+  while (expd.length < hero.expdSlots) expd.push(1);
 
-  const clampSkillArr = arr => arr.map((v, idx) => {
-    if (idx >= curUnlock.unlockedSlots || curUnlock.maxSkillLv < 1) return 1;
+  const clampSkillArr = (arr, unlockedCount) => arr.map((v, idx) => {
+    if (idx >= unlockedCount || curUnlock.maxSkillLv < 1) return 1;
     return Math.min(curUnlock.maxSkillLv, Math.max(1, Number(v) || 1));
   });
 
@@ -2471,9 +2479,9 @@ function getHeroProgress(heroId) {
     stars,
     tier: saved.tier && /^T[0-5]$/.test(saved.tier) ? saved.tier : 'T0',
     shardTgt,
-    expl: clampSkillArr(expl),
+    expl: clampSkillArr(expl, curUnlock.unlockedExpl),
     explTgt: clampSkillTgt(saved.explTgt),
-    expd: clampSkillArr(expd),
+    expd: clampSkillArr(expd, curUnlock.unlockedExpd),
     expdTgt: clampSkillTgt(saved.expdTgt),
     widget: hero.hasWidget
       ? ((stars !== null && stars >= 1) ? Math.min(10, Math.max(0, Number(saved.widget) || 0)) : 0)
@@ -2690,26 +2698,27 @@ function calcHeroStats(hero, p) {
   const effExplTgt = (p.explTgt && tgtUnlock.maxSkillLv > 0) ? Math.min(tgtUnlock.maxSkillLv, p.explTgt) : null;
   const effExpdTgt = (p.expdTgt && tgtUnlock.maxSkillLv > 0) ? Math.min(tgtUnlock.maxSkillLv, p.expdTgt) : null;
 
-  const maxSkillTotal = hero.skillSlots * 165;
+  const maxExplTotal = hero.explSlots * 165;
   let curExpl = 0, planExpl = 0;
   for (let i = 0; i < p.expl.length; i++) {
     const lv = p.expl[i];
     curExpl += SKILL_BOOKS_CUM[lv - 1];
-    if (i < tgtUnlock.unlockedSlots && effExplTgt && effExplTgt > lv) {
+    if (i < tgtUnlock.unlockedExpl && effExplTgt && effExplTgt > lv) {
       planExpl += SKILL_BOOKS_CUM[effExplTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
     }
   }
-  const maxExplRem = maxSkillTotal - curExpl;
+  const maxExplRem = maxExplTotal - curExpl;
 
+  const maxExpdTotal = hero.expdSlots * 165;
   let curExpd = 0, planExpd = 0;
   for (let i = 0; i < p.expd.length; i++) {
     const lv = p.expd[i];
     curExpd += SKILL_BOOKS_CUM[lv - 1];
-    if (i < tgtUnlock.unlockedSlots && effExpdTgt && effExpdTgt > lv) {
+    if (i < tgtUnlock.unlockedExpd && effExpdTgt && effExpdTgt > lv) {
       planExpd += SKILL_BOOKS_CUM[effExpdTgt - 1] - SKILL_BOOKS_CUM[lv - 1];
     }
   }
-  const maxExpdRem = maxSkillTotal - curExpd;
+  const maxExpdRem = maxExpdTotal - curExpd;
 
   let curWid = 0, maxWidRem = 0, planWid = 0;
   if (hero.hasWidget) {
@@ -2724,8 +2733,8 @@ function calcHeroStats(hero, p) {
   const parts = [
     curXp / MAX_HERO_XP,
     curShards / MAX_SHARDS,
-    curExpl / maxSkillTotal,
-    curExpd / maxSkillTotal
+    curExpl / maxExplTotal,
+    curExpd / maxExpdTotal
   ];
   if (hero.hasWidget) parts.push(curWid / MAX_WIDGETS);
   const progressPct = Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100);
@@ -4057,8 +4066,8 @@ function renderHeroStudio() {
     : '<option value="" selected>Locked (Req. 1★)</option>';
 
   const allUnlockedSkillsMax = curUnlock.unlockedSlots > 0 &&
-    p.expl.slice(0, curUnlock.unlockedSlots).every(v => v === curUnlock.maxSkillLv) &&
-    p.expd.slice(0, curUnlock.unlockedSlots).every(v => v === curUnlock.maxSkillLv);
+    p.expl.slice(0, curUnlock.unlockedExpl).every(v => v === curUnlock.maxSkillLv) &&
+    p.expd.slice(0, curUnlock.unlockedExpd).every(v => v === curUnlock.maxSkillLv);
   const maxSkillsLabel = curUnlock.unlockedSlots === 0
     ? 'Locked (Req. 1★)'
     : (curUnlock.maxSkillLv < 5 ? `Max Unlocked (Lv. ${curUnlock.maxSkillLv})` : 'Max All Skills');
@@ -4218,7 +4227,7 @@ function renderHeroStudio() {
       <div class="t-sub p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b t-border">
           <div>
-            <span class="text-xs font-extrabold uppercase t-text">Skills (${curUnlock.unlockedSlots}/${hero.skillSlots} Unlocked • Cap Lv. ${curUnlock.maxSkillLv})</span>
+            <span class="text-xs font-extrabold uppercase t-text">Skills (${curUnlock.unlockedSlots}/${curUnlock.totalSlots} Unlocked • Cap Lv. ${curUnlock.maxSkillLv})</span>
             <div class="text-[10px] font-semibold t-muted">1★ unlocks Skills 1–2 (Lv. 2) • 2★ unlocks Skill 3 (Lv. 3) • 3★ Lv. 4 • 4★+ Lv. 5</div>
           </div>
           <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted ${curUnlock.unlockedSlots > 0 ? 'cursor-pointer' : 'opacity-50'}">
@@ -4232,8 +4241,8 @@ function renderHeroStudio() {
               <span>Exploration</span>
               <span>Plan: <strong class="t-text">${fmtNum(st.planExpl)}</strong> / Max: ${fmtNum(st.maxExplRem)}</span>
             </div>
-            ${Array.from({ length: hero.skillSlots }, (_, idx) => {
-              const isLocked = idx >= curUnlock.unlockedSlots;
+            ${Array.from({ length: hero.explSlots }, (_, idx) => {
+              const isLocked = idx >= curUnlock.unlockedExpl;
               const reqStar = getSkillUnlockReqStar(idx);
               const skMeta = hd && hd.expl && hd.expl[idx];
               const skLabel = skMeta ? skMeta.name : `Skill ${idx + 1}`;
@@ -4259,8 +4268,8 @@ function renderHeroStudio() {
               <span>Expedition</span>
               <span>Plan: <strong class="t-text">${fmtNum(st.planExpd)}</strong> / Max: ${fmtNum(st.maxExpdRem)}</span>
             </div>
-            ${Array.from({ length: hero.skillSlots }, (_, idx) => {
-              const isLocked = idx >= curUnlock.unlockedSlots;
+            ${Array.from({ length: hero.expdSlots }, (_, idx) => {
+              const isLocked = idx >= curUnlock.unlockedExpd;
               const reqStar = getSkillUnlockReqStar(idx);
               const skMeta = hd && hd.expd && hd.expd[idx];
               const skLabel = skMeta ? skMeta.name : `Skill ${idx + 1}`;
@@ -4392,8 +4401,8 @@ function renderHeroStudio() {
       ...cur,
       level: 80, levelTgt: null,
       stars: 5, tier: 'T0', shardTgt: null,
-      expl: Array(hero.skillSlots).fill(5), explTgt: null,
-      expd: Array(hero.skillSlots).fill(5), expdTgt: null,
+      expl: Array(hero.explSlots).fill(5), explTgt: null,
+      expd: Array(hero.expdSlots).fill(5), expdTgt: null,
       widget: hero.hasWidget ? 10 : null, widgetTgt: null
     }));
   });
@@ -4430,8 +4439,9 @@ function renderHeroStudio() {
       const u = getHeroSkillUnlockInfo(hero, cur.stars);
       if (u.unlockedSlots === 0) return cur;
       const lv = e.target.checked ? u.maxSkillLv : 1;
-      const nextArr = Array.from({ length: hero.skillSlots }, (_, idx) => (idx < u.unlockedSlots ? lv : 1));
-      return { ...cur, expl: nextArr.slice(), expd: nextArr.slice() };
+      const nextExpl = Array.from({ length: hero.explSlots }, (_, idx) => (idx < u.unlockedExpl ? lv : 1));
+      const nextExpd = Array.from({ length: hero.expdSlots }, (_, idx) => (idx < u.unlockedExpd ? lv : 1));
+      return { ...cur, expl: nextExpl, expd: nextExpd };
     });
   });
   studio.querySelectorAll('[data-skill-type]').forEach(sel => {
