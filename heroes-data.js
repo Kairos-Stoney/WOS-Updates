@@ -246,5 +246,61 @@ const HERO_DETAILS = Object.freeze({
         levels: ['Rally Troops Lethality +5%', 'Rally Troops Lethality +7.5%', 'Rally Troops Lethality +10%', 'Rally Troops Lethality +12.5%', 'Rally Troops Lethality +15%']
       }
     }
+  },
+  zinman: {
+    subClass: 'Growth',
+    maxStats: { attack: 2697, defense: 2220, health: 16650, troopAtkPct: 200.16, troopDefPct: 200.16 },
+    expl: [
+      { name: 'Nail Scatter', desc: 'Zinman covers the target in a stream of nails, each dealing Attack × 55%/60%/65%/70%/75% damage and a 2-second Stun.' },
+      { name: 'Quick Defense', desc: 'Zinman works well under pressure, fortifying his position under 50% Health with a +50%/75%/100%/125%/150% boost to his Defense.' },
+      { name: 'Robust', desc: "Zinman's energetic poise provides a +10%/15%/20%/25%/30% Attack Speed boost." }
+    ],
+    expd: [
+      { name: 'Implacable', desc: "Zinman the master builder understands what is required of a strong defensive line, increasing all troops' Defense by 2%/4%/6%/8%/10% and Health by 2%/4%/6%/8%/10%." },
+      { name: 'Bastionist', desc: "Zinman's skillful control of the construction workflow reduces basic resource consumption (Meat, Wood, Coal, Iron) by 3%/6%/9%/12%/15% and increases Building Upgrade Speed by 3%/6%/9%/12%/15%." },
+      { name: 'Positional Battler', desc: 'Zinman masterfully manipulates the battlefield, increasing Lethality by 5%/10%/15%/20%/25% for all troops.' }
+    ],
+    widget: {
+      name: 'Woodpecker',
+      power: 225000, attack: 546, defense: 450, health: 3375, lethalityPct: 50.00, healthPct: 50.00,
+      explSkill: {
+        name: 'Overclocked Nail Gun',
+        desc: "Zinman's Nail Gun enters Overcharged Mode, increasing his Attack by 8%/12%/16%/20%/24%.",
+        levels: ['Attack +8%', 'Attack +12%', 'Attack +16%', 'Attack +20%', 'Attack +24%']
+      },
+      expdSkill: {
+        name: 'Defend to Attack',
+        desc: "Zinman constructs an Archer Tower, increasing Defender Troops' Attack by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Attack +5%', 'Defender Troops Attack +7.5%', 'Defender Troops Attack +10%', 'Defender Troops Attack +12.5%', 'Defender Troops Attack +15%']
+      }
+    }
+  },
+  molly: {
+    subClass: 'Combat',
+    maxStats: { attack: 2220, defense: 2220, health: 22200, troopAtkPct: 200.16, troopDefPct: 200.16 },
+    expl: [
+      { name: 'Super Snowball', desc: 'Molly launches a Super Snowball which plops down to deal Attack × 180%/198%/216%/234%/252% Area of Effect damage and freezes targets for 1.5s.' },
+      { name: 'Frost Ambush', desc: 'Molly ambushes the enemy with her great camouflage skills, dealing Attack × 150%/165%/180%/195%/210% damage.' },
+      { name: 'Youthful Persistence', desc: 'Molly loves a challenge, gaining +20%/30%/40%/50%/60% Attack Speed under 50% Health.' }
+    ],
+    expd: [
+      { name: "Snow's Grace", desc: "Molly creates an avalanche that clouds enemy sights, granting a 40% chance of reducing all troops' Damage Taken by 10%/20%/30%/40%/50%." },
+      { name: 'Ice Dominion', desc: "Molly excels in snowy terrains, granting all troops' attacks a 50% chance of increasing damage dealt by 10%/20%/30%/40%/50%." },
+      { name: 'Youthful Rage', desc: 'Hell hath no fury like an angry Molly, increasing damage dealt by 5%/10%/15%/20%/25% for all troops.' }
+    ],
+    widget: {
+      name: 'Yeti Spirit',
+      power: 225000, attack: 450, defense: 450, health: 4500, lethalityPct: 50.00, healthPct: 50.00,
+      explSkill: {
+        name: 'Modified Launcher',
+        desc: 'Molly wields a modified version of the launcher, boosting damage dealt by 10%/15%/20%/25%/30%.',
+        levels: ['Damage Dealt +10%', 'Damage Dealt +15%', 'Damage Dealt +20%', 'Damage Dealt +25%', 'Damage Dealt +30%']
+      },
+      expdSkill: {
+        name: 'Snowy Blessing',
+        desc: "With the blessing of the snow, Defender Troops' Lethality is increased by 5%/7.5%/10%/12.5%/15%.",
+        levels: ['Defender Troops Lethality +5%', 'Defender Troops Lethality +7.5%', 'Defender Troops Lethality +10%', 'Defender Troops Lethality +12.5%', 'Defender Troops Lethality +15%']
+      }
+    }
   }
 });
