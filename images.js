@@ -5,7 +5,7 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v20';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v21';
 let portraitMap = {};
 let portraitCandidates = {};
 let heroAssetIconMap = {};
@@ -18,6 +18,8 @@ let expertPortraitMap = {};
 let expertPortraitCandidates = {};
 let expertSkillIconMap = {};
 let expertSkillIconCandidates = {};
+let expertSigilIconMap = {};
+let expertSigilIconCandidates = {};
 let fcBuildingIconMap = {};
 let fcBuildingIconCandidates = {};
 let fcMaterialIconMap = {};
@@ -154,6 +156,26 @@ window.handleExpertSkillIconError = function(img) {
     } else {
       img.onerror = null;
       const wrap = img.closest('.exp-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleExpertSigilIconError = function(img) {
+  try {
+    const expId = img.dataset.expSigilId;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = expertSigilIconCandidates[expId] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.exp-sigil-wrap');
       if (wrap) wrap.style.display = 'none';
       else img.style.display = 'none';
     }
@@ -729,7 +751,7 @@ function matchBackpackItemKey(filename, norm) {
   if (/compass/i.test(norm)) return 'compass';
   if (/fieryheart|heart/i.test(norm)) return 'fieryHeart';
   if (/sailofconquest|conquest|sail/i.test(norm)) return 'sailOfConquest';
-  if (/commonsigil|expertsigil|sigil/i.test(norm)) return 'commonSigil';
+  if (/commonsigil/i.test(norm) || norm === 'sigil' || norm === 'sigils') return 'commonSigil';
   if (/bookofknowledge|knowledge/i.test(norm)) return 'bookOfKnowledge';
 
   // 12. War Academy Steel
@@ -755,6 +777,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petSkills = {};
   const experts = {};
   const expertSkills = {};
+  const expertSigils = {};
   const fcBuildings = {};
   const fcMaterials = {};
   const heroGear = {};
@@ -830,7 +853,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
       hasHeroesDir, folderHeroId, inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inHeroGearFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByHeroAsset: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByFcMat: false, usedByHg: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
+      usedByHero: false, usedByHeroAsset: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByExpSigil: false, usedByFc: false, usedByFcMat: false, usedByHg: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
     });
   }
 
@@ -1053,7 +1076,15 @@ function mapPathsToPortraits(paths, baseUrl) {
       continue;
     }
 
-        // 1B. Experts & Expert Skill/Talent icons
+        // 1B. Experts, Expert Sigils & Expert Skill/Talent icons
+    if (item.inExpertsFolder && item.folderExpId && /sigil/i.test(item.norm)) {
+      if (!expertSigils[item.folderExpId]) {
+        expertSigils[item.folderExpId] = item.fullUrl;
+      }
+      item.usedByExpSigil = true;
+      continue;
+    }
+
     const expId = expertLookup[item.norm] || expertLookup[item.stripped];
     if (expId && (!experts[expId] || item.inExpertsFolder)) {
       experts[expId] = item.fullUrl;
@@ -1175,7 +1206,7 @@ function mapPathsToPortraits(paths, baseUrl) {
 
   // Pass 2: Flexible substring match for Expert skill/talent icons inside each Expert subfolder
   for (const item of entries) {
-    if (!item.folderExpId || item.usedByExpert || item.usedByExpSkill) continue;
+    if (!item.folderExpId || item.usedByExpert || item.usedByExpSkill || item.usedByExpSigil) continue;
     const info = expSkillByExpert[item.folderExpId];
     if (!info) continue;
     for (const sk of info.list) {
@@ -1192,7 +1223,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByHeroAsset || item.folderHeroId || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByFcMat || item.usedByHg || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
+    if (item.usedByHero || item.usedByHeroAsset || item.folderHeroId || item.usedByWa || item.usedByExpSkill || item.usedByExpSigil || item.usedByFc || item.usedByFcMat || item.usedByHg || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -1215,7 +1246,7 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, heroAssets, pets, petSkills, experts, expertSkills, fcBuildings, fcMaterials, heroGear, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
+  return { heroes, heroAssets, pets, petSkills, experts, expertSkills, expertSigils, fcBuildings, fcMaterials, heroGear, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
 }
 
 function updatePortraitStatusBadge() {
@@ -1224,7 +1255,7 @@ function updatePortraitStatusBadge() {
   const pCount = Object.keys(petPortraitMap).length;
   const psCount = Object.keys(petSkillIconMap).length;
   const eCount = Object.keys(expertPortraitMap).length;
-  const esCount = Object.keys(expertSkillIconMap).length;
+  const esCount = Object.keys(expertSkillIconMap).length + Object.keys(expertSigilIconMap).length;
   const fcCount = FC_BUILDINGS.filter(b => !!fcBuildingIconMap[b.id]).length;
   const fcmCount = Object.keys(fcMaterialIconMap).length;
   const hgCount = Object.keys(heroGearIconMap).filter(k => !k.endsWith(':_any')).length;
@@ -1260,6 +1291,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           petSkillIconMap = parsed.petSkills || {};
           expertPortraitMap = parsed.experts || {};
           expertSkillIconMap = parsed.expertSkills || {};
+          expertSigilIconMap = parsed.expertSigils || {};
           fcBuildingIconMap = parsed.fcBuildings || {};
           fcMaterialIconMap = parsed.fcMaterials || {};
           heroGearIconMap = parsed.heroGear || {};
@@ -1277,7 +1309,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, heroAssets: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, fcMaterials: {}, heroGear: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
+  let mapped = { heroes: {}, heroAssets: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, expertSigils: {}, fcBuildings: {}, fcMaterials: {}, heroGear: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -1286,6 +1318,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     Object.keys(m.petSkills).length > 0 ||
     Object.keys(m.experts).length > 0 ||
     Object.keys(m.expertSkills).length > 0 ||
+    Object.keys(m.expertSigils).length > 0 ||
     Object.keys(m.fcBuildings).length > 0 ||
     Object.keys(m.fcMaterials).length > 0 ||
     Object.keys(m.heroGear).length > 0 ||
@@ -1397,6 +1430,15 @@ async function loadGitHubPortraits(forceRefresh = false) {
       ];
       expertPortraitCandidates[exp.id] = cands;
       mapped.experts[exp.id] = cands[0];
+
+      const sigCands = [
+        `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(rawName)}%20Sigil.png`,
+        `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(rawName)}%20Sigils.png`,
+        `${base}/Experts/${encodeURIComponent(rawName)}/Sigil.png`,
+        `${base}/Experts/${encodeURIComponent(rawName)}/${encodeURIComponent(rawName)}%20Sigil.jpg`
+      ];
+      expertSigilIconCandidates[exp.id] = sigCands;
+      mapped.expertSigils[exp.id] = sigCands[0];
 
       if (exp.talent && exp.talent.name) {
         const tKey = `${exp.id}:talent`;
@@ -1575,6 +1617,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     petSkillIconMap = mapped.petSkills;
     expertPortraitMap = mapped.experts;
     expertSkillIconMap = mapped.expertSkills;
+    expertSigilIconMap = mapped.expertSigils || {};
     fcBuildingIconMap = mapped.fcBuildings;
     fcMaterialIconMap = mapped.fcMaterials;
     heroGearIconMap = mapped.heroGear;
@@ -1595,6 +1638,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
   petSkillIconMap = mapped.petSkills;
   expertPortraitMap = mapped.experts;
   expertSkillIconMap = mapped.expertSkills;
+  expertSigilIconMap = mapped.expertSigils || {};
   fcBuildingIconMap = mapped.fcBuildings;
   fcMaterialIconMap = mapped.fcMaterials;
   heroGearIconMap = mapped.heroGear;
@@ -1614,6 +1658,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
         petSkills: petSkillIconMap,
         experts: expertPortraitMap,
         expertSkills: expertSkillIconMap,
+        expertSigils: expertSigilIconMap,
         fcBuildings: fcBuildingIconMap,
         fcMaterials: fcMaterialIconMap,
         heroGear: heroGearIconMap,
@@ -1719,6 +1764,16 @@ function renderExpertSkillIcon(iconKey, altText, size = 32) {
     <div class="exp-icon-wrap relative shrink-0 overflow-hidden" style="width:${size}px;height:${size}px;border:1px solid #d97706;background:#78350f;">
       <img src="${url}" alt="${escapeHtml(altText)}" loading="lazy" data-exp-skill-key="${iconKey}" data-cand-idx="0" onerror="window.handleExpertSkillIconError(this)" class="w-full h-full object-cover block" />
     </div>
+  `;
+}
+
+function renderExpertSigilIcon(exp, size = 20) {
+  const url = expertSigilIconMap[exp.id] || '';
+  if (!url) return renderExpertAvatar(exp, size);
+  return `
+    <span class="exp-sigil-wrap relative inline-block shrink-0 overflow-hidden t-panel align-middle" style="width:${size}px;height:${size}px;border:1px solid var(--border-strong);">
+      <img src="${url}" alt="${escapeHtml(exp.name)} Sigil" loading="lazy" data-exp-sigil-id="${exp.id}" data-cand-idx="0" onerror="window.handleExpertSigilIconError(this)" class="w-full h-full object-contain block" />
+    </span>
   `;
 }
 

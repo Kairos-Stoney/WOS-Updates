@@ -5922,7 +5922,7 @@ function renderInventoryTab() {
 
     document.getElementById('inv-exp-sigils-grid').innerHTML = getAvailableExperts().map(exp => `
       <div class="t-sub p-2 space-y-1">
-        <label class="flex items-center gap-1.5 text-[10px] font-extrabold t-text truncate">${renderExpertAvatar(exp, 20)}<span class="truncate">${escapeHtml(exp.name)} Sigils</span></label>
+        <label class="flex items-center gap-1.5 text-[10px] font-extrabold t-text truncate">${renderExpertSigilIcon(exp, 20)}<span class="truncate">${escapeHtml(exp.name)} Sigils</span></label>
         <input data-inv-path="experts.specificSigils.${exp.id}" type="number" min="0" value="${(inv.experts.specificSigils && inv.experts.specificSigils[exp.id]) || 0}" class="w-full px-1.5 py-1 text-xs font-bold t-input" />
       </div>
     `).join('');
