@@ -1318,6 +1318,72 @@ const HEROES = Object.freeze(RAW_HEROES.map(([gen, genOrder, name, type]) => {
 }));
 const HERO_MAP = Object.freeze(Object.fromEntries(HEROES.map(h => [h.id, h])));
 
+const HERO_DETAILS = Object.freeze({
+  jeronimo: {
+    subClass: 'Combat',
+    maxStats: { attack: 2128, defense: 2220, health: 41624, troopAtkPct: 260.20, troopDefPct: 260.20 },
+    talent: {
+      name: 'Natural Leader',
+      desc: "Inspires all troops at all times even when not deployed, boosting all troops' Lethality and Health by 3%/6%/9%/12%/15%.",
+      levels: [
+        'All Troops Lethality & Health +3%',
+        'All Troops Lethality & Health +6%',
+        'All Troops Lethality & Health +9%',
+        'All Troops Lethality & Health +12%',
+        'All Troops Lethality & Health +15%'
+      ]
+    },
+    expl: [
+      { name: 'Combo Slash', desc: 'Launches enemies in the target area into the air, following up with 3 slashes, each dealing Attack × 160%/176%/192%/208%/224% damage.' },
+      { name: 'Sword Art', desc: 'Each attack releases sword energy, dealing Attack × 15%/17%/19%/21%/23% damage to enemies in a rectangular area straight ahead.' },
+      { name: 'Lone Wolf', desc: 'Gains a +16%/24%/32%/40%/48% Attack boost while over 50% Health.' }
+    ],
+    expd: [
+      { name: 'Battle Manifesto', desc: 'Increases Damage Dealt by 5%/10%/15%/20%/25% for all troops.' },
+      { name: 'Swordmentor', desc: 'Increases Attack by 5%/10%/15%/20%/25% for all troops.' },
+      { name: 'Expert Swordsmanship', desc: "Grants all troops' attacks a 4%/8%/12%/16%/20% chance of stunning the target for 1 turn." }
+    ],
+    widget: {
+      name: 'Dawnbreak',
+      power: 281250, attack: 431, defense: 562, health: 8437, lethalityPct: 62.50, healthPct: 62.50,
+      explSkill: { name: 'Shield of Swords', desc: 'When attacking, sword energy forms a shield reducing damage received by 10%/15%/20%/25%/30%.' },
+      expdSkill: { name: 'Discernment', desc: "Increases Rally Troops' Attack by 5%/7.5%/10%/12.5%/15%." }
+    }
+  },
+  natalia: {
+    subClass: 'Combat',
+    maxStats: { attack: 1873, defense: 2220, health: 36630, troopAtkPct: 200.16, troopDefPct: 200.16 },
+    talent: {
+      name: 'Ursus Strength',
+      desc: "Inspires friendlies at all times even in her absence, increasing all troops' Attack and Defense by 2%/4%/6%/8%/10%.",
+      levels: [
+        'All Troops Attack & Defense +2%',
+        'All Troops Attack & Defense +4%',
+        'All Troops Attack & Defense +6%',
+        'All Troops Attack & Defense +8%',
+        'All Troops Attack & Defense +10%'
+      ]
+    },
+    expl: [
+      { name: 'Beast Charge', desc: 'Polar bear smashes the ground, knocking back and stunning enemies for 1s while dealing Attack × 160%/176%/192%/208%/224% AoE damage.' },
+      { name: 'Whip', desc: 'Wields her whip against a target for Attack × 150%/165%/180%/195%/210% damage.' },
+      { name: 'Rage Response', desc: '10% chance of gaining +4%/6%/8%/10%/12% Attack for 3s upon taking damage (max 5 stacks).' }
+    ],
+    expd: [
+      { name: 'Wildling Roar', desc: "Grants all troops' attacks a 4%/8%/12%/16%/20% chance of stunning the target for 1 turn." },
+      { name: 'Queen of the Wild', desc: 'Increases Attack by 5%/10%/15%/20%/25% for all troops.' },
+      { name: 'Call of the Wild', desc: 'Increases Damage Dealt by 5%/10%/15%/20%/25% for all troops.' }
+    ],
+    widget: {
+      name: 'Gale Force',
+      power: 247500, attack: 379, defense: 495, health: 7425, lethalityPct: 55.50, healthPct: 55.50,
+      explSkill: { name: 'Unity', desc: 'Natalia and her Polar Bear are in perfect synchrony, increasing damage dealt by 10%/15%/20%/25%/30%.' },
+      expdSkill: { name: 'Invincibles', desc: "Increases Rally Troops' Lethality by 5%/7.5%/10%/12.5%/15%." }
+    }
+  }
+});
+
+
 // Chronological Game Unlock Registry (controls Section dropdown order & Season gating)
 const SECTIONS = Object.freeze([
   { id: 'roster', label: 'Hero Roster', minSeason: 1 },

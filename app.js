@@ -5,9 +5,11 @@
    ========================================================================= */
 const GITHUB_OWNER = 'Kairos-Stoney';
 const GITHUB_REPO = 'WOS-Images';
-const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v17';
+const PORTRAIT_CACHE_KEY = 'wos_heroes_portraits_v18';
 let portraitMap = {};
 let portraitCandidates = {};
+let heroAssetIconMap = {};
+let heroAssetIconCandidates = {};
 let petPortraitMap = {};
 let petPortraitCandidates = {};
 let petSkillIconMap = {};
@@ -58,6 +60,26 @@ window.handlePortraitError = function(img) {
     } else {
       img.onerror = null;
       img.style.display = 'none';
+    }
+  } catch (e) {
+    img.onerror = null;
+    img.style.display = 'none';
+  }
+};
+
+window.handleHeroAssetIconError = function(img) {
+  try {
+    const key = img.dataset.heroAssetKey;
+    const idx = Number(img.dataset.candIdx || 0) + 1;
+    const cands = heroAssetIconCandidates[key] || [];
+    if (idx < cands.length) {
+      img.dataset.candIdx = String(idx);
+      img.src = cands[idx];
+    } else {
+      img.onerror = null;
+      const wrap = img.closest('.hero-asset-icon-wrap');
+      if (wrap) wrap.style.display = 'none';
+      else img.style.display = 'none';
     }
   } catch (e) {
     img.onerror = null;
@@ -334,6 +356,57 @@ function buildHeroNormLookup() {
   normToId.lingxue = 'ling_xue';
   normToId.wuming = 'wu_ming';
   return normToId;
+}
+
+function buildHeroAssetLookup() {
+  const byHero = {};
+  const detailsMap = (typeof HERO_DETAILS !== 'undefined' && HERO_DETAILS) || {};
+  for (const h of HEROES) {
+    const hd = detailsMap[h.id];
+    const exact = {};
+    const list = [];
+    const add = (rawName, key, aliases = []) => {
+      const n = normalizeHeroKey(rawName);
+      if (n && !exact[n]) {
+        exact[n] = key;
+        list.push({ norm: n, key });
+      }
+      for (const al of aliases) {
+        if (al && !exact[al]) exact[al] = key;
+      }
+    };
+    if (hd) {
+      if (hd.talent && hd.talent.name) {
+        add(hd.talent.name, `${h.id}:talent`, ['talent', 'passive', 'viptalent']);
+      }
+      if (Array.isArray(hd.expl)) {
+        hd.expl.forEach((sk, idx) => {
+          if (sk && sk.name) add(sk.name, `${h.id}:expl:${idx}`, [`expl${idx + 1}`, `exploration${idx + 1}`]);
+        });
+      }
+      if (Array.isArray(hd.expd)) {
+        hd.expd.forEach((sk, idx) => {
+          if (sk && sk.name) add(sk.name, `${h.id}:expd:${idx}`, [`expd${idx + 1}`, `expedition${idx + 1}`]);
+        });
+      }
+      if (hd.widget) {
+        if (hd.widget.name) add(hd.widget.name, `${h.id}:widget`, ['widget', 'weapon', 'exclusivegear', 'heroweapon']);
+        if (hd.widget.explSkill && hd.widget.explSkill.name) {
+          add(hd.widget.explSkill.name, `${h.id}:widget:expl`, ['widgetexpl', 'exclusiveskill1']);
+        }
+        if (hd.widget.expdSkill && hd.widget.expdSkill.name) {
+          add(hd.widget.expdSkill.name, `${h.id}:widget:expd`, ['widgetexpd', 'exclusiveskill2']);
+        }
+      }
+    } else {
+      exact.talent = `${h.id}:talent`;
+      exact.widget = `${h.id}:widget`;
+      exact.weapon = `${h.id}:widget`;
+    }
+    list.sort((a, b) => b.norm.length - a.norm.length);
+    byHero[h.id] = { exact, list, nameNorm: normalizeHeroKey(h.name) };
+  }
+  return byHero;
 }
 
 function buildPetNormLookup() {
@@ -673,9 +746,11 @@ function mapPathsToPortraits(paths, baseUrl) {
   const fcBuildingLookup = buildFcBuildingLookup();
   const heroGearLookup = buildHeroGearSlotLookup();
   const chiefGearLookup = buildChiefGearLookup();
+  const heroAssetByHero = buildHeroAssetLookup();
   const { byExpert: expSkillByExpert, globalExact: expSkillGlobal } = buildExpertSkillLookup();
   const { exactMap: waExactMap, strippedMap: waStrippedMap } = buildWaNodeLookup();
   const heroes = {};
+  const heroAssets = {};
   const pets = {};
   const petSkills = {};
   const experts = {};
@@ -714,6 +789,17 @@ function mapPathsToPortraits(paths, baseUrl) {
     const inGearMaterialsFolder = /(^|\/)gear[\s_-]*materials?\//i.test(cleanPath);
     const inItemsFolder = /(^|\/)items?\//i.test(cleanPath);
     const inHeroGearFolder = /(^|\/)heroes?\/hero[\s_-]*gear\//i.test(cleanPath) || /(^|\/)hero[\s_-]*gear\//i.test(cleanPath);
+    const hasHeroesDir = !inHeroGearFolder && /(^|\/)heroes?\//i.test(cleanPath);
+    let folderHeroId = null;
+    if (hasHeroesDir) {
+      for (const seg of dirParts) {
+        const segNorm = normalizeHeroKey(seg);
+        if (heroLookup[segNorm]) {
+          folderHeroId = heroLookup[segNorm];
+          break;
+        }
+      }
+    }
     const inChiefGearCharmsFolder = !inCharmMaterialsFolder && !inGearMaterialsFolder && (
       /(^|\/)chief[\s_-]*gear[\s_-]*(?:and|&)?[\s_-]*charms?\//i.test(cleanPath)
       || /(^|\/)chief[\s_-]*(?:gear|charms?)\//i.test(cleanPath)
@@ -743,8 +829,8 @@ function mapPathsToPortraits(paths, baseUrl) {
     const fullUrl = `${baseUrl}/${encodedPath}`;
     entries.push({
       cleanPath, filename, norm, stripped, waStripped, detectedBranch,
-      inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inHeroGearFolder, inChiefGearCharmsFolder, fullUrl,
-      usedByHero: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByFcMat: false, usedByHg: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
+      hasHeroesDir, folderHeroId, inExpertsFolder, folderExpId, inFcUpgradeMaterialsFolder, inFcBuildingsFolder, folderFcId, inPetSkillsFolder, inCharmMaterialsFolder, inGearMaterialsFolder, inItemsFolder, inHeroGearFolder, inChiefGearCharmsFolder, fullUrl,
+      usedByHero: false, usedByHeroAsset: false, usedByPet: false, usedByPetSkill: false, usedByExpert: false, usedByExpSkill: false, usedByFc: false, usedByFcMat: false, usedByHg: false, usedByCg: false, usedByCm: false, usedByGm: false, usedByItem: false, usedByWa: false
     });
   }
 
@@ -1005,19 +1091,42 @@ function mapPathsToPortraits(paths, baseUrl) {
 
     if (!item.inExpertsFolder) {
       const heroId = heroLookup[item.norm] || heroLookup[item.stripped];
-      if (heroId && !heroes[heroId]) {
+      if (heroId && (!heroes[heroId] || item.folderHeroId === heroId)) {
         heroes[heroId] = item.fullUrl;
+        item.usedByHero = true;
+      } else if (item.folderHeroId && !heroes[item.folderHeroId] && /^(portrait|avatar|headshot|icon|profile|hero)$/.test(item.norm)) {
+        heroes[item.folderHeroId] = item.fullUrl;
         item.usedByHero = true;
       }
 
-      const petId = petLookup[item.norm] || petLookup[item.stripped];
-      if (petId && !pets[petId]) {
-        pets[petId] = item.fullUrl;
-        item.usedByPet = true;
+      if (item.folderHeroId && !item.usedByHero && heroAssetByHero[item.folderHeroId]) {
+        const info = heroAssetByHero[item.folderHeroId];
+        const withoutHeroName = item.norm
+          .replace(new RegExp('^' + info.nameNorm), '')
+          .replace(new RegExp(info.nameNorm + '$'), '');
+        const cleanAssetNorm = withoutHeroName
+          .replace(/^(skill|talent|widget|weapon)/, '')
+          .replace(/(icon|img|image|widget|skill)$/, '');
+        const matchedKey = info.exact[item.norm]
+          || info.exact[item.stripped]
+          || info.exact[withoutHeroName]
+          || info.exact[cleanAssetNorm];
+        if (matchedKey && !heroAssets[matchedKey]) {
+          heroAssets[matchedKey] = item.fullUrl;
+          item.usedByHeroAsset = true;
+        }
+      }
+
+      if (!item.folderHeroId) {
+        const petId = petLookup[item.norm] || petLookup[item.stripped];
+        if (petId && !pets[petId]) {
+          pets[petId] = item.fullUrl;
+          item.usedByPet = true;
+        }
       }
     }
 
-    if (!item.usedByHero && !item.usedByPet && !item.usedByExpert && !item.usedByExpSkill) {
+    if (!item.usedByHero && !item.usedByHeroAsset && !item.usedByPet && !item.usedByExpert && !item.usedByExpSkill) {
       const waCandidates = waExactMap[item.norm] || waStrippedMap[item.waStripped] || null;
       if (waCandidates && waCandidates.length > 0) {
         if (item.detectedBranch) {
@@ -1049,6 +1158,21 @@ function mapPathsToPortraits(paths, baseUrl) {
     if (!waTech[k]) waTech[k] = url;
   }
 
+  // Pass 2A: Flexible substring match for Hero skill/talent/widget icons inside each Hero subfolder
+  for (const item of entries) {
+    if (!item.folderHeroId || item.usedByHero || item.usedByHeroAsset) continue;
+    const info = heroAssetByHero[item.folderHeroId];
+    if (!info) continue;
+    for (const ast of info.list) {
+      if (heroAssets[ast.key]) continue;
+      if (ast.norm.length >= 4 && (item.norm.includes(ast.norm) || ast.norm.includes(item.norm))) {
+        heroAssets[ast.key] = item.fullUrl;
+        item.usedByHeroAsset = true;
+        break;
+      }
+    }
+  }
+
   // Pass 2: Flexible substring match for Expert skill/talent icons inside each Expert subfolder
   for (const item of entries) {
     if (!item.folderExpId || item.usedByExpert || item.usedByExpSkill) continue;
@@ -1068,7 +1192,7 @@ function mapPathsToPortraits(paths, baseUrl) {
   const petKeysSorted = Object.entries(petLookup).sort((a, b) => b[0].length - a[0].length);
   const expKeysSorted = Object.entries(expertLookup).sort((a, b) => b[0].length - a[0].length);
   for (const item of entries) {
-    if (item.usedByHero || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByFcMat || item.usedByHg || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
+    if (item.usedByHero || item.usedByHeroAsset || item.folderHeroId || item.usedByWa || item.usedByExpSkill || item.usedByFc || item.usedByFcMat || item.usedByHg || item.usedByPetSkill || item.usedByCg || item.usedByCm || item.usedByGm || item.usedByItem) continue;
     if (item.inExpertsFolder) {
       for (const [key, expId] of expKeysSorted) {
         if (experts[expId]) continue;
@@ -1091,11 +1215,12 @@ function mapPathsToPortraits(paths, baseUrl) {
     }
   }
 
-  return { heroes, pets, petSkills, experts, expertSkills, fcBuildings, fcMaterials, heroGear, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
+  return { heroes, heroAssets, pets, petSkills, experts, expertSkills, fcBuildings, fcMaterials, heroGear, chiefGear, chiefCharms, charmMaterials, gearMaterials, items, waTech };
 }
 
 function updatePortraitStatusBadge() {
   const hCount = Object.keys(portraitMap).length;
+  const haCount = Object.keys(heroAssetIconMap).length;
   const pCount = Object.keys(petPortraitMap).length;
   const psCount = Object.keys(petSkillIconMap).length;
   const eCount = Object.keys(expertPortraitMap).length;
@@ -1108,7 +1233,7 @@ function updatePortraitStatusBadge() {
   const ccCount = Object.keys(chiefCharmIconMap).length + Object.keys(charmMaterialIconMap).length + Object.keys(gearMaterialIconMap).length;
   const itemCount = Object.keys(itemIconMap).length;
   const waCount = Object.keys(waIconMap).length;
-  const parts = [`Portraits: ${hCount}/${HEROES.length}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
+  const parts = [`Portraits: ${hCount}/${HEROES.length}${haCount > 0 ? ` (+${haCount})` : ''}`, `Pets: ${pCount}/${PETS.length}${psCount > 0 ? ` (+${psCount})` : ''}`];
   if (eCount > 0 || esCount > 0) parts.push(`Exp: ${eCount}/${EXPERTS.length}${esCount > 0 ? ` (+${esCount})` : ''}`);
   if (fcCount > 0 || fcmCount > 0) parts.push(`FC: ${fcCount}/${FC_BUILDINGS.length}${fcmCount > 0 ? ` (+${fcmCount})` : ''}`);
   if (hgCount > 0) parts.push(`HG: ${hgCount}`);
@@ -1130,6 +1255,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
           parsed.pets && Object.keys(parsed.pets).length > 0
         ) {
           portraitMap = parsed.heroes || {};
+          heroAssetIconMap = parsed.heroAssets || {};
           petPortraitMap = parsed.pets || {};
           petSkillIconMap = parsed.petSkills || {};
           expertPortraitMap = parsed.experts || {};
@@ -1151,7 +1277,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     } catch (e) {}
   }
 
-  let mapped = { heroes: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, fcMaterials: {}, heroGear: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
+  let mapped = { heroes: {}, heroAssets: {}, pets: {}, petSkills: {}, experts: {}, expertSkills: {}, fcBuildings: {}, fcMaterials: {}, heroGear: {}, chiefGear: {}, chiefCharms: {}, charmMaterials: {}, gearMaterials: {}, items: {}, waTech: {} };
   const branches = ['main', 'master'];
 
   const hasAnyMapped = m => (
@@ -1428,6 +1554,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
       }
     }
     portraitMap = mapped.heroes;
+    heroAssetIconMap = mapped.heroAssets || {};
     petPortraitMap = mapped.pets;
     petSkillIconMap = mapped.petSkills;
     expertPortraitMap = mapped.experts;
@@ -1447,6 +1574,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
   }
 
   portraitMap = mapped.heroes;
+  heroAssetIconMap = mapped.heroAssets || {};
   petPortraitMap = mapped.pets;
   petSkillIconMap = mapped.petSkills;
   expertPortraitMap = mapped.experts;
@@ -1465,6 +1593,7 @@ async function loadGitHubPortraits(forceRefresh = false) {
     try {
       window.sessionStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify({
         heroes: portraitMap,
+        heroAssets: heroAssetIconMap,
         pets: petPortraitMap,
         petSkills: petSkillIconMap,
         experts: expertPortraitMap,
@@ -1500,6 +1629,16 @@ function renderHeroAvatar(hero, size) {
       </svg>
       ${url ? `<img src="${url}" alt="${escapeHtml(hero.name)}" loading="lazy" data-hero-id="${hero.id}" data-cand-idx="0" onerror="window.handlePortraitError(this)" class="absolute inset-0 w-full h-full object-cover" />` : ''}
     </div>
+  `;
+}
+
+function renderHeroAssetIcon(assetKey, altText, size = 24, borderColor = '#d97706') {
+  const url = heroAssetIconMap[assetKey] || '';
+  if (!url) return '';
+  return `
+    <span class="hero-asset-icon-wrap relative inline-block shrink-0 overflow-hidden t-panel align-middle" style="width:${size}px;height:${size}px;border:1px solid ${borderColor};">
+      <img src="${url}" alt="${escapeHtml(altText)}" loading="lazy" data-hero-asset-key="${assetKey}" data-cand-idx="0" onerror="window.handleHeroAssetIconError(this)" class="w-full h-full object-cover block" />
+    </span>
   `;
 }
 
@@ -3871,6 +4010,7 @@ function renderHeroStudio() {
   if (!hero) return;
   const p = getHeroProgress(hero.id);
   const st = calcHeroStats(hero, p);
+  const hd = (typeof HERO_DETAILS !== 'undefined' && HERO_DETAILS[hero.id]) || null;
   const badgeCls = hero.rarity === 'Rare' ? 'badge-rare' : (hero.rarity === 'Epic' ? 'badge-epic' : 'badge-mythic');
 
   const lvlOpts = ['<option value="">— None —</option>']
@@ -3958,6 +4098,59 @@ function renderHeroStudio() {
         </div>
       </div>
 
+      ${hd && hd.maxStats ? `
+        <!-- Hero Max Level & Star-Level Reference Stats -->
+        <div class="t-sub p-3 grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+          <div>
+            <div class="text-[9px] font-extrabold uppercase t-muted">Max Hero ATK</div>
+            <div class="text-xs font-extrabold t-text">${fmtNum(hd.maxStats.attack)}</div>
+          </div>
+          <div>
+            <div class="text-[9px] font-extrabold uppercase t-muted">Max Hero DEF</div>
+            <div class="text-xs font-extrabold t-text">${fmtNum(hd.maxStats.defense)}</div>
+          </div>
+          <div>
+            <div class="text-[9px] font-extrabold uppercase t-muted">Max Hero HP</div>
+            <div class="text-xs font-extrabold t-text">${fmtNum(hd.maxStats.health)}</div>
+          </div>
+          <div>
+            <div class="text-[9px] font-extrabold uppercase t-muted">${hero.type} ATK</div>
+            <div class="text-xs font-extrabold t-text">+${hd.maxStats.troopAtkPct.toFixed(2)}%</div>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <div class="text-[9px] font-extrabold uppercase t-muted">${hero.type} DEF</div>
+            <div class="text-xs font-extrabold t-text">+${hd.maxStats.troopDefPct.toFixed(2)}%</div>
+          </div>
+        </div>
+      ` : ''}
+
+      ${hd && hd.talent ? (() => {
+        const curTalLv = (p.stars !== null && p.stars >= 1) ? Math.min(5, p.stars) : 0;
+        const tgtTalLv = tgtStars >= 1 ? Math.min(5, tgtStars) : 0;
+        const talCurTxt = curTalLv > 0 ? hd.talent.levels[curTalLv - 1] : 'Locked (Req. 1★)';
+        const talMaxTxt = hd.talent.levels[4];
+        const talTgtTxt = tgtTalLv > curTalLv ? hd.talent.levels[tgtTalLv - 1] : '';
+        return `
+          <!-- VIP Passive Talent (Always Active, Auto-scales 1★–5★) -->
+          <div class="t-sub p-3 flex items-start gap-2.5" style="border-left:3px solid #d97706">
+            ${renderHeroAssetIcon(`${hero.id}:talent`, hd.talent.name, 38, '#d97706')}
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 text-[8px] font-extrabold uppercase badge-mythic shrink-0">VIP Talent</span>
+                  <span class="text-xs font-extrabold t-text truncate">${escapeHtml(hd.talent.name)}</span>
+                </div>
+                <span class="text-[10px] font-bold t-muted shrink-0">${curTalLv > 0 ? `Lv.${curTalLv}/5` : 'Locked'} • Always Active</span>
+              </div>
+              <div class="text-[10px] t-muted leading-snug space-y-0.5">
+                <div>Max (5★): <strong class="t-text">${escapeHtml(talMaxTxt)}</strong></div>
+                <div>Cur (${curTalLv === 0 ? 'Locked' : `${curTalLv}★`}): <strong class="t-text">${escapeHtml(talCurTxt)}</strong>${talTgtTxt ? ` → Tgt (${tgtTalLv}★): <strong class="t-text">${escapeHtml(talTgtTxt)}</strong>` : ''}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      })() : ''}
+
       <!-- Spreadsheet-Style Stacked Hero View: Level + Stars & Tier -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <!-- Hero Level -->
@@ -4042,9 +4235,12 @@ function renderHeroStudio() {
             ${Array.from({ length: hero.skillSlots }, (_, idx) => {
               const isLocked = idx >= curUnlock.unlockedSlots;
               const reqStar = getSkillUnlockReqStar(idx);
+              const skMeta = hd && hd.expl && hd.expl[idx];
+              const skLabel = skMeta ? skMeta.name : `Skill ${idx + 1}`;
+              const skTitle = skMeta ? `${skMeta.name}: ${skMeta.desc}` : skLabel;
               return `
-              <div class="grid grid-cols-12 items-center gap-2">
-                <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
+              <div class="grid grid-cols-12 items-center gap-2" title="${escapeHtml(skTitle)}">
+                <label class="col-span-5 flex items-center gap-1.5 text-[10px] font-bold t-text min-w-0">${renderHeroAssetIcon(`${hero.id}:expl:${idx}`, skLabel, 24, hero.rarity === 'Rare' ? '#1d4ed8' : (hero.rarity === 'Epic' ? '#6d28d9' : '#d97706'))}<span class="truncate">${escapeHtml(skLabel)}</span></label>
                 ${isLocked
                   ? `<select disabled class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select opacity-50"><option selected>Locked (Req. ${reqStar}★)</option></select>`
                   : `<select data-skill-type="expl" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expl[idx], curUnlock.maxSkillLv)}</select>`}
@@ -4066,9 +4262,12 @@ function renderHeroStudio() {
             ${Array.from({ length: hero.skillSlots }, (_, idx) => {
               const isLocked = idx >= curUnlock.unlockedSlots;
               const reqStar = getSkillUnlockReqStar(idx);
+              const skMeta = hd && hd.expd && hd.expd[idx];
+              const skLabel = skMeta ? skMeta.name : `Skill ${idx + 1}`;
+              const skTitle = skMeta ? `${skMeta.name}: ${skMeta.desc}` : skLabel;
               return `
-              <div class="grid grid-cols-12 items-center gap-2">
-                <label class="col-span-5 text-[10px] font-bold uppercase t-muted">Skill ${idx + 1}</label>
+              <div class="grid grid-cols-12 items-center gap-2" title="${escapeHtml(skTitle)}">
+                <label class="col-span-5 flex items-center gap-1.5 text-[10px] font-bold t-text min-w-0">${renderHeroAssetIcon(`${hero.id}:expd:${idx}`, skLabel, 24, hero.rarity === 'Rare' ? '#1d4ed8' : (hero.rarity === 'Epic' ? '#6d28d9' : '#d97706'))}<span class="truncate">${escapeHtml(skLabel)}</span></label>
                 ${isLocked
                   ? `<select disabled class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select opacity-50"><option selected>Locked (Req. ${reqStar}★)</option></select>`
                   : `<select data-skill-type="expd" data-skill-idx="${idx}" class="col-span-7 w-full px-2 py-1 text-xs font-bold t-select">${skillLvOpts(p.expd[idx], curUnlock.maxSkillLv)}</select>`}
@@ -4087,9 +4286,12 @@ function renderHeroStudio() {
         <!-- Exclusive Gear Widget (Stacked Rows, 1★ Gated) -->
         <div class="t-sub p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b t-border">
-            <div>
-              <span class="text-xs font-extrabold uppercase t-text">Exclusive Gear Widget (Lv. 0–10)</span>
-              ${!curWidgetUnlocked ? '<div class="text-[10px] font-semibold t-muted">Unlocks at 1★ ascension (full Lv. 0–10 available once unlocked)</div>' : ''}
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderHeroAssetIcon(`${hero.id}:widget`, (hd && hd.widget ? hd.widget.name : `${hero.name} Widget`), 36, '#d97706')}
+              <div class="min-w-0">
+                <span class="text-xs font-extrabold uppercase t-text">${hd && hd.widget ? `${escapeHtml(hd.widget.name)} — Exclusive Gear (Lv. 0–10)` : 'Exclusive Gear Widget (Lv. 0–10)'}</span>
+                ${!curWidgetUnlocked ? '<div class="text-[10px] font-semibold t-muted">Unlocks at 1★ ascension (full Lv. 0–10 available once unlocked)</div>' : ''}
+              </div>
             </div>
             <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold t-muted ${curWidgetUnlocked ? 'cursor-pointer' : 'opacity-50'}">
               <input id="studio-max-wid" type="checkbox" ${curWidgetUnlocked && p.widget === 10 ? 'checked' : ''} ${curWidgetUnlocked ? '' : 'disabled'} class="accent-current" /> ${curWidgetUnlocked ? 'Max Widget' : 'Locked (Req. 1★)'}
@@ -4105,6 +4307,19 @@ function renderHeroStudio() {
               <select id="studio-wid-tgt" ${tgtWidgetUnlocked ? '' : 'disabled'} class="col-span-7 w-full px-2 py-1.5 text-xs sm:text-sm font-bold t-select ${tgtWidgetUnlocked ? '' : 'opacity-50'}">${widTgtOpts(p.widgetTgt)}</select>
             </div>
           </div>
+          ${hd && hd.widget ? `
+            <div class="t-panel p-2.5 text-[10px] t-muted space-y-1">
+              <div class="flex flex-wrap gap-x-3 gap-y-0.5 font-semibold">
+                <span>Max Power: <strong class="t-text">${fmtNum(hd.widget.power)}</strong></span>
+                <span>ATK/DEF/HP: <strong class="t-text">${fmtNum(hd.widget.attack)}/${fmtNum(hd.widget.defense)}/${fmtNum(hd.widget.health)}</strong></span>
+                <span>${hero.type} Leth/HP: <strong class="t-text">+${hd.widget.lethalityPct.toFixed(2)}%</strong></span>
+              </div>
+              <div class="pt-1.5 border-t t-border space-y-1.5">
+                <div class="flex items-start gap-2">${renderHeroAssetIcon(`${hero.id}:widget:expl`, hd.widget.explSkill.name, 26, '#d97706')}<div class="min-w-0"><strong class="t-text">${escapeHtml(hd.widget.explSkill.name)} (Expl):</strong> ${escapeHtml(hd.widget.explSkill.desc)}</div></div>
+                <div class="flex items-start gap-2">${renderHeroAssetIcon(`${hero.id}:widget:expd`, hd.widget.expdSkill.name, 26, '#d97706')}<div class="min-w-0"><strong class="t-text">${escapeHtml(hd.widget.expdSkill.name)} (Expd):</strong> ${escapeHtml(hd.widget.expdSkill.desc)}</div></div>
+              </div>
+            </div>
+          ` : ''}
           <div class="pt-2 border-t t-border flex items-center justify-between text-[11px] font-semibold t-muted">
             <span>Widgets Needed: <strong class="t-text">${fmtNum(st.planWid)}</strong></span>
             <span>To Max: <strong class="t-text">${fmtNum(st.maxWidRem)}</strong></span>
@@ -7692,7 +7907,7 @@ function renderInventoryWidgetsOnly() {
           <div class="t-sub p-2.5 flex items-center gap-2.5">
             ${renderHeroAvatar(h, 'sm')}
             <div class="min-w-0 flex-1 space-y-1">
-              <div class="text-xs font-extrabold t-text truncate">${escapeHtml(h.name)}</div>
+              <div class="flex items-center gap-1.5 text-xs font-extrabold t-text min-w-0">${renderHeroAssetIcon(`${h.id}:widget`, (typeof HERO_DETAILS !== 'undefined' && HERO_DETAILS[h.id] && HERO_DETAILS[h.id].widget ? HERO_DETAILS[h.id].widget.name : `${h.name} Widget`), 20, '#d97706')}<span class="truncate">${escapeHtml(h.name)}${(typeof HERO_DETAILS !== 'undefined' && HERO_DETAILS[h.id] && HERO_DETAILS[h.id].widget) ? ` <span class="font-semibold t-muted">• ${escapeHtml(HERO_DETAILS[h.id].widget.name)}</span>` : ''}</span></div>
               <div>
                 <label class="block text-[9px] font-bold uppercase t-muted">Widgets</label>
                 <input data-inv-hero-widget="${h.id}" type="number" min="0" value="${inv.heroWidgets[h.id] || 0}" class="w-full px-1.5 py-0.5 text-xs font-bold t-input" />
